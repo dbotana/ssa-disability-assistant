@@ -30,6 +30,9 @@ summary.
 It never sends anything to the Social Security Administration or to Maine
 DHHS. You review, sign, and send the forms yourself.
 
+This is a non-commercial project, and its author will not profit from it. See
+[Non-commercial use and licences](#non-commercial-use-and-licences).
+
 ## Running it
 
 ### Run it on your own computer
@@ -509,3 +512,22 @@ moves on.
 For an end-to-end check, run the site with the network off and answer a few
 questions by voice. In the browser's developer tools, the Network panel
 should show nothing but `localhost`.
+
+## Non-commercial use and licences
+
+This is a non-commercial project. Its author does not and will not profit
+from it, and it is free.
+
+That matters because some of what the Android and iOS ports rely on may be
+used only for non-commercial purposes, and other parts carry conditions of
+their own:
+
+| What | Used for | Licence |
+|---|---|---|
+| Whisper (`models/whisper-base.en`, `models/whisper-base`) | English speech recognition | MIT |
+| Meta's MMS (`facebook/mms-1b-all`, `facebook/mms-lid-126`) | Lingala speech recognition and language ID (ports only) | CC BY-NC 4.0: non-commercial use only |
+| Meta's NLLB-200 (`facebook/nllb-200-distilled-600M`, and its ONNX export `Xenova/nllb-200-distilled-600M`) | Lingala-to-English translation (ports only) | CC BY-NC 4.0: non-commercial use only |
+| FLORES-200 sentences in `tests/fixtures/flores/` | Test inputs only; never shipped | CC BY-SA 4.0, with attribution (see that folder's README) |
+
+Anyone who forks or redistributes this project takes on those terms. A
+commercial use would need different models.

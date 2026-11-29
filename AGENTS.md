@@ -84,7 +84,6 @@ work only when the command matches an allowed pattern. So:
 - Don't change Kotlin, Gradle, AGP or library versions unless the task says to. If an upgrade is
   needed, upgrade only that and what depends on it.
 - The iOS app lives only in ios/App/. Its .xcodeproj is generated: change ios/tools/gen-xcodeproj.py, rerun it, and check with `python3 ios/tools/gen-xcodeproj.py --check`. Never hand-edit the .xcodeproj.
-Common checks:
 
 Common checks. Each line runs on its own, from the directory in the comment above it.
 
@@ -128,6 +127,9 @@ node tools/fetch-model.mjs --verify mms
 android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/mms.py --check   # owner's Mac only
 # from android/ (on the JVM, MMS_DIR defaults to models/third_party/mms-1b-all)
 TZ=UTC ./gradlew :models:jvmTest
+TZ=UTC ./gradlew :models:compileCommonMainKotlinMetadata
+./gradlew :models:compileIosMainKotlinMetadata
+./gradlew :models:linkDebugTestIosArm64           # links the iOS device test binary; no simulator needed
 SIMCTL_CHILD_GOLDEN_DIR=$PWD/models/build/ios-test-resources SIMCTL_CHILD_MODEL_DIR=$PWD/../models/whisper-base.en SIMCTL_CHILD_MMS_DIR=$PWD/models/third_party/mms-1b-all SIMCTL_CHILD_MMS_GRAPH=fp32 ./gradlew :models:iosSimulatorArm64Test   # then MMS_GRAPH=q8
 # ssa35 runs q8 (4 GB RAM). First push, for each graph folder (onnx-lin, ..., lid-126), its SHA256SUMS,
 # config.json, preprocessor_config.json, q8/model_quantized.onnx and, for ASR, tokenizer_config.json and

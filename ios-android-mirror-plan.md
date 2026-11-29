@@ -103,6 +103,9 @@ Open Android items stay in [TODO.md](TODO.md) and [android-to-do.md](android-to-
   addresses (D12, built the same day), losing a saved session on an iOS reinstall is acceptable
   (D13), and there is one Lingala volunteer and no organisation yet, whose review alone is
   enough to mark the catalogue reviewed (D14). The whisper.cpp probe and `stt_pack` are gone.
+- **Run 10 decisions (2026-11-28 and 29):** pin `Xenova/nllb-200-distilled-600M`; fp32 and q8
+  follow the MMS rule; greedy decoding; a spike only; 20 FLORES-200 health sentences, committed in
+  `tests/fixtures/flores/`; disk space freed. The plan is written ("Run 10 plan") and not started.
 
 ## Progress
 
@@ -3300,6 +3303,382 @@ record the host results anyway; they still stand.
 
 **After Run 9:** Run 10 is NLLB, and Run 11 is Simba, as before.
 
+## Run 10 plan: spike 3b part 3 (NLLB-200 distilled 600M, Lingala to English)
+
+**Status:** not started. Written 2026-11-29 from the owner's answers (Progress, "Run 10
+decisions").
+
+Run 10 follows Run 9's shape. Run 8's plan is the template for the checks, and Run 9's plan is
+the template for the large-model handling (push to the emulator, stream hashing, one model process
+at a time).
+
+**What this run is for.** D5 puts Lingala-to-English translation on the device with NLLB-200
+distilled 600M. 3b asks for it to run through `:models` on the three runtimes, with a SentencePiece
+tokenizer and Run 8's encoder-decoder loop, and to be measured on 20 Lingala sentences. This run
+does that, as a spike: nothing is wired into the app.
+
+**The owner's answers (2026-11-28 and 29), which this plan follows:**
+
+1. **The ONNX files are the ready-made transformers.js export,** `Xenova/nllb-200-distilled-600M`,
+   pinned at a revision in `tools/fetch-model.mjs`. There is no owner export script.
+2. **fp32 and q8 follow the MMS rule:** goldens come from fp32, the host JVM must match the fp32
+   golden exactly, q8 agreement is counted and never required, and a phone runs q8.
+3. **Greedy decoding.** Beam search is a later step, taken only if the translations turn out poor.
+4. **A spike only.** Nothing is wired into Export, `FormVersions`, `AppController` or the
+   translation cache (4.8).
+5. **The test sentences are FLORES-200,** committed in `tests/fixtures/flores/`: 20 `lin_Latn`
+   `devtest` sentences on health topics and their `eng_Latn` references (CC BY-SA 4.0; the
+   folder's README gives the source, hashes, selection rule and attribution).
+6. **Disk space was freed** (106 GB free on 2026-11-29).
+
+**What was found while writing this plan** (2026-11-29, from huggingface.co's API and the
+installed transformers.js 3.8.1; Step 0 re-checks each):
+
+- `Xenova/nllb-200-distilled-600M` is at `261c31d1a5732c67cdd16d80e8d6088507c7ccea`
+  (last modified 2026-03-23, licence `cc-by-nc-4.0`). The four graphs this run uses:
+
+  | File | Bytes | LFS SHA-256 starts |
+  |---|---|---|
+  | `onnx/encoder_model.onnx` | 1,658,468,942 | `d3d9f99355917d6c` |
+  | `onnx/decoder_model_merged.onnx` | 1,865,158,686 | `004adde69878c3ef` |
+  | `onnx/encoder_model_quantized.onnx` | 419,120,483 | `5cde664eacba07a6` |
+  | `onnx/decoder_model_merged_quantized.onnx` | 475,505,771 | `dd66608c2a4194e7` |
+
+  fp32 is about 3.5 GB, more than the 2.4 GB that 600M parameters suggest: each file carries its
+  own copy of the 256,206 × 1,024 embedding. q8 is about 0.9 GB.
+- `config.json`: `M2M100ForConditionalGeneration`, `d_model` 1024, 12 encoder and 12 decoder
+  layers, 16 heads each, `vocab_size` 256206, `max_position_embeddings` 1024, `scale_embedding`.
+  `generation_config.json`: `decoder_start_token_id` 2, `eos_token_id` 2, `pad_token_id` 1,
+  `max_length` 200, and no `num_beams`.
+- `tokenizer.json` (17,331,224 bytes, SHA-256 `8ac789ad…0c94`):
+  - a BPE model with 256,204 vocabulary entries and 514,098 merges, `fuse_unk: true`, no byte
+    fallback;
+  - 207 added tokens, 202 of them language codes: `lin_Latn` 256104, `eng_Latn` 256047, `fra_Latn`
+    256057;
+  - normalizer: `Precompiled` (a SentencePiece charsmap), then `Replace` of ` {2,}` with one space;
+  - pre-tokenizer and decoder: `Metaspace` (`▁`, `add_prefix_space`);
+  - post-processor: `[eng_Latn] A </s>`.
+- **transformers.js does not run the charsmap.** Its `Precompiled` (`src/tokenizers.js:2366-2410`)
+  removes some control characters, maps some characters to a space, and applies NFKC, keeping
+  U+FF5E. Its `Metaspace` (`2281-2326`) replaces spaces and prepends `▁` but **does not split on
+  `▁`**, so BPE runs over the whole sentence. Python's `tokenizers` runs the charsmap and splits.
+  The two can give different source ids. Step 3 measures whether they do on this run's inputs.
+- `_build_translation_inputs` (`3501-3540`) **overwrites the post-processor's first special
+  token** with the source language, and the change persists on the tokenizer object. It also
+  sets `forced_bos_token_id` to the target language's id.
+- Meta's `facebook/nllb-200-distilled-600M` is at `f8d333a098d19b4fd9a8b18f94170487ad3f821d`:
+  `pytorch_model.bin` 2,460,457,927 bytes, LFS SHA-256
+  `c266c2cfd19758b6d09c1fc31ecdf1e485509035f6b51dfe84f1ada83eefcc42`. Its `tokenizer.json`
+  (17,331,176 bytes, `e316b82d…a665`) is not byte-identical to Xenova's. `sentencepiece.bpe.model`
+  is the same file in both repos (`14bb8dfb…555a`).
+- The MMS venv (`android/models/third_party/mms-1b-all/.venv`) has transformers 4.53.3, torch
+  2.8.0, onnxruntime 1.22.0 and tokenizers 0.21.4. It has no `sentencepiece`, which the fast
+  tokenizer does not need.
+
+**Environment:** as in Run 9. The host is an Apple M4 with 16 GB. AVD `ssa35` has 4 GB of RAM and a
+6 GB data partition. There is no phone, so none of the figures are phone figures. Only Step 1 needs
+the network, for the two Hugging Face repos. No test and no app code may touch it.
+
+**How commands run.** Run 8's and Run 9's rules apply:
+
+- one command per call;
+- absolute paths;
+- `TZ=UTC`, and `--rerun` when a test task is `UP-TO-DATE`;
+- record every refusal word for word;
+- shut down what you boot;
+- **one model process at a time.** NLLB fp32 is about 3.5 GB, and PyTorch's copy about 2.5 GB more.
+  Never run two of these together: the golden generator, the cross-check, a real-model `:models`
+  test, or the emulator's model test.
+
+**Decisions** (the owner can strike any of them before the run):
+
+1. **What each graph is for** (the owner's answer 2):
+   - Goldens come only from fp32.
+   - The host JVM runs fp32 and must match the golden exactly: source ids, output ids and text.
+   - The simulator runs fp32 and then q8, and counts agreement on both.
+   - `ssa35` runs q8 only: 4 GB of RAM cannot hold 3.5 GB of fp32.
+   - Nothing run on q8 is required to match. The generator also records transformers.js's own q8
+     output ids, so that a q8 difference in Kotlin can be told apart from a q8 difference in the
+     reference.
+2. **The golden comes from transformers.js 3.8.1 in Node,** as Whisper's does (Run 8 Decision 4).
+   - A new generator, `tools/golden/nllb.mjs`, writes
+     `android/models/src/commonTest/resources/golden/nllb.json`. It loads the model from the
+     local folder with `allowRemoteModels = false`, through `AutoTokenizer` and
+     `AutoModelForSeq2SeqLM` with `dtype: 'fp32'` and then `'q8'`. It calls `generate` with
+     `src_lang: 'lin_Latn'`, `tgt_lang: 'eng_Latn'` and the pipeline's translation options, read
+     from `src/pipelines.js`.
+   - It has `--check` and the same exit codes as `models.mjs`: 0 fresh, 1 stale, 2 packages or
+     model files missing, 3 an assertion failed.
+   - `check.mjs`, `models.mjs` and `tests/` are unchanged.
+   - The reference runs `onnxruntime-node` 1.21.0, one minor release behind the apps' 1.22.0, as in
+     Run 8. Run 8 still matched 9/9. If the host JVM differs here, Step 3's ORT 1.22.0 run in
+     Python shows whether the version is the cause.
+3. **The export is checked against Meta's model before it is trusted** (the owner's Run 10
+   answers, item 1). `tools/golden/nllb-crosscheck.py` runs under the MMS venv's interpreter, with
+   no new packages:
+   - **(a)** PyTorch: `AutoModelForSeq2SeqLM` on `facebook/nllb-200-distilled-600M`, loaded with
+     `torch.load(weights_only=True)`, never full unpickling. It calls `generate` with
+     `num_beams=1`, `do_sample=False`, `max_length=200` and
+     `forced_bos_token_id=eng_Latn`;
+   - **(b)** ORT 1.22.0 in Python on Xenova's fp32 graphs, with the same greedy loop written out by
+     hand, the same feeds as transformers.js, default session options and the CPU provider;
+   - **(c)** the source ids from Meta's fast tokenizer (Python `tokenizers`), against the
+     golden's transformers.js source ids.
+
+   It reads the 20 sentences from `tests/fixtures/flores/` after checking its `SHA256SUMS`. It
+   writes a report to the git-ignored model folder, not a golden.
+4. **Decoding follows transformers.js 3.8.1.** The run confirms each rule against the package
+   source and records it, with file and line:
+   - the source is `lin_Latn`, then the tokens, then `</s>`, with an all-ones `attention_mask`;
+   - the decoder starts from `[2]`;
+   - at the first generated position, `ForcedBOSTokenLogitsProcessor` makes every score except
+     `eng_Latn`'s `-∞`;
+   - then greedy argmax, taking the first index on a tie, as Run 8's `argmaxFirst` does;
+   - it stops at `eos` 2, or when the sequence reaches `max_length` 200 (the decoder start
+     included);
+   - no other logits processor applies. Check `src/models.js:1394-1430` and the generation
+     config for repetition penalties, `no_repeat_ngram_size` and suppressed tokens;
+   - the text is the pipeline's decode: `skip_special_tokens`, the `Metaspace` decoder, and
+     `clean_up_tokenization` because `clean_up_tokenization_spaces` is true.
+5. **One loop for Whisper and NLLB.** Move the merged-decoder KV-cache loop out of
+   `WhisperDecoder` into a shared `Seq2SeqGreedy` in `org.ssa.assistant.models.seq2seq`. It takes
+   the prompt, the layer and head counts, a per-step score hook (Whisper's begin suppression,
+   NLLB's forced BOS), `eos`, `maxLength`, and extra fixed feeds (NLLB's
+   `encoder_attention_mask`).
+   - `WhisperDecoder` delegates to it. Every Whisper test must pass unchanged, golden ids
+     included.
+   - If any Whisper result changes, undo the move by hand, write `NllbDecoder` on its own, and
+     record why.
+6. **The tokenizer matches transformers.js, not SentencePiece.** The golden is transformers.js's,
+   so `NllbTokenizer` ports its normalizer, its non-splitting `Metaspace`, its BPE with `fuse_unk`,
+   its added-token split, its post-processor and its decoder.
+   - NFKC is `expect fun nfkc(text: String): String`: `java.text.Normalizer` on the JVM and
+     Android, and `precomposedStringWithCompatibilityMapping` on iOS. Each platform's ICU can carry
+     a different Unicode version than V8's, so the golden's normalization cases run on every
+     runtime and must match exactly.
+   - Where Python's tokenizer (Decision 3c) disagrees with transformers.js, the port still
+     follows transformers.js. The disagreement is recorded, and the owner decides whether to
+     move both to the charsmap later.
+7. **The `Translator` port.** `NllbTranslator : Translator` maps `ln` to `lin_Latn`, `fr` to
+   `fra_Latn` and `en` to `eng_Latn`, and refuses any other code.
+   - `translate(text, from, to)` takes one pre-split sentence, as `ModelPorts.kt` says.
+   - `translateDetailed` returns the source ids, the output ids, the text, and the tokenizer,
+     encoder and decoder timings.
+   - It refuses a source of more than `max_position_embeddings` (1024) ids with a clear error.
+     Splitting at sentence ends is 4.8's job, later.
+   - It opens the encoder and decoder sessions on first use and keeps them open across sentences.
+     `close()` releases both. Step 5 records the peak with both open. Closing the encoder before
+     the decoder runs is an option to measure later, not part of this run.
+8. **The files are git-ignored and pinned.** They land in
+   `android/models/third_party/nllb-200-distilled-600M/`: Xenova's repo in `xenova/` and Meta's in
+   `meta/`. Both are already ignored (`.gitignore:38`).
+   - The committed `android/models/nllb.SHA256SUMS` covers every file, with paths relative to that
+     folder.
+   - `node tools/fetch-model.mjs --verify nllb` checks every line, as `--verify mms` does.
+   - The golden carries the graphs' hashes. The model test stream-hashes the files (`sha256File`,
+     Run 9 Decision 9) before loading them.
+   - Unlike the MMS exports, every file here has a publisher checksum, its LFS SHA-256, which
+     `fetch-model.mjs` already checks on download.
+9. **The FLORES text and its licence.** The golden must not copy the FLORES sentences: it refers
+   to each by its line number and SHA-256. The model's English output for them is an adaptation of
+   CC BY-SA text, so the golden carries a `notice` field that says so and points to
+   `tests/fixtures/flores/README.md`. The fixtures reach the tests pinned by a new
+   `android/models/text-fixtures.SHA256SUMS`, through `CopyPinnedAssets`, as the speech fixtures
+   do.
+10. **Android gets the graphs by `adb push`,** as in Run 9 Decision 10. Push the two q8 graphs and
+    the small files to `/data/local/tmp/nllb/`, and pass the folder as the instrumentation argument
+    `NLLB_DIR`. `/data` holds two MMS q8 graphs at most, so remove any MMS files left there first.
+11. **Quality is counted, never judged.** The cross-check computes chrF (character 6-grams,
+    β = 2; written out in the script and labelled "not sacreBLEU-verified") of each output against
+    the FLORES English reference. The outputs and references also go side by side in
+    `ios/SPIKES.md`, for the volunteer. 4.8's rule stands: the translation is unchecked until
+    volunteers have rated it.
+12. **ASR-style inputs.** MMS gives lowercase text with no punctuation, and its `lin` vocabulary
+    has no `ɛ` or `ɔ` (Run 9). So the golden also translates each sentence in that form:
+    lowercased, with punctuation removed, `ɛ` replaced by `e` and `ɔ` by `o`. The rule is written
+    out in the generator, and the counts for this form are reported separately. The owner can
+    strike this decision; it doubles the number of translations.
+
+**Steps:**
+
+0. **Starting state.**
+   - Record `git status` and HEAD, and the free disk.
+   - Run `node tools/fetch-model.mjs --verify` and `shasum -a 256 -c SHA256SUMS` in
+     `tests/fixtures/flores/`.
+   - Re-check the facts listed above: the two revisions, the file sizes and LFS hashes from the
+     tree API, and the transformers.js line numbers. Record any that differ, and use what is
+     current.
+   - Build `:app:assembleDebug` and record the APK size. Run 10 must not change it.
+1. **The pins and the download.**
+   - Add both repos to `fetch-model.mjs`'s `REVISIONS`, `FILES` and `DESTS` (Decision 8).
+     - Xenova: `config.json`, `generation_config.json`, `tokenizer.json`, `tokenizer_config.json`,
+       `special_tokens_map.json`, `quantize_config.json` and the four graphs above.
+     - Meta: `config.json`, `generation_config.json`, `pytorch_model.bin`, `tokenizer.json`,
+       `tokenizer_config.json`, `special_tokens_map.json` and `sentencepiece.bpe.model`.
+   - Fetch each, with the LFS check `fetch-model.mjs` already does. Record the sizes, the times
+     and the free disk afterwards.
+   - Write `android/models/nllb.SHA256SUMS`, add `--verify nllb`, and update the script's header
+     comment.
+   - Add `android/models/text-fixtures.SHA256SUMS` (Decision 9).
+2. **The reference golden** (`tools/golden/nllb.mjs`, Decision 2). It holds:
+   - **`model`:** the hashes of every file, fp32 and q8; the input and output names of both graphs
+     for each dtype; the logits' last dimension; the config facts above; the session options
+     transformers.js uses; the package versions.
+   - **`decoding`:** Decision 4's rules, as read from the package source, with file and line.
+   - **`encodeCases`:** fixed strings, with their tokens and ids, which may hold text because they
+     are not FLORES. They cover:
+     - the empty string;
+     - leading, trailing and doubled spaces;
+     - a tab, a newline, a control character, NBSP and U+2581 in the input;
+     - U+FF5E;
+     - compatibility characters (`ﬁ`, `①`, full-width letters);
+     - Lingala with tone marks, both precomposed and combining (`é`, `è`, `ɛ́`, `ɔ̀`), and bare `ɛ`
+       and `ɔ`;
+     - digits;
+     - a character that gives `<unk>`;
+     - `</s>` and `eng_Latn` written literally in the text;
+     - one long word.
+   - **`decodeCases`:** fixed id lists: special and language tokens skipped; a leading `▁`;
+     `clean_up_tokenization` before punctuation and in contractions; `<unk>`; a non-ASCII token.
+   - **`sentences`:** for each of the 20, and for Decision 12's ASR-style form of each:
+     - the line number and the SHA-256 of the source text;
+     - the source ids;
+     - the fp32 output ids and text;
+     - per step, the gap between the top two scores, as packed float32;
+     - transformers.js's q8 output ids and text.
+   - **`notice`** (Decision 9).
+
+   Assert that decoding the output ids gives the text. Run `--check` twice to confirm the output
+   is deterministic; if it isn't, record which values change, and stop on this step. Record the
+   golden's size and how long each dtype took.
+3. **The cross-check** (Decision 3). Run
+   `android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/nllb-crosscheck.py`, and
+   record, for each sentence and each form:
+   - (a) against the golden's fp32 ids: equal or not. If not, record the first differing step, the
+     top-two gap in PyTorch there, and the largest logit difference between PyTorch and ORT over
+     the earlier steps;
+   - (b) against the golden: equal or not, which isolates ORT 1.21.0 against 1.22.0;
+   - (c) the source ids, equal or not. If not, record the first differing token and why
+     (charsmap or split);
+   - chrF of PyTorch's, fp32's and q8's output against the reference (Decision 11).
+
+   Record the run time and the peak memory.
+4. **The NLLB code in `:models`** (commonMain, package `org.ssa.assistant.models.nllb`, and
+   `seq2seq` for Decision 5):
+   - `Seq2SeqGreedy`, with `WhisperDecoder` moved onto it (Decision 5);
+   - `NllbConfig.fromJson(config.json, generation_config.json)`;
+   - `NllbTokenizer.fromJson(tokenizer.json, tokenizer_config.json)`, with `encode(text,
+     srcLang)` and `decode(ids)` (Decision 6), parsed with `core`'s `JsonParser`. Record the
+     parse time and the memory for the 17 MB file;
+   - `nfkc` as an `expect`/`actual`;
+   - `NllbTranslator : Translator` (Decision 7).
+
+   `OnnxSession` stays as it is unless something needs a change; if one does, record why. The test
+   platform gets `NLLB_DIR` and `NLLB_GRAPH` (`fp32` or `q8`; the default is fp32 on the host and
+   iOS, and q8 on Android), beside `MMS_DIR`. In `jvmTest`, `NLLB_DIR` defaults to
+   `<repo>/android/models/third_party/nllb-200-distilled-600M/xenova`.
+
+   **commonTest:**
+   - `NllbTokenizerGoldenTest`: every encode and decode case, and the 20 sentences' source ids in
+     both forms, matched exactly on every runtime. The tokenizer is plain code, so a difference
+     anywhere is a bug, or an ICU difference to record with the character that caused it.
+   - `Seq2SeqGreedyTest`, on `ScriptedSession`: the start token, the forced BOS, the stop at
+     `eos`, the stop at `max_length`, ties, and the extra feeds. The existing `WhisperDecoderTest`
+     must pass unchanged.
+   - `NllbTranslatorTest`, on scripted sessions: the language mapping and refusals, the
+     1024-id limit, the input names and shapes, and `close()` closing both sessions.
+   - `NllbModelTest`. It needs `NLLB_DIR`; when it is missing, it fails and names it.
+     - It checks the pins against the golden and stream-hashes each file, then loads both graphs,
+       recording the load times.
+     - It checks the input and output names against the golden.
+     - It runs the 20 sentences in both forms. On the host JVM with fp32, the output ids and text
+       must equal the golden's. Elsewhere they are counted, with the first step that differs and
+       the golden's gap there.
+     - It records the times per sentence (tokenizer, encoder and decoder), the tokens per second,
+       and the peak memory.
+5. **The host JVM.** Run `TZ=UTC ./gradlew :models:jvmTest --rerun`: the whole module, so
+   Whisper's and MMS's tests run too. Record the load time, the per-sentence times and the
+   agreement.
+6. **Android, q8 on `ssa35`.**
+   - Boot `ssa35`, check the free space on `/data`, and push (Decision 10).
+   - Run `TZ=UTC ./gradlew :speech:connectedDebugAndroidTest` with `NLLB_DIR`. Record the times,
+     `VmHWM` and the agreement.
+   - Run Run 9 Step 5's APK checks on a rebuilt `app-debug.apk`: the permission audit,
+     `audit-native.sh`, the size (which must equal Step 0's), and a listing that shows no model
+     file.
+   - Remove what you pushed, and shut the emulator down.
+7. **The iOS simulator.**
+   - Run `:models:iosSimulatorArm64Test` with `SIMCTL_CHILD_GOLDEN_DIR`, `SIMCTL_CHILD_MODEL_DIR`,
+     `SIMCTL_CHILD_MMS_DIR`, `SIMCTL_CHILD_NLLB_DIR` and `SIMCTL_CHILD_NLLB_GRAPH=fp32`. Then run it
+     again with `q8`. Record `resident_size_peak` for each.
+   - Run the audit on the linked test executable. `nfkc`'s Foundation call may add imports: trace
+     each new one and allowlist it with its reason, or it is a stop. `otool -L` must show no
+     networking framework.
+   - `SsaCore` and the iOS app stay unchanged. `:ui` does not depend on the new code.
+8. **`ios/SPIKES.md` §3b.8: NLLB.**
+   - **One table:** a row for each runtime (transformers.js fp32 and q8, PyTorch, Python ORT, the
+     host JVM fp32, the simulator fp32 and q8, `ssa35` q8). Its columns:
+     - the load time;
+     - the first sentence, then the median of the rest, split into tokenizer, encoder and decoder;
+     - tokens per second;
+     - peak memory;
+     - output-id and text agreement (n of 20, for each form);
+     - source-id agreement.
+   - **Disk:** fp32 and q8 sizes, and what NLLB adds to the Lingala pack, alongside Run 9's MMS
+     figures.
+   - **The rest:** the pins with their checksums; Decision 4 as confirmed; the tokenizer
+     differences from Step 3c; the chrF figures with their label; and the 20 outputs beside their
+     references.
+   - Say plainly that none of these are phone numbers, and that none is a quality verdict.
+9. **Keep everything else green.**
+   - Run 9 Step 8's list.
+   - **New checks:**
+     - `node tools/golden/nllb.mjs --check`;
+     - `node tools/fetch-model.mjs --verify nllb`;
+     - `:models:jvmTest` and `:models:iosSimulatorArm64Test` (both with NLLB), and
+       `:speech:connectedDebugAndroidTest` with the q8 graphs pushed.
+10. **Record** Run 10 in Progress, `TODO.md` and `ios/SPIKES.md`, from output actually seen, and
+    keep the three consistent.
+    - Update the X2 status and the "Next" bullet.
+    - List the new commands the owner may want in AGENTS.md's "Common checks". This run does not
+      edit AGENTS.md.
+    - Record every refused or failed command word for word, and what is still not verified.
+
+**Stop conditions.** On any of these, stop on that step, record what happened, and do Step 10.
+
+- Run 8's and Run 9's stop conditions. ORT is unchanged, so its package checks still hold.
+- A downloaded file whose SHA-256 differs from its LFS SHA-256.
+- The golden is not the same across two runs.
+- **The export fails the cross-check.** That is, (a) differs from PyTorch on a sentence, and at
+  the first differing step PyTorch's top-two gap is larger than the largest PyTorch-to-ORT logit
+  difference over the earlier steps. A smaller gap is a near-tie: record it, and carry on.
+- An output id or source id on the host JVM with fp32 differs from the golden. Record the first
+  step and the gap there, and don't loosen the test.
+- A Whisper or MMS test result changes after Decision 5's move, and undoing the move does not
+  restore it.
+- A networking import in the iOS test executable.
+
+Treat any other failure this plan does not cover the same way: stop on it, and never fake a
+result. Steps 4 and 5 do not need the emulator or the simulator. If Step 6 or Step 7 fails, record
+the host results anyway; they still stand.
+
+**Out of scope:**
+
+- beam search (the owner's answer 3);
+- splitting long input at sentence ends, and the 4.8 translation cache;
+- wiring `NllbTranslator` into `AppController`, `FormVersions` or Export, and the Review screen's
+  "Machine translation" display;
+- form-like test sentences, and any rating by the volunteer;
+- the charsmap normalizer (Decision 6);
+- other NLLB sizes or dtypes (`fp16`, `int8`, `q4`, `bnb4`);
+- the Lingala pack file;
+- Simba (Run 11);
+- adding `:models` to `SsaCore`, the iOS app, and CI;
+- AGENTS.md;
+- phone measurements.
+
+**After Run 10:** Run 11 is Simba's ONNX export and its `VitsTokenizer` golden.
+
 ### iOS MVP (run of 2026-11-28): the shared UI, the app target, phases A to D
 
 The owner's `plans/ios-mvp.md` (written 2026-11-27) is the plan for this run:
@@ -3887,6 +4266,44 @@ were not re-run; the app would need `:ui:assembleSsaCoreDebugXCFramework` first,
 port change. The Android permission audit did not cover the AAB, because the bundletool jar in
 the Gradle cache has no main class and no `BUNDLETOOL` was set.
 
+### Run 10 decisions (2026-11-28): the owner's answers before planning
+
+The owner answered these before the Run 10 plan was drafted. No Run 10 plan exists yet.
+
+1. **Where the ONNX files come from: pin the ready-made transformers.js export,**
+   `Xenova/nllb-200-distilled-600M`, at a revision recorded in `tools/fetch-model.mjs`'s
+   `REVISIONS`, as Run 8 did for Whisper. There is no owner export script. transformers.js
+   (vendored 3.8.1) generates the goldens in Node from the same ONNX files. In Run 9 the Xenova q8
+   copy of MMS agreed with PyTorch on only 3 of 9 clips, so the run checks this export against a
+   reference before trusting it.
+2. **fp32 and q8 follow the MMS rule** (Run 9 decisions, 2026-11-27): the host JVM must match the
+   fp32 golden exactly; q8 agreement is counted, not required; a phone runs q8.
+3. **Greedy decoding** for the spike, reusing Run 8's encoder-decoder loop. Beam search is a later
+   step, taken only if the translations turn out poor.
+4. **Scope: a spike only,** like Runs 8 and 9. The SentencePiece tokenizer, the decoding loop,
+   the goldens and the measurements live in `:models`. Nothing is wired into Export, `FormVersions`
+   or the translation cache (4.8).
+5. **`verbatim: 'identifier'` confirmed** (D12): the MaineCare number and the workers'
+   compensation claim number are kept as given, never translated.
+6. **D5 corrected:** its "only narrative text questions" wording contradicted D12. D5 now points
+   to D12.
+
+**Answered on 2026-11-29:**
+
+7. **The test sentences are FLORES-200, committed.** `tests/fixtures/flores/` holds 20 `lin_Latn`
+   `devtest` sentences and their `eng_Latn` references: the first 20 whose metadata topic is about
+   health, devtest lines 1–3, 11–13, 98–102, 113–117, 131–132 and 151–152. Its README records the
+   archive's SHA-256 (`b8b0b767…11f6`, no published checksum), the selection rule, and the
+   CC BY-SA 4.0 licence and attribution, and `SHA256SUMS` pins the two files. Form-like
+   sentences were not chosen.
+8. **Disk space: freed** by the owner. 106 GB free on 2026-11-29.
+9. **A non-commercial disclaimer.** The README says the project is non-commercial and that its
+   author will not profit from it, and lists the licences that make that matter (MMS and NLLB
+   CC BY-NC 4.0, FLORES-200 CC BY-SA 4.0). The Notices screen (Distribution) carries the same
+   statement.
+
+The Run 10 plan follows these answers (after the Run 9 plan, "Run 10 plan").
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
@@ -3897,6 +4314,8 @@ The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
 2. **Run 10 — NLLB** (SentencePiece tokenizer + Run 8's encoder-decoder
    loop). Needs Run 9's common decoding code only in the sense that it
    reuses the loop; can start once Run 9's `:models` structure is in place.
+   The owner's answers are in Progress, "Run 10 decisions", and the plan
+   is written ("Run 10 plan", 2026-11-29). Not started.
 3. **Run 11 — Simba ONNX export + `VitsTokenizer` golden.** Needs a pinned
    export script; the model ships inside the app (not the pack).
 4. **Spike 3d — VoiceOver/TalkBack with the shared UI.** `:ui` has all four
@@ -3926,9 +4345,9 @@ The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
 
 **Still open from earlier runs (not blocking, but owed):**
 
-- Owner decisions: adding the new commands to AGENTS.md "Common checks", and
-  confirming that D12's `verbatim: 'identifier'` kind (the MaineCare and claim
-  numbers) is what the owner meant. Decided and done on 2026-11-28: the
+- Owner decisions: none left from earlier runs. Decided and done on
+  2026-11-28: the three `:models` commands in AGENTS.md "Common checks"
+  (added by the owner), `verbatim: 'identifier'` (confirmed), the
   `.app` allowlist, the `test.kexe _dlsym` entry (confirmed), the stale
   `libstdlib-cache.a.o` entry (removed), the whisper.cpp probe and `stt_pack`
   (removed), the `android/build/` scratch files (deleted) and D12 (built).
@@ -3957,7 +4376,7 @@ not moved, voice path and 3d open), X7 and X8 are open.
 | D2 | UI | **One Compose Multiplatform UI** in a new `:ui` module, shared by both apps. Each platform keeps only a thin shell. VoiceOver is the biggest risk, so it gets its own spike (3d) with a fallback for individual controls |
 | D3 | Languages | **English and Lingala ship.** French stays in the data and the tests but is not a release target |
 | D4 | Language on the forms | **Two versions of each form** in a Lingala session: as given, and with an English translation (Step 4.7). Agency fields are always in English |
-| D5 | Translation | **On the device, with Meta's NLLB-200** (distilled 600M, `lin_Latn` → `eng_Latn`). Only narrative text questions are translated |
+| D5 | Translation | **On the device, with Meta's NLLB-200** (distilled 600M, `lin_Latn` → `eng_Latn`). Which answers are translated is D12: every free-text answer except names, dates and addresses |
 | D6 | Speech recognition | **ONNX Runtime for every model, on both platforms.** English sessions use the Whisper ONNX packs already pinned in `models/`. Lingala sessions use **Meta's MMS**: MMS language ID chooses the language, then MMS ASR transcribes with the Lingala, French or English adapter. This replaces the whisper.cpp part of Android M1b |
 | D7 | Lingala speech output | **[Simba-TTS-lin](https://huggingface.co/UBC-NLP/Simba-TTS-lin), entirely local.** The maintainer's machine renders clips of the fixed strings with it, and the phone runs it on ONNX Runtime for everything that contains an answer. No cloud voice is involved anywhere |
 | D8 | Lingala voice input | **Offered for every question type until measured,** then turned on per type from measurements. Tapping and typing are always there |
@@ -4400,7 +4819,7 @@ form twice:
     a provider's address; the places of birth and marriage; where special education was given.
   - **`verbatim: 'identifier'`** (2): the MaineCare number and the workers' compensation claim
     number. They are text answers holding numbers; the owner's rule names only names, dates and
-    addresses, so this kind is Claude's reading of it, kept for the owner to confirm.
+    addresses, so this kind was Claude's reading of it. The owner confirmed it on 2026-11-28.
   - **Translated** (46): the narrative answers the draft proposed, plus condition, diagnosis and
     test names, relationships, job titles and business types, the income and resource kinds,
     the source of a workers' compensation payment, the education level and the primary
@@ -4578,6 +4997,8 @@ The JavaScriptCore writer adds one rule. Only the template bytes and the plan go
 - Code: ONNX Runtime (MIT), pdf-lib (MIT), PdfBox-Android (Apache-2.0, with its NOTICE), Kotlin,
   Compose Multiplatform and coroutines (Apache-2.0).
 - Models: the Whisper weights (MIT), MMS and NLLB (CC-BY-NC 4.0: free, non-commercial use only).
+- A statement that the app is non-commercial and that its author will not profit from it (owner,
+  2026-11-29; the README's "Non-commercial use and licences" says the same).
 - Voices: the English clips, generated with OpenAI TTS (check the terms, as the Android plan
   says), and Simba-TTS-lin by UBC-NLP (CC-BY-4.0, which requires attribution), with a citation of
   its paper, "Voice of a Continent" (EMNLP 2025).

@@ -1265,7 +1265,8 @@ written that day. It resumed on 2026-11-24 with ORT 1.22.0 and finished on 2026-
       clang compiler-rt's `__initializeAvailabilityCheck`, which the run plan did not expect; the
       Step 6c.4 stop rule applied. The entry is one of the 77 entries in
       `ios/tools/audit-binary.allowlist`.
-- [ ] **Owner: add these commands to AGENTS.md's "Common checks".** AGENTS.md was not edited:
+- [x] **Owner: add these commands to AGENTS.md's "Common checks".** Done by the owner: the last
+      three `:models` commands were added on 2026-11-28; the rest were already there. The list as first written:
 
   ```
   node tools/golden/models.mjs --check
@@ -1415,9 +1416,8 @@ owner's answers". Not committed yet.
       `place` or `identifier`) and 46 are translated. JS first, `fillplans.json` regenerated,
       `FormVersions.kt` ported, the iOS schema pin updated. `:core:jvmTest` (123) and
       `:core:iosSimulatorArm64Test` (104) pass.
-- [ ] **Owner: confirm `verbatim: 'identifier'`** on the MaineCare number and the workers'
-      compensation claim number. The rule named only names, dates and addresses; these two are
-      text answers holding numbers, so Claude kept them as given.
+- [x] **Owner: confirm `verbatim: 'identifier'`** on the MaineCare number and the workers'
+      compensation claim number. Confirmed by the owner, 2026-11-28: they are kept as given.
 - [ ] Commit the new `fillplans.json`, then run `check.mjs` (it compares against `HEAD`).
 - [ ] Rebuild the framework (`:ui:assembleSsaCoreDebugXCFramework`) and re-run the iOS app's
       `xcodebuild test`, and `:speech:connectedDebugAndroidTest` on `ssa35`; not re-run after
@@ -1429,3 +1429,29 @@ owner's answers". Not committed yet.
       ratings, but not for a multi-speaker evaluation set (X5) or blind testers (X8). That review
       alone is enough to set `reviewedByNativeSpeaker: true` once it is imported (owner,
       2026-11-28); until then it stays `false`.
+
+
+## Mirror Run 10 decisions (2026-11-28)
+
+The owner's answers before the Run 10 (NLLB) plan is drafted. Details are in the mirror plan's
+Progress entry "Run 10 decisions". No Run 10 plan exists yet.
+
+- [x] ONNX source: pin `Xenova/nllb-200-distilled-600M` (transformers.js export) in
+      `tools/fetch-model.mjs`'s `REVISIONS`; transformers.js generates the goldens. Check the
+      export against a reference first (the Xenova MMS q8 agreed on only 3 of 9 clips).
+- [x] fp32 and q8 follow the MMS rule: the host JVM matches fp32 exactly, q8 is counted, a phone
+      runs q8.
+- [x] Greedy decoding with Run 8's loop; beam search later, only if translations are poor.
+- [x] Scope: a spike in `:models` only. Nothing wired into Export, `FormVersions` or the
+      translation cache.
+- [x] D5 now points to D12 for which answers are translated.
+- [x] **The 20 Lingala test sentences: FLORES-200, committed** (owner, 2026-11-29).
+      `tests/fixtures/flores/` holds the first 20 health-topic `devtest` sentences in `lin_Latn`
+      and `eng_Latn`, with a README (source, hashes, rule, CC BY-SA 4.0 attribution) and
+      `SHA256SUMS`.
+- [x] **Disk space: freed** by the owner (106 GB free, 2026-11-29).
+- [x] **Non-commercial disclaimer** in the README ("Non-commercial use and licences") and the
+      plan's Notices screen (owner, 2026-11-29).
+- [ ] **Run 10:** the plan is written (mirror plan, "Run 10 plan", 2026-11-29). Not started.
+- [x] **Owner: paste the three `:models` compile and link commands into AGENTS.md's "Common
+      checks"** (the open item under "Owner: add these commands", above).
