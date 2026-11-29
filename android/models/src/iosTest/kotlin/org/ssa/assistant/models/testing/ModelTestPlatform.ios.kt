@@ -100,3 +100,5 @@ actual fun peakResidentBytes(): Long? = memScoped {
     val result = task_info(mach_task_self_, TASK_VM_INFO.convert(), info.ptr.reinterpret(), count.ptr)
     if (result == KERN_SUCCESS) info.resident_size_peak.toLong() else null
 }
+
+actual fun heapUsedBytes(): Long? = null

@@ -46,3 +46,8 @@ actual fun peakResidentBytes(): Long? {
         ?: return null
     return kb * 1024
 }
+
+actual fun heapUsedBytes(): Long? = Runtime.getRuntime().let {
+    System.gc()
+    it.totalMemory() - it.freeMemory()
+}

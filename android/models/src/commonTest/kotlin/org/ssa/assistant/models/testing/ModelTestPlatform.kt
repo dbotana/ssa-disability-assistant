@@ -35,3 +35,6 @@ expect fun runBlockingTest(block: suspend () -> Unit)
  * `task_vm_info` on iOS; null where it is not measured (the macOS host JVM).
  */
 expect fun peakResidentBytes(): Long?
+
+/** Heap currently in use by this test process, in bytes; null where it is not measured. */
+expect fun heapUsedBytes(): Long?

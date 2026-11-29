@@ -11,9 +11,9 @@
 //
 // `./gradlew :speech:connectedDebugAndroidTest` runs :models' common tests on a device, as
 // :core-device does for :core: their sources are compiled into this module's instrumented test
-// APK, the golden and the fixture WAVs travel as Java resources (pinned by hash), and the pinned
-// whisper-base.en model as assets, with .onnx stored uncompressed. The model goes into the test
-// APK only, never into the library or the app.
+// APK, the golden, the fixture WAVs and the FLORES text fixtures travel as Java resources
+// (pinned by hash), and the pinned whisper-base.en model as assets, with .onnx stored
+// uncompressed. The model goes into the test APK only, never into the library or the app.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -107,13 +107,20 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyPinnedAssets::outputDir)
 
         variant.androidTest?.let { test ->
-            // tests/fixtures/speech, pinned by hash exactly as :models pins it for its own tests.
+            // tests/fixtures/speech and tests/fixtures/flores, pinned by hash exactly as :models pins
+            // them for its own tests.
             val fixtures = tasks.register<CopyPinnedAssets>("copy${name}SpeechFixtures") {
                 sourceDir.set(rootProject.layout.projectDirectory.dir("../tests/fixtures/speech"))
                 pins.set(rootProject.layout.projectDirectory.file("models/speech-fixtures.SHA256SUMS"))
                 assetPath.set("fixtures/speech")
             }
             test.sources.resources?.addGeneratedSourceDirectory(fixtures, CopyPinnedAssets::outputDir)
+            val textFixtures = tasks.register<CopyPinnedAssets>("copy${name}TextFixtures") {
+                sourceDir.set(rootProject.layout.projectDirectory.dir("../tests/fixtures/flores"))
+                pins.set(rootProject.layout.projectDirectory.file("models/text-fixtures.SHA256SUMS"))
+                assetPath.set("fixtures/flores")
+            }
+            test.sources.resources?.addGeneratedSourceDirectory(textFixtures, CopyPinnedAssets::outputDir)
             // The pinned base.en model, as test-APK assets (ORT opens a model from a file, so the test copies them out).
             val model = tasks.register<CopyPinnedModel>("copy${name}WhisperModel") {
                 sourceDir.set(rootProject.layout.projectDirectory.dir("../models/whisper-base.en"))

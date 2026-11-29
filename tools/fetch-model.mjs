@@ -12,10 +12,13 @@
 //   node tools/fetch-model.mjs facebook/mms-1b-all      the MMS-1B-all lin/fra/eng adapters
 //   node tools/fetch-model.mjs Xenova/mms-1b-all        the MMS-1B-all ONNX export (eng adapter baked in)
 //   node tools/fetch-model.mjs facebook/mms-lid-126     the MMS-LID-126 config files (lid-source/)
+//   node tools/fetch-model.mjs Xenova/nllb-200-distilled-600M    the NLLB-200 ONNX export (xenova/)
+//   node tools/fetch-model.mjs facebook/nllb-200-distilled-600M  Meta's PyTorch original (meta/)
 //   node tools/fetch-model.mjs --verify                 re-hash what is on disk
 //   node tools/fetch-model.mjs --verify <repo>          the same, for one pinned repo
 //   node tools/fetch-model.mjs --verify mms             re-hash every MMS file against
 //                                                       android/models/mms.SHA256SUMS
+//   node tools/fetch-model.mjs --verify nllb            the same, for NLLB
 //
 // Every file is pinned to one repository revision and checked against the
 // SHA-256 Hugging Face publishes for it. The hashes are written to
@@ -44,6 +47,14 @@
 // checksum: its pin is the recipe in tools/export-mms/ plus its hashes. Every
 // MMS file, fetched or exported, fp32 and q8, is pinned in the committed
 // android/models/mms.SHA256SUMS, which `--verify mms` checks.
+//
+// NLLB-200 distilled 600M (Run 10) is the same shape. Its files are git-ignored
+// in android/models/third_party/nllb-200-distilled-600M/{xenova,meta}/: Xenova's
+// ready-made transformers.js ONNX export (fp32 and q8) and Meta's PyTorch
+// original, which tools/golden/nllb-crosscheck.py checks the export against.
+// Every file here has a publisher LFS SHA-256, checked on download, and the
+// committed android/models/nllb.SHA256SUMS, which `--verify nllb` checks, covers
+// all of them.
 
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -75,7 +86,11 @@ const REVISIONS = {
   // (Run 9). Only its config files are fetched here, into lid-source/; the
   // ONNX graph is exported from this revision by
   // tools/export-mms/export-mms.py --lid, into lid-126/.
-  'facebook/mms-lid-126': '53da6e311f3ce48f324fe335924216187e3109a4'
+  'facebook/mms-lid-126': '53da6e311f3ce48f324fe335924216187e3109a4',
+  // NLLB-200 distilled 600M (D5, Run 10): the transformers.js ONNX export and Meta's PyTorch original,
+  // which tools/golden/nllb-crosscheck.py checks the export against. Both CC BY-NC 4.0.
+  'Xenova/nllb-200-distilled-600M': '261c31d1a5732c67cdd16d80e8d6088507c7ccea',
+  'facebook/nllb-200-distilled-600M': 'f8d333a098d19b4fd9a8b18f94170487ad3f821d'
 };
 
 const WHISPER_FILES = [
@@ -108,6 +123,27 @@ const FILES = {
   'facebook/mms-lid-126': [
     'config.json',
     'preprocessor_config.json'
+  ],
+  'Xenova/nllb-200-distilled-600M': [
+    'config.json',
+    'generation_config.json',
+    'tokenizer.json',
+    'tokenizer_config.json',
+    'special_tokens_map.json',
+    'quantize_config.json',
+    'onnx/encoder_model.onnx',
+    'onnx/decoder_model_merged.onnx',
+    'onnx/encoder_model_quantized.onnx',
+    'onnx/decoder_model_merged_quantized.onnx'
+  ],
+  'facebook/nllb-200-distilled-600M': [
+    'config.json',
+    'generation_config.json',
+    'pytorch_model.bin',
+    'tokenizer.json',
+    'tokenizer_config.json',
+    'special_tokens_map.json',
+    'sentencepiece.bpe.model'
   ]
 };
 
@@ -116,7 +152,10 @@ const DESTS = {
   'facebook/mms-1b-all': join('android', 'models', 'third_party', 'mms-1b-all', 'adapters'),
   'Xenova/mms-1b-all': join('android', 'models', 'third_party', 'mms-1b-all', 'onnx'),
   // Not lid-126/: that folder belongs to the export (export-mms.py --lid).
-  'facebook/mms-lid-126': join('android', 'models', 'third_party', 'mms-1b-all', 'lid-source')
+  'facebook/mms-lid-126': join('android', 'models', 'third_party', 'mms-1b-all', 'lid-source'),
+  // Run 10: Xenova's export and Meta's original, side by side for the cross-check.
+  'Xenova/nllb-200-distilled-600M': join('android', 'models', 'third_party', 'nllb-200-distilled-600M', 'xenova'),
+  'facebook/nllb-200-distilled-600M': join('android', 'models', 'third_party', 'nllb-200-distilled-600M', 'meta')
 };
 
 const args = process.argv.slice(2);
@@ -127,7 +166,13 @@ const repo = args.find(a => !a.startsWith('--')) ?? 'onnx-community/whisper-base
 // committed pins (Run 9, Decision 8). The files are git-ignored; the pins are not.
 const MMS_ROOT = join(ROOT, 'android', 'models', 'third_party', 'mms-1b-all');
 const MMS_SUMS = join(ROOT, 'android', 'models', 'mms.SHA256SUMS');
-if (verifyOnly && repo === 'mms') process.exit(await verifyMms());
+if (verifyOnly && repo === 'mms') process.exit(await verifyPinnedTree(MMS_ROOT, MMS_SUMS, 'android/models/mms.SHA256SUMS', 'MMS'));
+
+// The same for NLLB (Run 10, Decision 8): android/models/nllb.SHA256SUMS holds
+// xenova/ and meta/ lines, relative to this folder.
+const NLLB_ROOT = join(ROOT, 'android', 'models', 'third_party', 'nllb-200-distilled-600M');
+const NLLB_SUMS = join(ROOT, 'android', 'models', 'nllb.SHA256SUMS');
+if (verifyOnly && repo === 'nllb') process.exit(await verifyPinnedTree(NLLB_ROOT, NLLB_SUMS, 'android/models/nllb.SHA256SUMS', 'NLLB'));
 
 const rev = REVISIONS[repo];
 if (!rev) {
@@ -143,11 +188,11 @@ async function hashFile(path) {
   return hash.digest('hex');
 }
 
-// Every line of android/models/mms.SHA256SUMS is '<sha256>  <folder>/<path>',
-// relative to MMS_ROOT. Each folder's own SHA256SUMS must list exactly the
-// same entries, and every file must hash to its pin. Files are streamed: an
-// fp32 graph's model.onnx_data is about 3.86 GB.
-async function verifyMms() {
+// Every line of a committed pin file such as android/models/mms.SHA256SUMS is
+// '<sha256>  <folder>/<path>', relative to `root`. Each folder's own SHA256SUMS
+// must list exactly the same entries, and every file must hash to its pin. Files
+// are streamed: an fp32 graph's model.onnx_data is about 3.86 GB.
+async function verifyPinnedTree(root, sumsPath, sumsLabel, what) {
   let bad = 0;
   const fail = message => { bad++; console.error(message); };
   const parse = (text, where) => {
@@ -160,7 +205,7 @@ async function verifyMms() {
     }
     return entries;
   };
-  const pins = parse(await readFile(MMS_SUMS, 'utf8'), 'android/models/mms.SHA256SUMS');
+  const pins = parse(await readFile(sumsPath, 'utf8'), sumsLabel);
   const folderOf = path => path.split('/')[0];
 
   for (const folder of new Set(pins.map(p => folderOf(p.path)))) {
@@ -168,24 +213,24 @@ async function verifyMms() {
       .map(p => `${p.want}  ${p.path.slice(folder.length + 1)}`));
     let text;
     try {
-      text = await readFile(join(MMS_ROOT, folder, 'SHA256SUMS'), 'utf8');
+      text = await readFile(join(root, folder, 'SHA256SUMS'), 'utf8');
     } catch (e) {
       fail(`MISSING ${folder}/SHA256SUMS (${e.code ?? e.message})`);
       continue;
     }
     const own = new Set(parse(text, `${folder}/SHA256SUMS`).map(p => `${p.want}  ${p.path}`));
     for (const entry of own) {
-      if (!pinned.has(entry)) fail(`NOT PINNED ${folder}/SHA256SUMS line '${entry}' is not in mms.SHA256SUMS`);
+      if (!pinned.has(entry)) fail(`NOT PINNED ${folder}/SHA256SUMS line '${entry}' is not in ${basename(sumsLabel)}`);
     }
     for (const entry of pinned) {
-      if (!own.has(entry)) fail(`NOT LISTED mms.SHA256SUMS line '${entry}' is not in ${folder}/SHA256SUMS`);
+      if (!own.has(entry)) fail(`NOT LISTED ${basename(sumsLabel)} line '${entry}' is not in ${folder}/SHA256SUMS`);
     }
   }
 
   for (const { want, path } of pins) {
     let got;
     try {
-      got = await hashFile(join(MMS_ROOT, path));
+      got = await hashFile(join(root, path));
     } catch (e) {
       fail(`MISSING ${path} (${e.code ?? e.message})`);
       continue;
@@ -193,8 +238,8 @@ async function verifyMms() {
     if (got !== want) fail(`MISMATCH ${path}: ${got}, pinned ${want}`);
   }
   console.log(bad
-    ? `${bad} problem(s) against android/models/mms.SHA256SUMS.`
-    : `All ${pins.length} MMS files match android/models/mms.SHA256SUMS.`);
+    ? `${bad} problem(s) against ${sumsLabel}.`
+    : `All ${pins.length} ${what} files match ${sumsLabel}.`);
   return bad ? 1 : 0;
 }
 

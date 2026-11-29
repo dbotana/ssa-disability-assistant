@@ -29,7 +29,14 @@
 //
 // The fixture WAVs and expected.json are copied into the test resources pinned
 // by hash (speech-fixtures.SHA256SUMS), exactly as :core pins its turn
-// scenarios.
+// scenarios. The FLORES text fixtures under tests/fixtures/flores are pinned by
+// text-fixtures.SHA256SUMS.
+//
+// NLLB-200-distilled-600M is another downloaded model: its fp32 and q8 graphs
+// are git-ignored under models/third_party/nllb-200-distilled-600M/xenova and
+// pinned by android/models/nllb.SHA256SUMS. jvmTest reads them through NLLB_DIR
+// (default <repo>/android/models/third_party/nllb-200-distilled-600M/xenova),
+// with NLLB_GRAPH selecting the graph.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
@@ -40,6 +47,7 @@ val defaultModelDir = rootProject.file("../models/whisper-base.en").absolutePath
 // Run 9: the MMS exports (onnx-lin/, onnx-fra/, onnx-eng/, lid-126/), git-ignored and pinned by
 // models/mms.SHA256SUMS; jvmTest reads them through MMS_DIR as it reads Whisper through MODEL_DIR.
 val defaultMmsDir = rootProject.file("models/third_party/mms-1b-all").absolutePath
+val defaultNllbDir = rootProject.file("models/third_party/nllb-200-distilled-600M/xenova").absolutePath
 
 // tests/fixtures/speech, pinned by hash, as :core pins its scenarios.
 val syncSpeechFixtures = tasks.register<CopyPinnedAssets>("syncSpeechFixtures") {
@@ -49,10 +57,19 @@ val syncSpeechFixtures = tasks.register<CopyPinnedAssets>("syncSpeechFixtures") 
     outputDir = layout.buildDirectory.dir("generated/speech-fixture-resources")
 }
 
+// tests/fixtures/flores, pinned by hash, as the speech fixtures are.
+val syncTextFixtures = tasks.register<CopyPinnedAssets>("syncTextFixtures") {
+    sourceDir = file("${rootProject.projectDir}/../tests/fixtures/flores")
+    pins = file("text-fixtures.SHA256SUMS")
+    assetPath = "fixtures/flores"
+    outputDir = layout.buildDirectory.dir("generated/text-fixture-resources")
+}
+
 // iOS reads test resources from GOLDEN_DIR = models/build/ios-test-resources.
 val syncIosTestResources = tasks.register<Sync>("syncIosTestResources") {
     from("src/commonTest/resources")
     from(syncSpeechFixtures)
+    from(syncTextFixtures)
     into(layout.buildDirectory.dir("ios-test-resources"))
 }
 
@@ -87,6 +104,7 @@ kotlin {
         }
         commonTest {
             resources.srcDir(syncSpeechFixtures)
+            resources.srcDir(syncTextFixtures)
             dependencies {
                 implementation(kotlin("test"))
             }
@@ -120,6 +138,10 @@ tasks.named<Test>("jvmTest") {
     // changed selection makes the task run again instead of being reported up to date.
     inputs.property("mmsGraph", System.getenv("MMS_GRAPH") ?: "")
     inputs.property("mmsGraphs", System.getenv("MMS_GRAPHS") ?: "")
+    val nllbDir = System.getenv("NLLB_DIR")?.takeIf { it.isNotEmpty() } ?: defaultNllbDir
+    environment("NLLB_DIR", nllbDir)
+    inputs.property("nllbDir", nllbDir)
+    inputs.property("nllbGraph", System.getenv("NLLB_GRAPH") ?: "")
     maxHeapSize = "2g"
 }
 tasks.withType<AbstractTestTask>().configureEach {

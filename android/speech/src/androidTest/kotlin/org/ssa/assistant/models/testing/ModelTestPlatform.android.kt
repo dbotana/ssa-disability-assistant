@@ -52,7 +52,7 @@ fun environmentVariable(name: String): String? = when (name) {
     else -> System.getenv(name)
 }
 
-private val INSTRUMENTATION_ARGUMENTS = setOf("MMS_DIR", "MMS_GRAPH", "MMS_GRAPHS")
+private val INSTRUMENTATION_ARGUMENTS = setOf("MMS_DIR", "MMS_GRAPH", "MMS_GRAPHS", "NLLB_DIR", "NLLB_GRAPH")
 
 /** As on iOS: token ids are counted against the reference, not required (Parity contract). */
 val strictTokenIds: Boolean = false
@@ -73,6 +73,12 @@ fun peakResidentBytes(): Long? {
     val kb = Regex("^VmHWM:\\s+(\\d+)\\s+kB$").matchEntire(line.trim())?.groupValues?.get(1)?.toLongOrNull()
         ?: return null
     return kb * 1024
+}
+
+/** As on the host JVM: heap currently in use by the test process, in bytes. */
+fun heapUsedBytes(): Long? = Runtime.getRuntime().let {
+    System.gc()
+    it.totalMemory() - it.freeMemory()
 }
 
 private object ModelAssets {
