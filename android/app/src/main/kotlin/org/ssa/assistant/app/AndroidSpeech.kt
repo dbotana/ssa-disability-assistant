@@ -95,10 +95,20 @@ class AndroidSpeech(context: Context) : TurnController.SpeechPort {
         } ?: return false
         val offline = voices.filter { voice ->
             !voice.isNetworkConnectionRequired &&
-                voice.locale.language == "en" &&
+                isEnglish(voice.locale) &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features
         }
-        val best = offline.firstOrNull { it.locale.country == "US" } ?: offline.firstOrNull() ?: return false
+        val best = offline.firstOrNull { isUnitedStates(it.locale) } ?: offline.firstOrNull() ?: return false
         return tts.setVoice(best) == TextToSpeech.SUCCESS
     }
+
+    // Engines differ in how they name a voice's locale: Google's reports `en`/`US`,
+    // Samsung's (`com.samsung.SMT`, the default on Galaxy phones) reports the
+    // ISO-3 codes `eng`/`USA`. Compare ISO-3 codes so both match.
+    private fun isEnglish(locale: java.util.Locale): Boolean =
+        locale.language == "en" || runCatching { locale.isO3Language }.getOrNull() == "eng"
+
+    private fun isUnitedStates(locale: java.util.Locale): Boolean =
+        locale.country == "US" || locale.country == "USA" ||
+            runCatching { locale.isO3Country }.getOrNull() == "USA"
 }

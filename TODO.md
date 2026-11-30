@@ -1594,3 +1594,208 @@ Progress, "AGP 9.1 conversion (2026-11-30)".
   - `packaging { }` inside `:ui`'s `kotlin { android { } }` has no effect on `:app`'s APK.
   - `InterviewUiTest` uses `createAndroidComposeRule`, which Compose 1.12 deprecates in favour of
     the v1/v2 test APIs.
+
+## Mirror: first real Android phone, Galaxy S22 (2026-11-30)
+
+Samsung SM-S901U1, Android 14 (API 34), arm64, 7.4 GB RAM. The phone fits M0's "6–8 GB arm64
+reference phone". Debug build, after the AGP 9.1 move.
+
+- [x] `:app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug` → 4/4 (after the voice fix
+      below). The typed interview to a self-checked export took 122 s.
+- [x] Staging (R8) 1/1, `:core-device` 125/125, and the PDF spike 25/25 (worst form 2.06 s;
+      `PdfRenderer` drew 0/113 and 0/104, as M1a recorded).
+- [x] Whisper base.en (`:speech`, package `models.whisper`) → 16/16. All 9 fixtures matched the
+      reference ids and kept the right value. Load: encoder 124 ms, decoder 654 ms. Per answer:
+      encoder 417–483 ms, decoder 96–330 ms. These are the first Whisper figures from a phone.
+- [x] **Fixed: the app was silent on Samsung phones.** Samsung's TTS engine (`com.samsung.SMT`,
+      the Galaxy default) reports its installed voice as `eng`/`USA`. `AndroidSpeech.configure()`
+      accepted only `en`/`US`, and Google's English voices on this phone are all `notInstalled`,
+      so no voice was chosen. It now compares ISO-3 codes (`AndroidSpeech.kt`).
+- [ ] **Owner's spoken test (block B), sections 1–4 of 20:** name, SSN and birth date worked by
+      voice. The medical provider's address and phone number often did not. Nothing crashed, and
+      logcat had no error from the app. Likely causes, in order:
+  - [ ] **The phone parser rejects ordinary speech.** `parsePhone` (`src/parse.js`) accepts only
+        digits, digit words and "dash"/"hyphen"/"and", with exactly 10 digits (or 11 starting with
+        1). Any other word rejects the answer, and the voice path answers "unsure" and asks again.
+        Checked against the JS parser:
+        - rejected: `It's 207-555-0142.`, `My number is 207-555-0142.`,
+          `The phone number is 207-555-0142.`, `Area code 207, 555-0142.`, `555-0142` (7 digits),
+          and `207-555-0142, extension 12`;
+        - accepted: `(207) 555-0142`, `Two oh seven, five five five, oh one four two.` and
+          `Um, 207-555-0142.`.
+
+        The fix is JS-first: strip lead-in phrases such as "it's", "my/the (phone) number is" and
+        "area code". Decide what to do with 7-digit numbers and extensions (ask for the area code?
+        drop the extension?). Then regenerate the goldens and port the change. The same rule
+        covers `zip`, `routing` and `account`.
+  - [ ] **A slight finger drift ends a held Talk.** `UiRoot.kt:59` wraps the screen in
+        `verticalScroll`. When a hold drifts past touch slop, the scroll container takes over
+        the gesture. `detectTapGestures` then reports the press as cancelled, and `TalkButton`
+        calls `onUp()`, which stops the capture mid-answer. Long holds, such as an address, are
+        the most exposed. Not confirmed on the phone. Check with a slow `adb shell input swipe`
+        over the button, then exclude the button from the scroll container's gestures.
+  - [ ] **A Talk press that `core` ignores looks like recording.** `onTalkDown` returns at once
+        while `introducing` or `busy` (still transcribing or speaking an error), but
+        `InterviewScreen` has already set `recording = true`. The button turns to its "listening"
+        colour, and nothing is recorded.
+  - [ ] **Over 30 s fails with a generic error.** `CaptureBuffer` refuses captures over 30 s
+        (Whisper's window) as `unknown`, while `AndroidAudio` records up to 65 s, and digit mode
+        allows 60 s (`DIGIT_MAX_CAPTURE_MS`). A long answer gets "something went wrong", not
+        "please say it in shorter parts".
+  - To tell these apart on the next session, read the on-screen "You said …" line after each
+    failed answer. The app does not log transcripts.
+- [ ] **Neither app keeps the screen awake during an interview.** The phone's 30 s screen timeout
+      paused `MainActivity` during the first UI-test run (logcat `wm_sleep_token ... ScreenOff`).
+      The intro alone runs about 40 s before the first answer. Decide on `FLAG_KEEP_SCREEN_ON`
+      (Android) and `isIdleTimerDisabled` (iOS) while an interview is open, and on what a paused
+      interview does. For testing, the phone was set with `adb shell svc power stayon usb`. Undo
+      it with `svc power stayon false`.
+
+## Future feature: automatic listening for every question (owner, 2026-11-30)
+
+**Why:** the user is blind and cannot find the Talk button reliably. Holding a button for the
+length of an answer is the hardest part of the interview.
+
+**What:** after each question (and after each read-back), the app starts recording on its own.
+Recording stops when the user stops speaking, and the answer is transcribed and read back as
+today. The only thing that stops automatic listening is the user typing an answer instead:
+- typing cancels the open capture without transcribing it;
+- the typed answer is used.
+
+Talk stays on screen as a fallback. TalkBack and VoiceOver users should not need it.
+
+**What already exists:**
+- **The web reference has this as "hands-free" mode** (`src/turn.js`: `mode = 'handsfree'`,
+  `queueListen`, `listenHandsFree`). It is toggled with the H key. `src/audio.js` ends a capture on
+  silence: `autoStop`, `silenceMs` 1200 by default and 3000 for digit questions, `maxMs` 30000.
+- **Kotlin `core` ports the turn side:** `TurnController.listenHandsFree` and `queueListen`, with
+  `DIGIT_SILENCE_MS` 3000 and `DIGIT_MAX_CAPTURE_MS` 60000.
+
+**What is missing:**
+- [ ] **Silence detection in both phone adapters.** `AndroidAudio.startRecording(options)` and
+      the iOS `AudioPort` ignore `autoStop`, `silenceMs` and `maxMs`, so a hands-free capture
+      never ends. Use a level-based end-of-speech rule like `src/audio.js` (`watchLevels`), with
+      per-platform thresholds measured on phones (block B).
+- [ ] **Make it the default**, or offer it on Setup. On phones there is no H key, and no control
+      switches the mode. Hands-free should probably be the default when a screen reader is on,
+      since its users are the ones who cannot hold the button.
+- [ ] **Typing stops listening.** Today `submitTyped` does not cancel an open capture. Only
+      accepting or rejecting a read-back does (`turn.js:625`, `:633`). JS first: when the
+      answer field gets focus or a key, cancel the capture, discard it, and do not restart
+      listening until that typed answer is sent. Then port, and add a turn scenario for it.
+- [ ] **Do not hear itself.** Listening must start only after the prompt has finished playing
+      (half-duplex, already the rule). The 3 s digit silence window must not cut a slow speaker
+      off between digit groups.
+- [ ] **Keep the 30 s limit in mind.** Whisper takes 30 s, so the digit mode's 60 s cap needs to
+      drop to 30 s, or longer captures need chunking (see the item above).
+- [ ] **Tests:** a turn scenario for hands-free with a typed interruption. On each phone,
+      a hands-free interview of sections 1–4 with TalkBack or VoiceOver on.
+
+## Future feature: medical terms and medicine names (owner, 2026-11-30)
+
+**Seen on the Galaxy S22:** "baclofen", given as a medication name, was transcribed every time as
+"back loafin" or "back of them". Whisper base.en has no medical vocabulary of its own. Drug names,
+diagnoses (conditions, allergies and the DS developmental diagnosis) and provider names will fail
+the same way. Typing works, but the user is blind, so a wrong spelling may not be noticed. The
+medication question is `type: 'text', verbatim: 'name'` (`src/schema.js:578`), so whatever Whisper
+writes goes onto the form as-is.
+
+Possible approaches, all on the device (privacy rules: no lookups over the network, and any word
+list must be pinned and listed in the checksums):
+- [ ] **A pinned dictionary of medicine and medical terms.** For example, drug names from the US
+      National Library of Medicine's RxNorm/RxTerms (check the licence before shipping), plus
+      common conditions. It ships with the app, is hash-pinned like the models, and is English
+      only at first.
+- [ ] **Match after transcription.** On medication, condition and allergy questions, compare the
+      transcript with the dictionary by sound and spelling ("back loafin" → "baclofen"). A
+      phonetic key such as Double Metaphone, plus an edit distance, would do this. **Never replace
+      a word silently.** Offer the match in the read-back ("I heard back loafin. Did you mean
+      baclofen, B-A-C-L-O-F-E-N?"), and keep what was said if the user says no.
+- [ ] **Bias Whisper itself.** Whisper can be given earlier text through `<|startofprev|>` to
+      steer its vocabulary, for example a per-question prompt listing common medications.
+      `WhisperConfig` builds its prompt only from `decoder_start_token_id` and no-timestamps
+      today, so this needs decoder support. Measure whether it helps base.en without hurting the
+      other questions; the prompt has a token budget.
+- [ ] **Spelling by voice as a fallback.** Let the user spell a word letter by letter ("b a c l o f
+      e n"), and read every letter back. This needs a letter parser, JS first.
+- [ ] **Spell names out in the read-back.** On these questions, the read-back should spell the kept
+      word, so a blind user hears a mistake that sounds right when said as a word.
+- JS first, as always: dictionary matching and read-back changes go into `src/` with goldens,
+  then into `core`. Add `tests/fixtures/speech/` recordings of a few hard drug names (baclofen,
+  gabapentin, levetiracetam, methylphenidate) as an evaluation set, and count how many come out
+  right before and after.
+
+## Important feature: move back and forth, change answers, skip and come back (owner, 2026-11-30)
+
+**Seen on the Galaxy S22:** a "yes" given by mistake could not be changed. Pressing the phone's
+Back button closed the app, and all progress was lost.
+
+**What the user needs:**
+- go back to the previous question, and forward again, at any point;
+- change any answer already given, including a yes/no, without starting over;
+- skip a question and keep going;
+- at the end, before Review and Export, be told which questions were skipped and be offered each
+  one in turn ("You skipped 3 questions. The first is …"). Required ones are asked again. Optional
+  ones can be left empty if the user says so.
+
+**What exists:**
+- `core`'s engine has `back()`, `skip()` and `jumpTo()`, and records skipped ids
+  (`src/engine.js` `state.skipped`; `Engine.kt`). It has `missingRequired()`.
+- The turn has spoken and typed commands: "go back", "skip", "where am I", and "change …" from
+  Review (`TurnController` commands; `src/turn.js` keys B, S and W).
+
+**What is missing:**
+- [ ] **On-screen Back and Skip controls on the Interview screen**, named for TalkBack and
+      VoiceOver. Today these exist only as spoken or typed commands, which a user has to know
+      about.
+- [ ] **The system Back button and the back gesture must not close the app.** On Android,
+      `MainActivity` has no `OnBackPressedCallback` or `BackHandler`, so Back finishes the
+      activity and the interview is gone. Back should mean "previous question" during the
+      interview, and "previous screen" on Review and Export. Leaving the app should need a clear,
+      confirmed "Save and quit". iOS has no Back button, but its escape gesture (two-finger Z with
+      VoiceOver) needs the same rule.
+- [ ] **Changing a yes/no answer** should re-ask the questions that depend on it (`askIf`), and
+      drop or keep answers that no longer apply. The engine already decides what to ask; check
+      that changing a branch answer updates both forms correctly, with a turn scenario for it.
+- [ ] **The end-of-interview pass over skipped questions.** The engine knows what was skipped,
+      but the turn does not walk the user through it before Review. JS first, then a turn
+      scenario, then the port.
+- [ ] Review already lists every answer. Each one should be selectable, and a TalkBack or
+      VoiceOver double-tap should reopen that question.
+
+## Important feature: keep progress when the app is left or paused (owner, 2026-11-30)
+
+**Why:** users should be able to pause the interview, use their phone for something else (a call,
+a message, looking up a doctor's address) and come back to where they were.
+
+**Today:**
+- Only a PIN-protected session is saved (`ShellViewModel`: "Process death still ends it, as on
+  iOS; only a PIN-protected session is saved"). Without a PIN, which the intro allows with a
+  warning, nothing survives the app being closed.
+- The `ViewModel` survives a rotation, but not Back (the activity finishes) or the system killing
+  a backgrounded app. On an 8 GB phone, that can happen within minutes once something else is
+  opened. The screen timing out also pauses the activity (see "first real Android phone" above).
+
+**What to build:**
+- [ ] **Save after every answer, and when the app goes to the background.** Use `onStop` on
+      Android and `sceneDidEnterBackground` on iOS. `TurnController.saveSession()` already runs
+      after each commit; the gap is that the store refuses to save without a PIN.
+- [ ] **Decide how a session without a PIN is kept.** The answers include an SSN and bank numbers,
+      and the web encrypts saved sessions under the PIN. Options:
+      - a device-bound key (Android Keystore or iOS Keychain, never backed up), so the session is
+        encrypted without asking the user for anything;
+      - asking for a PIN the first time the user leaves the app mid-interview;
+      - keeping it unencrypted in `noBackupFilesDir`, which is weakest.
+
+      This is a security decision for the owner (TODO "Security — before this goes near real
+      claimants"). The 7-day expiry (D13) still applies.
+- [ ] **Resume where the user left off.** On return, say where they are ("You were on section 4,
+      the doctor's phone number") and repeat the question. If listening was on, do not restart the
+      microphone until the question has been read again.
+- [ ] **While the app is in the background,** stop any speech, cancel any open capture, release
+      the microphone, and pause the idle-lock timer, or decide that it keeps running.
+- [ ] **Tests:**
+      - a turn scenario for save, kill and resume;
+      - an instrumented test on Android that answers two questions, backgrounds the app, kills the
+        process (`adb shell am kill`), relaunches and finds the third question;
+      - the same on iOS.
