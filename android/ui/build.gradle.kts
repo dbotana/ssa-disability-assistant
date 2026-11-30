@@ -16,7 +16,7 @@
 // because that project's linker options do not reach this one's binaries.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
 }
@@ -29,9 +29,22 @@ val ortSlices = mapOf("iosArm64" to "ios-arm64", "iosSimulatorArm64" to "ios-arm
 kotlin {
     jvmToolchain(21)
 
-    androidTarget {
+    // The Android target (com.android.kotlin.multiplatform.library, AGP 9.1). This was the
+    // old KMP android target plus a top-level android {} block. The plugin has one variant and
+    // no build types; Android resources are off (:ui has none).
+    android {
+        namespace = "org.ssa.assistant.ui"
+        compileSdk = 37
+        minSdk = 29
+
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+
+        packaging {
+            resources {
+                excludes += listOf("META-INF/LICENSE*", "META-INF/NOTICE*")
+            }
         }
     }
 
@@ -66,44 +79,6 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-        }
-    }
-}
-
-android {
-    namespace = "org.ssa.assistant.ui"
-    compileSdk = 35
-
-    defaultConfig {
-        minSdk = 29
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    packaging {
-        resources {
-            excludes += listOf("META-INF/LICENSE*", "META-INF/NOTICE*")
-        }
-    }
-}
-
-// androidx Compose on Android is pinned to libs.versions.toml's composeAndroid
-// (1.11.4). Compose Multiplatform 1.12.2 would bring androidx Compose 1.12.1,
-// whose AARs need compileSdk 37 and AGP 9.1; this build has AGP 8.13.2 and
-// compileSdk 35, which 1.11.4 accepts. iOS keeps Compose Multiplatform 1.12.2
-// unchanged (English pilot, 2026-11-30; mirror plan Progress, block A).
-val composeAndroid: String = libs.versions.composeAndroid.get()
-configurations.matching { c ->
-    // The Android target's classpaths only, never the iOS or common ones.
-    listOf("debug", "release").any { c.name.startsWith(it) } || c.name.contains("AndroidTest") || c.name.contains("UnitTest")
-}.configureEach {
-    resolutionStrategy.eachDependency {
-        if (requested.group.startsWith("androidx.compose.")) {
-            useVersion(composeAndroid)
-            because("androidx Compose 1.12 needs AGP 9.1 and compileSdk 37")
         }
     }
 }

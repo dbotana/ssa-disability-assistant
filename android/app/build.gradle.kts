@@ -13,7 +13,6 @@ import com.android.build.api.artifact.SingleArtifact
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -47,7 +46,7 @@ val appTestBuildType: String = providers.gradleProperty("ssa.appTestBuildType").
 
 android {
     namespace = "org.ssa.assistant.app"
-    compileSdk = 35
+    compileSdk = 37
 
     // The variant :app's instrumentation tests run against (see buildTypes.staging).
     // `-Pssa.appTestBuildType=debug` runs them against debug instead, which the
@@ -125,7 +124,7 @@ android {
     // The Compose UI test (src/androidUiTest) runs only against debug; the
     // PDF spike's R8 test (src/androidTest) runs under either.
     if (appTestBuildType == "debug") {
-        sourceSets.getByName("androidTest").java.srcDir("src/androidUiTest/kotlin")
+        sourceSets.getByName("androidTest").kotlin.directories += "src/androidUiTest/kotlin"
     }
 }
 
@@ -143,29 +142,14 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.core)
-    // The screens come from :ui. The androidx Compose BOM (1.7.5) and material3
-    // are no longer used here; androidx Compose is pinned below, as in :ui.
+    // The screens come from :ui, and androidx Compose arrives through it at the version
+    // Compose Multiplatform 1.12.2 resolves to. The Compose BOM and material3 are not used.
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-}
-
-// androidx Compose on Android is pinned to libs.versions.toml's composeAndroid
-// (1.11.4). Compose Multiplatform 1.12.2 would bring androidx Compose 1.12.1,
-// whose AARs need compileSdk 37 and AGP 9.1; this build has AGP 8.13.2 and
-// compileSdk 35, which 1.11.4 accepts. iOS keeps Compose Multiplatform 1.12.2
-// unchanged (English pilot, 2026-11-30; mirror plan Progress, block A).
-val composeAndroid: String = libs.versions.composeAndroid.get()
-configurations.configureEach {
-    resolutionStrategy.eachDependency {
-        if (requested.group.startsWith("androidx.compose.")) {
-            useVersion(composeAndroid)
-            because("androidx Compose 1.12 needs AGP 9.1 and compileSdk 37")
-        }
-    }
 }
 
 androidComponents {

@@ -1555,3 +1555,42 @@ plan, "Run 10 plan").
     `AGENTS.md`.
   - A fresh clone cannot run `:models:jvmTest` without the NLLB folder; the pinned download command
     is `node tools/fetch-model.mjs Xenova/nllb-200-distilled-600M`.
+
+## Mirror: Android build on AGP 9.1 (2026-11-30)
+
+Route B of the mirror plan's "Moving the Android build to AGP 9.1", from agent-loop run
+`2026-11-30-1503-agp-9-1`. The record of what changed and every check run is in the mirror plan's
+Progress, "AGP 9.1 conversion (2026-11-30)".
+
+- [x] Gradle 9.3.1 and AGP 9.1.1. Kotlin stays 2.4.21 and Compose Multiplatform stays 1.12.2.
+      `build-tools;36.0.0` is installed.
+- [x] The wrapper pins `distributionSha256Sum`. It is Gradle's published sum and matched a fresh
+      download of the zip.
+- [x] Built-in Kotlin replaced `org.jetbrains.kotlin.android`, and the Kotlin test folders use
+      `kotlin.directories`.
+- [x] `:ui` is on `com.android.kotlin.multiplatform.library` (`kotlin { android { } }`).
+- [x] **The androidx Compose 1.11.4 pin is gone.** Android now runs androidx Compose 1.12.1, the
+      version Compose Multiplatform 1.12.2 was released with. `compileSdk` is 37 in `:ui` and
+      `:app`, and `targetSdk` stays 35.
+- [x] Verified:
+      - the build, CI's build command, both audits on both APKs, and the release `Log` strip;
+      - the iOS chain (`SsaCore`, `:core:iosSimulatorArm64Test`, both `xcodebuild test` runs,
+        `ios-audit`);
+      - on `ssa35`: `:app` debug (4 tests, including `InterviewUiTest`), `:app` staging under
+        AGP 9's R8 (1), `:core-device` (125), `:speech` with NLLB and `lid-126` pushed (74), and
+        the PDF spike (25). All passed.
+- [ ] Commit the staged `android/` changes and the unstaged checksum line in
+      `gradle-wrapper.properties`.
+- [ ] **Rebuild any pilot APK given to testers, and rerun its checks.** The pilot's results came
+      from the 1.11.4 build.
+- [ ] Watch the first CI run on the new Gradle and AGP: `.github/workflows/android.yml`, including
+      the 16 KB emulator job. They were checked locally, never on GitHub's runners.
+- Optional cleanups, none blocking:
+  - `android/gradle.properties` has a "16 KB page alignment" comment with no property under it.
+  - `resources.srcDir(...)` in `:core-device` and `:speech` is deprecated in AGP 9.1. Move it to
+    `resources.directories +=`.
+  - The catalogue says `lifecycle = "2.8.7"`, but the build resolves 2.9.4 through Compose
+    Multiplatform. Raise the catalogue to match.
+  - `packaging { }` inside `:ui`'s `kotlin { android { } }` has no effect on `:app`'s APK.
+  - `InterviewUiTest` uses `createAndroidComposeRule`, which Compose 1.12 deprecates in favour of
+    the v1/v2 test APIs.

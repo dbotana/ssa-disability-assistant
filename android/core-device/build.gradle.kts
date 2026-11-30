@@ -8,7 +8,6 @@
 // CI runs it on an emulator, including a 16 KB page-size image.
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {
@@ -22,9 +21,11 @@ android {
 
     sourceSets {
         getByName("androidTest") {
-            java.srcDir("../core/src/commonTest/kotlin")
-            java.srcDir("../core/src/jvmTest/kotlin")
-            java.srcDir("src/androidTest/kotlin")
+            kotlin.directories += listOf(
+                "../core/src/commonTest/kotlin",
+                "../core/src/jvmTest/kotlin",
+                "src/androidTest/kotlin",
+            )
             resources.srcDir("../core/src/commonTest/resources")
             manifest.srcFile("src/androidTest/AndroidManifest.xml")
         }

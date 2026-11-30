@@ -16,7 +16,6 @@
 // uncompressed. The model goes into the test APK only, never into the library or the app.
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {
@@ -41,8 +40,7 @@ android {
 
     sourceSets {
         getByName("androidTest") {
-            java.srcDir("../models/src/commonTest/kotlin")
-            java.srcDir("src/androidTest/kotlin")
+            kotlin.directories += listOf("../models/src/commonTest/kotlin", "src/androidTest/kotlin")
             resources.srcDir("../models/src/commonTest/resources")
         }
     }

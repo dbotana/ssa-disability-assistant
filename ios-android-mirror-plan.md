@@ -254,7 +254,7 @@ Moderators are told about each of these:
 Lingala and French, the Language screen, the Lingala pack, MMS, NLLB, Simba, the Android LLM (M6)
 and CI.
 
-## Moving the Android build to AGP 9.1 (not started; written 2026-11-30)
+## Moving the Android build to AGP 9.1 (done 2026-11-30, route B; see Progress, "AGP 9.1 conversion")
 
 **Why.** Compose Multiplatform 1.12.2 resolves to androidx Compose 1.12.1 on Android, and those
 AARs need AGP 9.1.0 or later and `compileSdk` 37. The build is on AGP 8.13.2, so the Android
@@ -5472,6 +5472,108 @@ Commands ran outside the tool sandbox, with the owner's approval. Inside it, Gra
 - `IME_FLAG_NO_PERSONALIZED_LEARNING` on the answer field;
 - TalkBack custom actions;
 - the main-thread self-check during export.
+
+### AGP 9.1 conversion (2026-11-30): route B, the Compose pin removed
+
+Route B of "Moving the Android build to AGP 9.1", steps 1–8, was carried out by the agent-loop run
+`2026-11-30-1503-agp-9-1` (plan, review and implementer report are in that folder). The owner's
+session then added the wrapper checksum and ran the checks the run could not: CI's build command
+and the device checks.
+
+**What changed** (10 files, all under `android/`):
+- Gradle 9.3.1 (wrapper) and AGP 9.1.1. Kotlin stays 2.4.21 and Compose Multiplatform stays
+  1.12.2. `build-tools;36.0.0` was installed with `sdkmanager`.
+- `gradle-wrapper.properties` pins
+  `distributionSha256Sum=b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06`. That is
+  Gradle's published `gradle-9.3.1-bin.zip.sha256`, and it matched `shasum -a 256` of a fresh
+  download of the zip.
+- Built-in Kotlin: `org.jetbrains.kotlin.android` is gone from `:app`, `:pdf`, `:speech`, `:llm`,
+  `:core-device`, the root `plugins {}` and the catalogue. The `kotlin { compilerOptions { jvmTarget } }`
+  blocks stay. The Kotlin test folders use `android.sourceSets.….kotlin.directories`, and the
+  `KotlinCompile` excludes and `friendPaths` hooks in `:core-device` and `:speech` still match.
+- `:ui` uses `com.android.kotlin.multiplatform.library`, with `kotlin { android { namespace,
+  compileSdk = 37, minSdk = 29, compilerOptions, packaging } }`. There is no `androidTarget` and no
+  top-level `android {}`. The iOS targets and the `SsaCore` XCFramework wiring are unchanged.
+- The androidx Compose pin is gone from `:ui`, `:app` and the catalogue. `androidx.compose.ui:ui`
+  now resolves to **1.12.1** on `debugRuntimeClasspath` (it was 1.11.4). `ui-test-junit4` uses the
+  new `androidxComposeTest = "1.12.1"`.
+- `compileSdk` is 37 in `:ui` and `:app` and still 35 elsewhere. `targetSdk` stays 35.
+  `compileSdk = 37` resolved against `android-37.0` without `compileSdkMinor`.
+- `gradle.properties` no longer has `android.useAndroidX` or
+  `android.defaults.buildfeatures.resvalues`. Both are AGP 9 defaults.
+- No fallback in the run's plan was needed, and no version moved besides AGP and Gradle.
+  `activity-compose` resolves to 1.9.3. `lifecycle` resolves to 2.9.4 through Compose Multiplatform,
+  although the catalogue still says 2.8.7.
+
+**Checks in the agent-loop run** (each passed; full commands in its `03-implement.summary.md`):
+- `./gradlew --version` → Gradle 9.3.1, JVM 21.
+- `projects` and `:core:compileCommonMainKotlinMetadata`.
+- `:core:jvmTest` → 125 tests, 0 failures.
+- `:core-device:assembleDebugAndroidTest`, `:speech:assembleDebugAndroidTest`, and
+  `:app:assembleDebugAndroidTest -Pssa.appTestBuildType=debug`.
+- `:app:assembleDebug`, `:app:assembleRelease`, `:app:bundleRelease` and
+  `:app:assembleStagingAndroidTest`.
+- `:canary:assembleDebug`, `:pdf:assembleDebug`, `:llm:assembleDebug` and `verifyOnnxRuntimeJava`.
+- Both audits on the debug and release APKs:
+  - debug: `permission audit clean (4 artifacts)` and `native audit clean (6 libraries in 1 APKs)`;
+  - release: `permission audit clean (1 artifacts)` and `native audit clean (3 libraries in 1 APKs)`.
+- The release dex has no `android.util.Log` calls left: `dexdump -d` and the grep found nothing.
+- `:ui:assembleSsaCoreDebugXCFramework`, `:core:iosSimulatorArm64Test`, both `xcodebuild test`
+  runs, `node tests/ios-audit.js`, the web tests, `tools/smoke.mjs` and `tools/golden/check.mjs`.
+
+**Checks after the run** (from `android/`, each command on its own):
+- CI's build command,
+  `TZ=UTC ./gradlew assembleDebug assembleRelease bundleRelease :canary:assembleDebug :canary:bundleDebug --stacktrace`,
+  passed. Its output was filtered and the first result line was not kept. The rerun printed
+  `BUILD SUCCESSFUL in 790ms` with `467 actionable tasks: 7 executed, 460 up-to-date`, including
+  `assembleRelease` for `:pdf`, `:speech`, `:llm`, `:core-device` and `:canary`, and
+  `:canary:bundleDebug`.
+- Inside the command sandbox, the wrapper failed with
+  `java.io.FileNotFoundException: …/gradle-9.3.1-bin.zip.lck (Operation not permitted)`, and the
+  emulator exited with code 134: `Incompatible processor. This Qt build requires the following
+  features: neon`. Gradle, adb and the emulator were therefore run outside it.
+- On `ssa35` (API 35, arm64):
+  - `:app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug` → `Finished 4 tests`,
+    `BUILD SUCCESSFUL`. The XML shows 0 failures for `AppModelsTest` (2), `InterviewUiTest` (1,
+    128.5 s, the Compose UI test on androidx Compose 1.12.1) and `PdfSpikeReleaseTest` (1).
+  - `:app:connectedStagingAndroidTest` → `Finished 1 tests`, `BUILD SUCCESSFUL`.
+    `PdfSpikeReleaseTest.theMinifiedBuildFillsBothForms` passed under AGP 9's R8 defaults with
+    `staging-rules.pro` unchanged.
+  - `:core-device:connectedDebugAndroidTest` → `Finished 125 tests`, `BUILD SUCCESSFUL`.
+  - `:speech:connectedDebugAndroidTest`:
+    - Without models on the device it fails, as before the move. It ran 74 tests and 10
+      failed: 5 in `MmsModelTest` and `CtcTokenizerGoldenTest` with `MMS_DIR is not set`, and 5
+      NLLB tests with `NLLB_DIR is not set`.
+    - Run 10's setup was then repeated. The NLLB q8 files went to `/data/local/tmp/nllb`, and
+      `lid-126` (`SHA256SUMS`, `config.json`, `preprocessor_config.json` and
+      `q8/model_quantized.onnx`) went to `/data/local/tmp/mms`, followed by `chmod -R 755`.
+    - With `-P…NLLB_DIR=/data/local/tmp/nllb -P…MMS_DIR=/data/local/tmp/mms -P…MMS_GRAPHS=lid --rerun`,
+      it printed `Finished 74 tests on ssa35(AVD) - 15` and `BUILD SUCCESSFUL in 2m 1s`. That is
+      the same count as Run 10.
+    - Both model folders were then removed from the device.
+  - `./tools/run-pdf-spike.sh ssa35` → `Finished 25 tests`, `BUILD SUCCESSFUL`. Max ratio was 1.10
+    (limit 2.00) and max total 648 ms, and the size and time budgets were met. PdfRenderer drew
+    113/113 (ds) and 104/104 (ssa).
+
+**Warnings seen, none fatal:**
+- AGP 9.1 deprecates `resources.srcDir(...)` in `:core-device` and `:speech`; the replacement is
+  the `directories` set.
+- `createAndroidComposeRule` in `InterviewUiTest` is deprecated in favour of the v1/v2 test APIs.
+- Gradle warns `compose.runtime/foundation/material/ui` ("Specify dependency directly"), which it
+  did before this change.
+
+**Left for the owner:**
+- Commit the 10 staged files and `gradle-wrapper.properties`.
+- Rebuild any pilot APK given to testers. The pilot's results came from the 1.11.4 build (Risks).
+- `TODO.md` and `ios/App/README.md` still need their notes. The README should say that `:ui`'s
+  Android plugin is now `com.android.kotlin.multiplatform.library`.
+- Optional cleanups:
+  - `gradle.properties` has an orphaned "16 KB page alignment" comment;
+  - `resources.srcDir` → `directories`;
+  - `lifecycle` in the catalogue could be raised to 2.9.4;
+  - `packaging` in `:ui`'s `kotlin { android { } }` has no effect.
+- `AGENTS.md` and `.github/workflows/android.yml` need no change. No task name changed, and CI's
+  JDK 21 and wrapper are enough.
 
 ## Remaining work to reach X8 (ordered)
 

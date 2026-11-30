@@ -12,7 +12,6 @@
 // the eligibility gate; the native side lands in milestone M6.
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {

@@ -24,6 +24,20 @@ The Kotlin framework must be rebuilt when `android/core`, `android/models` or
 ./gradlew :ui:assembleSsaCoreDebugXCFramework
 ```
 
+Since 2026-11-30 the Android build uses AGP 9.1.1 and Gradle 9.3.1. `android/ui`'s Android
+target now comes from `com.android.kotlin.multiplatform.library`, configured with
+`kotlin { android { } }`, where it used to come from `com.android.library` with `androidTarget {}`.
+Nothing changes for iOS:
+- the task name;
+- the iOS targets;
+- the `SsaCore` framework settings;
+- the ONNX Runtime linking;
+- the output path.
+
+Android now runs androidx Compose 1.12.1, the version Compose Multiplatform 1.12.2 is built on, so
+both apps draw the shared screens with the same Compose. Before the move, Android was pinned to
+1.11.4.
+
 It writes `ios/CoreCrypto/debug/SsaCore.xcframework`, which both the
 `CoreCrypto` Swift package and this project link.
 
