@@ -1150,6 +1150,361 @@ figures.
   the pinned bytes; only the route was unpinned. A future `--lang` export should pass the
   revision, or feed the pinned files, as `--swap` does.
 
+## 3b.8 Part 3 result: NLLB-200 distilled 600M, Lingala to English (Run 10, 2026-11-29)
+
+The plan's "Run 10 plan" section has the decisions and steps. Its two Progress entries have every
+command and its output. This part is a spike only; nothing is wired into the app.
+
+### 3b.8.1 Not phone numbers
+
+Every figure comes from the M4 host (16 GB), the iOS 27.2 simulator (iPhone 18 Pro) on that host,
+or AVD `ssa35` (API 35, arm64, 4 GB). None is a phone figure. The 20 inputs are FLORES-200
+`devtest` news prose about diabetes, Ebola, drug-resistant tuberculosis, encephalitis, women's
+health and Angola — not form answers. Agreement figures measure the port against its reference,
+never translation quality. **No figure here is a quality verdict.**
+
+### 3b.8.2 What was run
+
+- **The pins.** Xenova `nllb-200-distilled-600M` is pinned to
+  `261c31d1a5732c67cdd16d80e8d6088507c7ccea`; Meta's `nllb-200-distilled-600M` to
+  `f8d333a098d19b4fd9a8b18f94170487ad3f821d`. The four graphs and their LFS SHA-256s, copied from
+  `android/models/nllb.SHA256SUMS`, are:
+  - `xenova/onnx/encoder_model.onnx`, 1,658,468,942 B,
+    `d3d9f99355917d6cce7423456645e13a3a2a9f1301bfc000548d5c8960407714`;
+  - `xenova/onnx/decoder_model_merged.onnx`, 1,865,158,686 B,
+    `004adde69878c3ef0a3fdeea9d4972d901deebeb8f45373f8b2f9abcd15204e9`;
+  - `xenova/onnx/encoder_model_quantized.onnx`, 419,120,483 B,
+    `5cde664eacba07a62f198857ec6c06e09572b1ebb77c8137f1fa99ac604a3a28`;
+  - `xenova/onnx/decoder_model_merged_quantized.onnx`, 475,505,771 B,
+    `dd66608c2a4194e78f95548fa0e64f24302303698c5b09fa8e1f9e16ec00676b`.
+
+  `node tools/fetch-model.mjs --verify nllb` checks all 17 files and printed
+  `All 17 NLLB files match android/models/nllb.SHA256SUMS.` `tokenizer.json` is 17,331,224 B,
+  pinned as `8ac789ad7dabea44d41537822d48c516ba358374c51813e2cba78c006e150c94`.
+- **The reference** is transformers.js 3.8.1 in Node, on `onnxruntime-node` 1.21.0, through
+  `tools/golden/nllb.mjs`. The generated golden,
+  `android/models/src/commonTest/resources/golden/nllb.json`, is 174,786 B.
+- **The cross-check** is `tools/golden/nllb-crosscheck.py`: PyTorch, Python ONNX Runtime 1.22.0
+  and Python `tokenizers` 0.21.4. It printed `export passes the cross-check` with (a), (b) and (c)
+  all 20/20 in both forms.
+- **The port** is in `org.ssa.assistant.models.nllb` and `.seq2seq`: `Seq2SeqGreedy`, `NllbConfig`,
+  `NllbTokenizer`, `nfkc` (JVM/iOS actuals) and `NllbTranslator`. The first four files of the
+  pinned export are fed to both graphs; q8 is a size experiment, never a required check.
+- **Decision 12's ASR-style form** lowercases each sentence, removes punctuation, replaces `ɛ`
+  with `e` and `ɔ` with `o`, and is translated separately. Counts for `text` and `asr` are therefore
+  always printed as a pair.
+
+### 3b.8.3 Timing, memory and agreement
+
+"First" is line 1; "median" is the median of lines 2–20. Tokens/s is from the first sentence. The
+reference rows have whole-run figures only (fact C), so their per-sentence columns say
+"not measured". The 20 JVM, simulator and `ssa35` figures were printed by `NllbModelTest`.
+
+| Runtime | Load (enc / dec) | First sentence: tok / enc / dec | Median of the other 19: tok / enc / dec | Tokens/s | Peak memory | Output ids = fp32 golden (text, asr) | Text = fp32 golden (text, asr) | Source ids = golden |
+|---|---|---|---|---|---|---|---|---|
+| transformers.js fp32 | not measured | not measured | not measured | whole run 44.9 s | not measured | — (reference) | — (reference) | — (reference) |
+| transformers.js q8 | not measured | not measured | not measured | whole run 59.6 s | not measured | 7/20, 8/20 | 7/20, 8/20 | — (same tokenizer) |
+| PyTorch (Meta weights), fp32 | not measured | not measured | not measured | whole cross-check 100.9 s | 7,875,706,880 B RSS (whole script) | 20/20, 20/20 | 20/20, 20/20 | — |
+| Python ORT 1.22.0, fp32 | not measured | not measured | not measured | whole cross-check 100.9 s | 7,875,706,880 B RSS (whole script) | 20/20, 20/20 | 20/20, 20/20 | 20/20 (c) |
+| host JVM, fp32 | 838 / 9,314 ms | text 6 / 129 / 745 ms; asr 0 / 42 / 577 ms | text 0 / 60 / 689 ms; asr 0 / 53 / 626 ms | text 34.899328859060404; asr 46.79376083188909 (range over all 40) | not measured on this runtime | **20/20, 20/20** | **20/20, 20/20** | 20/20 |
+| simulator, fp32 | 898 / 10,210 ms | text 153 / 242 / 842 ms; asr 7 / 42 / 623 ms | text 12 / 62 / 747 ms; asr 14 / 51 / 670 ms | text 30.878859857482187; asr 43.33868378812199 | 7,170,539,520 B (6,838 MiB), NLLB alone; whole module 6,475,628,544 B | 20/20, 20/20 | 20/20, 20/20 | 20/20 |
+| simulator, q8 | 184 / 1,087 ms | text 5 / 16 / 1,392 ms; asr 5 / 14 / 1,223 ms | text 10 / 19 / 1,363 ms; asr 10 / 16 / 1,391 ms | text 18.678160919540232; asr 22.076860179885525 | 3,399,680,000 B (3,242 MiB), NLLB alone; whole module 2,939,912,192 B | 7/20, 8/20 | 7/20, 8/20 | 20/20 |
+| `ssa35`, q8 | 661 / 2,971 ms | text 16 / 58 / 3,161 ms; asr 4 / 26 / 1,639 ms | text 9 / 38 / 2,006 ms; asr 8 / 26 / 1,749 ms | text 8.22524517557735; asr 16.47345942647956 | 3,172,929,536 B (3,025 MiB), NLLB alone; whole suite 3,254,677,504 B | 7/20, 8/20 | 7/20, 8/20 | 20/20 |
+
+- **Bold** marks the required check (Decision 1: the host JVM at fp32). Every other agreement
+  figure is counted only; q8 disagreement on the simulator or `ssa35` is not a failure.
+- Peak memory is `resident_size_peak` on iOS and `VmHWM` on Android. The NLLB-only figures come
+  from the filtered `NllbModelTest` run on iOS and the NLLB-only `ssa35` run; both sessions stay
+  open until `close()`. The whole-module and whole-suite figures are the process high-water marks
+  from those runs and include MMS and Whisper. They are not interchangeable; both are recorded.
+- The macOS JVM does not report a peak. The PyTorch/Python ORT figure is the whole cross-check
+  script, PyTorch plus ORT, not one graph.
+- A read-only recount of the golden's q8 rows printed
+  `text q8 ids=fp32 7/20 q8 text=fp32 7/20` and
+  `asr q8 ids=fp32 8/20 q8 text=fp32 8/20`, matching Step 2's printed figures. No discrepancy.
+
+### 3b.8.4 Disk
+
+| Graph | fp32 | q8 |
+|---|---:|---:|
+| encoder | 1,658,468,942 B | 419,120,483 B |
+| merged decoder | 1,865,158,686 B | 475,505,771 B |
+| total | 3,523,627,628 B | 894,626,254 B |
+
+- `tokenizer.json` is 17,331,224 B; all four sizes were confirmed with `stat -f %z`.
+- **A Lingala pack at q8** is the two q8 graphs plus `tokenizer.json`, `config.json` (873 B),
+  `generation_config.json` (189 B) and `tokenizer_config.json` (544 B): **911,959,084 B**, about
+  0.91 GB. Beside §3b.7.4, that is about 3.10 GB per-language at q8, or about 2.07 GB with the
+  swap graph; those two MMS figures do not include NLLB.
+- **`app-debug.apk` did not grow**: `TZ=UTC ./gradlew :app:assembleDebug` rebuilt it at
+  133,460,576 B, the same as Step 0 (delta 0). `unzip -l` found no `.onnx`, tokenizer, NLLB config,
+  FLORES text or vocabulary; only the four pre-existing `libonnxruntime*.so` entries matched the
+  model-file grep. `unzip -p … 'classes*.dex' | strings | grep -c 'Lorg/ssa/assistant/models/nllb/'`
+  printed 23, so the NLLB classes are in `classes*.dex`. The plan's "the size must not change"
+  held here; its reason (fact B) is not established.
+
+### 3b.8.5 Pins
+
+- `android/models/nllb.SHA256SUMS` has the required first comment line and 17 pinned files under
+  `android/models/third_party/nllb-200-distilled-600M/`.
+- Each downloaded file matched its publisher's LFS SHA-256 at download; unlike the locally made
+  MMS graphs, these files all have publisher checksums.
+- `android/models/text-fixtures.SHA256SUMS` pins `README.md` as
+  `fce44570d47d2cf930884521f649470e173082e3c2440f101a1fe4aaf1f2b013`, `SHA256SUMS` as
+  `b09c37b3e1a70e0f201f0d3521ed98b7e505e7e9c898127650d648c3037070af`,
+  `eng_Latn.health20.txt` as `6839c3af6d08fffce2a472f7dd7f8f179f915c79efb2b4de332e9718dfe3f09e`
+  and `lin_Latn.health20.txt` as
+  `18c9de847c8c6426914d0984dc0f772829e26bbfa65b2f276a3df4f95a508c03`.
+- The FLORES archive is 25,585,843 B with SHA-256
+  `b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6`; it has no publisher
+  checksum, so that pin rests on the one download recorded in
+  `tests/fixtures/flores/README.md`.
+
+### 3b.8.6 Decision 4, as confirmed
+
+The rule list is copied from `android/models/src/commonTest/resources/golden/nllb.json`,
+`decoding.sources`, lines 1709–1743, with file and line exactly as written there:
+
+- src/pipelines.js:769 the pipeline passes padding and truncation to the tokenizer
+- src/pipelines.js:785 the pipeline decodes with skip_special_tokens
+- src/tokenizers.js:2395 Precompiled.normalize removes control characters
+- src/tokenizers.js:2396 Precompiled.normalize maps listed characters to a space
+- src/tokenizers.js:2398 Precompiled.normalize splits on U+FF5E before NFKC and joins it back
+- src/tokenizers.js:1072 Replace is the other supported normalizer
+- src/tokenizers.js:2325 MetaspacePreTokenizer.pre_tokenize_text does not split on U+2581
+- src/tokenizers.js:2349 MetaspaceDecoder.decode_chain drops the first leading space
+- src/tokenizers.js:800 BPE.bpe takes the lowest rank, with a left-to-right tie bias
+- src/tokenizers.js:928 BPE.encode falls back to the unknown token
+- src/tokenizers.js:246 fuse_unk joins consecutive unknown tokens
+- src/tokenizers.js:2961 _encode_text splits on added tokens first
+- src/tokenizers.js:2967 _encode_text trims the section left of an lstrip added token
+- src/tokenizers.js:2970 _encode_text trims the section right of an rstrip added token
+- src/tokenizers.js:3530 _build_translation_inputs overwrites the post-processor source language
+- src/tokenizers.js:3538 _build_translation_inputs forces the target language as BOS
+- src/tokenizers.js:3154 decode_single skips special tokens
+- src/tokenizers.js:178 clean_up_tokenization rewrites spacing before punctuation and contractions
+- src/tokenizers.js:2682 clean_up_tokenization_spaces defaults to true
+- src/models.js:1351 repetition penalty is only applied when it is not 1
+- src/models.js:1355 no-repeat-ngram is only applied when positive
+- src/models.js:1395 ForcedBOS is applied for this generation
+- src/models.js:1399 ForcedEOS is applied only when configured
+- src/models.js:1417 suppress_tokens is commented out and not applied
+- src/models.js:1421 begin_suppress_tokens is applied only when configured
+- src/models.js:1878 the last position of the decoder logits is sampled
+- src/models.js:550 the merged decoder receives the encoder attention mask
+- src/generation/logits_process.js:158 ForcedBOS acts at sequence length 1
+- src/generation/logits_process.js:161 ForcedBOS sets the target id to zero
+- src/generation/logits_process.js:191 ForcedEOS acts at the last position
+- src/generation/stopping_criteria.js:96 generation stops at max length
+- src/generation/stopping_criteria.js:131 generation stops at EOS
+- src/generation/logits_sampler.js:132 greedy sampling takes the argmax
+- src/utils/maths.js:254 max returns the first index of the maximum
+
+### 3b.8.7 Tokenizer
+
+- Decision 3(c) is 20/20 in both forms: the golden's source ids equal Python `tokenizers` on all
+  20 Lingala sentences and on all 20 ASR-style sentences. No charsmap or split difference appeared
+  on these inputs.
+- Where Python and transformers.js differ, the port follows transformers.js (Decision 6). The
+  golden's `nfkcCases` and `encodeCases` were checked on every Kotlin runtime:
+  - host JVM: `NllbTokenizerGoldenTest` 5 tests, 0 failures;
+  - `ssa35`: 5 tests, 0 failures in the NLLB-only run and in the whole suite;
+  - simulator: 5 tests, 1 failure in both whole-module runs (fp32 and q8). The only failure was
+    `matchesEveryNfkcCase`: `nfkc 'ｶﾞ'. Expected <ガ>, actual <ガ>.` — Foundation's
+    `precomposedStringWithCompatibilityMapping` returned `カ` + U+3099. `matchesEveryEncodeCase`, `matchesEveryDecodeCase`,
+    `matchesTheGoldenTokenLists` and `matchesAllTwentySentencesInBothForms` passed.
+- The NFKC case is outside the FLORES inputs; source ids are still 20/20 on every runtime. It is
+  recorded as a finding, not silently accepted. Fixed after the run: `Nfkc.ios.kt` now computes
+  NFC(NFKD(text)), and the simulator passes all five tests (§3b.8.13).
+
+### 3b.8.8 chrF
+
+chrF (char 6-grams, β = 2, whitespace removed; written out in tools/golden/nllb-crosscheck.py, not sacreBLEU-verified):
+
+| Form | PyTorch | fp32 | q8 |
+|---|---:|---:|---:|
+| text | 46.416130412980394 | 46.416130412980394 | 46.86355486813897 |
+| asr | 43.901278728775026 | 43.901278728775026 | 44.32753067848569 |
+
+These are counters for the volunteer, not a quality verdict. Rule 4.8 stands: translation is
+unchecked until volunteers have rated it.
+
+### 3b.8.9 The 20 outputs beside their references
+
+The English references are FLORES-200 `devtest` (CC BY-SA 4.0); the model outputs are adaptations under the same licence. Source, hashes and attribution: `tests/fixtures/flores/README.md`.
+
+| Line | FLORES English reference | fp32 output (text form) | fp32 output (ASR form) | transformers.js q8 output (text form) |
+|---|---|---|---|---|
+| 1 | "We now have 4-month-old mice that are non-diabetic that used to be diabetic," he added. | We now have a four-month-old mouse that is not diabetic but still has diabetes, he added. | We now have a four-month-old mouse that doesn't have diabetes but still has diabetes, he added. | We now have a four-month-old mouse that is not diabetic but still has diabetes, he added. |
+| 2 | Dr. Ehud Ur, professor of medicine at Dalhousie University in Halifax, Nova Scotia and chair of the clinical and scientific division of the Canadian Diabetes Association cautioned that the research is still in its early days. | Dr Ehud Ur, a professor of health sciences at Dalhousie University in Halifax, Nova Scotia and president of the team for disease and science at the Canadian Diabetes Association, said the research is still in its infancy. | Dr Ehud Ur, a professor of health sciences at Dalhousie University in Halifax, Nova Scotia and chair of the Department of Pathology and Science at the Canadian Diabetes Association, said the research is still in its infancy. | Dr Ehud Ur, a professor of health sciences at Dalhousie University in Halifax, Nova Scotia and chairman of the Department of Pathology and Science at the Canadian Diabetes Association, said the research is still in its infancy. |
+| 3 | Like some other experts, he is skeptical about whether diabetes can be cured, noting that these findings have no relevance to people who already have Type 1 diabetes. | Some experts, who are skeptical of the cure for diabetes, argue that these findings are not relevant to the risk of Type 1 diabetes in women. | Some scientists are skeptical of the cure for diabetes, saying that these findings are not relevant to the type 1 diabetes of women. | Some experts, who are skeptical about the cure for diabetes, argue that these findings are not relevant to women getting Type 1 diabetes. |
+| 4 | While one experimental vaccine appears able to reduce Ebola mortality, up until now, no drugs have been clearly demonstrated suitable for treating existing infection. | Although the vaccine is being tested to reduce the number of deaths from Ebola, no cure has been shown to cure the disease. | even if the vaccine in the trial is proven to reduce the death toll from the pandemic, no cure has yet been proven to cure the disease | Although the vaccine is being tested to reduce the number of deaths from Ebola, no cure has been shown to cure the disease. |
+| 5 | One antibody cocktail, ZMapp, initially showed promise in the field, but formal studies indicated it had less benefit than sought in preventing death. | A group of antibodies, ZMapp, was previously found to be effective in testing, but research suggests that it is not as effective in preventing death as it was originally thought. | a group of immunosuppressants zmapp was previously found to be effective when tested but research shows that it is not as effective in preventing death as it was thought | A group of health-care products, ZMapp, was initially found to be effective in testing, but research shows that it is not as effective in preventing death as it was originally thought. |
+| 6 | In the PALM trial, ZMapp served as a control, meaning scientists used it as a baseline and compared the three other treatments to it. | During the PALM testing, ZMapp helped with tracking, meaning that the cameras used it as a model and compared three other devices. | During the Palm zmapp test, it helped to track the results. | During the PALM testing, ZMapp helped with tracking, meaning that the researchers used it as a model and compared three other devices. |
+| 7 | Dr. Tony Moll discovered the Extremely Drug Resistant Tuberculosis (XDR-TB) in the South African region KwaZulu-Natal. | Dr. Tony Moll found that XDR-TB in South Africa's KwaZulu-Natal region is not curable. | Dr. Tony Moll found that tuberculosis never ends with the XDR TB vaccine in the South African region of Natal | Dr. Tony Moll found that XDR-TB in South Africa's KwaZulu-Natal region never goes away. |
+| 8 | In an interview, he said the new variant was "very highly troubling and alarming because of the very high fatality rate." | In an interview, he described the new method as "very disturbing and difficult to kill". | In the interview questions said a new way would be more disturbing and more difficult to kill | In an interview, he described the new method as "very disturbing and difficult to kill". |
+| 9 | Some patients might have contracted the bug in the hospital, Dr. Moll thinks, and at least two were hospital health workers. | Dr. Moll believes that some patients may have contracted the virus in the hospital, and two of them were hospital staff. | Dr. Moll believes that some patients may have contracted the virus in the hospital and that two of them were hospital staff | Dr. Moll believes that some patients may have contracted the virus in the hospital, and two of them were hospital staff. |
+| 10 | In one year's time, an infected person may infect 10 to 15 close contacts. | In a year, a patient may infect 10 to 15 people who were around him. | within a year, a patient may infect 10 to 15 people who were nearby | In a year, a patient may infect 10 to 15 people who were around him. |
+| 11 | However, the percentage of XDR-TB in the entire group of people with tuberculosis still seems to be low; 6,000 of the total 330,000 people infected at any particular moment in South Africa. | However, the number of cases of severe tuberculosis in the entire population is still low - 6,000 of the 330,000 cases in South Africa. | But the number of people with severe TB in the entire population is still below 6,000 of the 330,000 people with the disease at any given time in South Africa. | However, the number of cases of severe tuberculosis in the entire population is still low - 6,000 of the 330,000 cases in South Africa. |
+| 12 | The first cases of the disease this season were reported in late July. | The first cases were in late July. | first cases of the disease in the late July period | The first cases were in late July. |
+| 13 | The disease is carried by pigs, which then migrates to humans through mosquitos. | The disease is transmitted by pigs, and then it is transmitted to humans through mice. | the disease is transmitted by pigs and then transmitted to humans through mosquitoes | The disease is transmitted by pigs, and then it is transmitted to humans through mosquitoes. |
+| 14 | The outbreak has prompted the Indian government to undertake such measures as deployment of pig catchers in seriously affected areas, distributing thousands of mosquito curtains and spraying pesticides. | The pandemic has prompted the Indian government to take measures to put pig traps in areas with high disease rates, distribute mosquito nets for mosquitoes and more mosquito treatments. | The disease has led the Indian government to take measures to put pig traps in areas where the disease is most prevalent to distribute mosquito nets for mosquitoes and many mosquito treatments | The pandemic has prompted the Indian government to take measures to put pig traps in areas with high disease rates, distributing mosquito nets for mosquitoes and a number of mosquito treatments. |
+| 15 | Several million vials of encephalitis vaccine have also been promised by the government, which will help prepare health agencies for next year. | The government has also promised millions of bottles of encephalitis vaccines, which will help to improve health care systems in the coming year. | The government has promised that millions of bottles of encephalitis vaccine will help improve health care systems in the coming year. | The government has also promised millions of bottles of encephalitis vaccines, which will help to improve health care systems next year. |
+| 16 | Plans for vaccines to be delivered to the historically most affected areas this year were delayed due to lack of funds and low prioritisation relative to other diseases. | The vaccination program to be delivered in the most affected areas this year will be delayed due to lack of funding and will focus on other diseases. | The schedule of vaccines to be given in the most affected areas this year will be delayed due to lack of funds and will be focused on other diseases | The vaccination program for the most commonly affected areas this year will be delayed due to lack of funding and will focus on other diseases. |
+| 17 | Fluke wrote that the efforts by some to drown out women from speaking out about women’s health were unsuccessful. | Fluke wrote that efforts by some to prevent women from discussing women's health have failed. | Fluke wrote that efforts by some to prevent women from talking about women's health have failed | Fluke writes that efforts by some to prevent women from discussing women's health have failed. |
+| 18 | She came to this conclusion due to the multitude of positive comments and encouragement sent to her by both female and male individuals urging that contraception medication be considered a medical necessity. | He said this because of the many positive comments and encouragements sent to him by women and men, encouraging him to believe that contraceptives would become the most effective. | He said this because of the many positive comments and encouragements sent to him by women and men to encourage him to believe that contraceptives would become the most important medicines. | He said this because of the many positive comments and encouragement sent to him by women and men, encouraging him to believe that contraceptives would become the most effective. |
+| 19 | The medical charity Mangola, Medecines Sans Frontieres and the World Health Organisation say it is the worst outbreak recorded in the country. | According to the Mongolian NGO Médecins Sans Frontières and the World Health Organization, it is the most serious outbreak in the country. | The Mongolian association for poor doctors without borders at the World Health Organization says it is the most serious disease in this country | According to the Mongolian charity Médecins Sans Frontières and the World Health Organization, it is the most serious outbreak in the country. |
+| 20 | Spokesman for Medecines Sans Frontiere Richard Veerman said: "Angola is heading for its worst ever outbreak and the situation remains very bad in Angola," he said. | "Angola is going through more pain and the situation is worse in Angola", said Dr. Richard Veerman, spokesman for the International Medical Association. | Dr. Richard Veerman, spokesman for the medical community, said that Angola is going to suffer more and worse and that the situation is still worse in Angola as he said. | "Angola has gone from worse to worse and the situation is worse in Angola", said Dr. Richard Veerman, spokesman for the International Medical Association. |
+
+### 3b.8.10 Audits
+
+- The linked `:models` simulator `test.kexe` is 35,406,504 B.
+  `ios/tools/audit-binary.sh` exited 0 with
+  `binary audit clean (1 Mach-O files in 1 inputs)`. It printed 90 `note:` lines (all
+  `allowlist entry not used here: …`) and one `allowed:` line:
+  `allowed: test.kexe: _dlsym (from libSystem; callers in the linked :models test executable are ONNX Runtime 1.22.0's onnxruntime::(anonymous)::PosixEnv::GetSymbolFromLibrary, Kotlin/Native's _Kotlin_getSourceInfo_core_symbolication, and clang compiler-rt's __initializeAvailabilityCheck (pulled in by ONNX Runtime's ___isPlatformVersionAtLeast references), traced with otool -tvV; not our Kotlin)`.
+  No networking import was found, and the audit script and allowlist were not edited.
+- `xcrun otool -L` lists 12 libraries: `libSystem.B.dylib`, `libc++.1.dylib`,
+  `libobjc.A.dylib`, `Foundation`, `UIKit`, `CoreML` (weak), `libresolv.9.dylib`,
+  `libz.1.dylib`, `libbz2.1.0.dylib`, `libcompression.dylib`, `libate.dylib` and
+  `CoreFoundation`. There is no `CFNetwork`, `Network` or `WebKit`, and the count matches Run 9.
+- `SsaCore.xcframework` was rebuilt (fact A). Its audit exited 0 with 81 `allowed:` lines and
+  `binary audit clean (2 Mach-O files in 1 inputs)`; no networking import.
+- Android: `permission audit clean (4 artifacts)` and
+  `native audit clean (6 libraries in 1 APKs)`. Six, not the plan's eight: the APK contains
+  `libandroidx.graphics.path.so`, `libonnxruntime.so` and `libonnxruntime4j_jni.so` for
+  `arm64-v8a` and `x86_64`; `libwhisper_jni.so` was removed in the 2026-11-28 probe cleanup.
+- Step 9 audit (c) is a separate, later result: `CoreCryptoTests.xctest` and `SsaPdfTests.xctest`
+  failed with `imports _NSClassFromString`, exit 1. `xcrun nm -m` found one undefined
+  `_NSClassFromString` (from Foundation) in each bundle. `xcrun otool -tvV` located the only call
+  site in each at `-[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]` (CoreCryptoTests lines
+  703219/703232, SsaPdfTests lines 729016/729029). That is the same Compose caller allowlisted for
+  `SsaCore` at `ios/tools/audit-binary.allowlist:124,130` and for the SsaKit product at `:191`.
+  The allowlist decision is left to the owner; no allowlist or code change was made. Resolved
+  after the run: the owner allowlisted it, with the bundles' re-traced `_dlsym` callers
+  (§3b.8.13).
+- After item 16 rebuilt the CoreCrypto test bundles, the 28-script pass no longer describes the
+  current tree: `node tests/ios-audit.js` from the root exited 1. The earlier pass was against the
+  earlier CoreCrypto test bundles. The `.app` (built 2026-11-28) was the same in both runs. The
+  failing checks are `tests/ios-audit.js`'s clean-set checks, which audit `CoreCryptoTests.xctest`
+  and `SsaPdfTests.xctest`. The fresh run printed, word for word:
+
+  ```
+  FAIL the clean set passes the audit
+       exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+  FAIL the clean set reports clean
+       exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+  ios-audit: 2 check(s) failed
+  ```
+
+### 3b.8.11 Findings for the owner
+
+The NFKC mismatch, audit (c) and the PDF spike pin below were resolved after the run; see §3b.8.13.
+
+- **APK growth (fact B) was not observed.** The rebuilt APK is exactly 133,460,576 B, the same as
+  Step 0; the NLLB classes are present in `classes*.dex`, and no model file is in the APK. The
+  owner need not choose between accepting growth and keeping `:models` out of `:speech` for this
+  run, but should know that the code reached the app without changing its size.
+- **Fact A is real.** `:ui` exports `:models`, so `SsaCore.xcframework` now carries the NLLB code.
+  The Run 10 plan's "SsaCore stays unchanged" was wrong. It was rebuilt and audited clean.
+- **q8 is counted, not a failure.** Text q8 agrees with fp32 on 7/20 and ASR on 8/20 on the
+  simulator and on `ssa35`, the same as transformers.js's own q8. Source ids stay 20/20.
+- `NllbTranslator` keeps the encoder and decoder sessions open until `close()`. The peaks with
+  both open are 7,170,539,520 B (simulator fp32), 3,399,680,000 B (simulator q8) and
+  3,172,929,536 B (`ssa35` q8). Closing the encoder before the decoder runs is still an open
+  experiment.
+- **iOS NFKC mismatch.** `NllbTokenizerGoldenTest.matchesEveryNfkcCase` fails on the simulator:
+  `ｶﾞ` became `カ` + U+3099 under Foundation's `precomposedStringWithCompatibilityMapping`, not the
+  composed `ガ`. The FLORES inputs do not hit it, but a form answer might. The JVM and `ssa35` pass
+  all five tokenizer golden tests.
+- **Step 9 stopped at audit (c).** After the fresh CoreCrypto build, both test bundles import
+  `_NSClassFromString`; the existing allowlist covers `_dlsym` for those bundles, but not this
+  symbol. Tracing found the single caller `-[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]`, the
+  same Compose caller already allowlisted for `SsaCore` and the SsaKit product. No code or allowlist
+  change was made. The owner must decide whether to allowlist it or change the build; the 28-script
+  pass predates this rebuild, and a fresh `node tests/ios-audit.js` now fails 2 checks. Audits
+  (d)–(g) and the fresh `.app` test, followed by its post-app `ios-audit`, were not run.
+- **`run-pdf-spike.sh ssa35` never ran.** `:pdf:copyDebugTranslationFixtures` failed because
+  `tests/fixtures/translations/ln-both.json` hashes to
+  `00dd164ad51c3c1ac1b47de3be5d8e29914ebd68e5f05b7834dbbe643e4fb5d6` but is pinned as
+  `338c348fc8ae8629f481c646d05b135892edd7d3108bde18e2b08c11ce1b7f1b`; both files are unchanged
+  in `git status`. No test count, crosscheck line, ratio or time budget was printed.
+- Configuration-cache warnings appeared on every `:speech:connectedDebugAndroidTest` run that
+  passed `-Pandroid.testInstrumentationRunnerArguments.*`; the tests still ran and passed.
+- The Android `native audit` reports six libraries, not the plan's eight, because
+  `libwhisper_jni.so` was removed earlier.
+
+### 3b.8.12 Not verified
+
+- Phones, and Lingala speech from a phone.
+- Quality ratings by the volunteer. chrF and the table in §3b.8.9 are inputs to that review, not
+  verdicts.
+- Per-sentence times for the transformers.js, PyTorch and Python ORT rows: the generators record
+  only whole-run figures. The golden and cross-check scripts were not modified to add them.
+- The JVM's peak memory.
+- The device `iosArm64` audit with the NLLB code.
+- A fresh `ios/App` build and `.app` audit against the rebuilt `SsaCore`: Step 9 stopped at audit
+  (c) before that item. Both were done after the run (§3b.8.13). The 28-script pass with `ios-audit: all checks passed` came before item 16
+  rebuilt the test bundles, so it ran against the earlier CoreCrypto test bundles. The `.app` (built
+  2026-11-28) was the same in both runs. The failing checks are `tests/ios-audit.js`'s clean-set
+  checks, which audit `CoreCryptoTests.xctest` and `SsaPdfTests.xctest`. A fresh root run after that
+  rebuild exited 1:
+
+  ```
+  FAIL the clean set passes the audit
+       exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+  FAIL the clean set reports clean
+       exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+  ios-audit: 2 check(s) failed
+  ```
+- Beam search, sentence splitting, the 4.8 translation cache, and wiring `NllbTranslator` into
+  `AppController`, Export or the Review screen.
+- Anything that failed or was refused this run: the Step 6d PDF spike, the two whole-module
+  simulator runs' NFKC assertion, Step 9 audit (c), the post-rebuild `ios-audit` failure quoted
+  above, and a failed one-line counting helper are all quoted in Progress. No command was refused
+  by the sandbox in this part.
+
+### 3b.8.13 After the run: the three stops fixed (2026-11-29)
+
+Details, commands and exact output are in the mirror plan's Progress entry "Run 10 follow-ups".
+
+- **PDF spike pin.** `d4cb963f` (D12) changed `ln-both.json` and regenerated `fillplans.json` from
+  it, but left `android/core/translation-fixtures.SHA256SUMS` at the old hash. The pin now holds
+  the committed fixture's hash, `00dd164a…`. `./tools/run-pdf-spike.sh ssa35` then printed
+  `Finished 25 tests`, `crosscheck: 16 PDFs re-read with pdf-lib, 0 failure(s)`,
+  `max ratio: 1.10 (limit 2.00)` and `max total ms: 908 (3 s target, 6 s ceiling)`, with both
+  budgets `ok`.
+- **iOS NFKC.** Foundation's `precomposedStringWithCompatibilityMapping` leaves a compatibility
+  voiced mark uncomposed: `ｶﾞ` gives U+30AB U+3099, not U+30AC. `Nfkc.ios.kt` now computes
+  NFC(NFKD): `decomposedStringWithCompatibilityMapping`, then
+  `precomposedStringWithCanonicalMapping`. Each form was compared on macOS Foundation with Node's
+  `normalize('NFKC')` (Unicode 17.0) on 1,112,696 inputs: every code point, plus kana and jamo
+  pairs. The old call differed on 105 inputs and the new one on 3, the Kirat Rai letters
+  U+16D68–U+16D6A, which are new in Unicode 16. `java.text.Normalizer` (JDK 21) differed on 37,
+  all of them new in Unicode 16 or 17. After the fix:
+  - the simulator whole-module runs passed 74/74 at fp32 (peak 7,129,694,208 B) and at q8 (peak
+    3,666,313,216 B), with NLLB agreement unchanged;
+  - the host JVM passed 74/74;
+  - `ssa35`'s NLLB package passed 10/10 with `matchesEveryNfkcCase`, peaking at
+    3,209,629,696 B.
+- **Audit (c).** The rebuilt test bundles link Compose, Skia and ONNX Runtime through `SsaCore`.
+  Their `_NSClassFromString` caller is Compose's `-[CMPLayoutRegion
+  edgeInsetsForLayoutRegionInView:]`, and their `_dlsym` callers are the SsaKit product's: Skia,
+  ONNX Runtime, Kotlin/Native 2.4.21's `TryInitializeCoreSymbolication` and compiler-rt. In the
+  allowlist:
+  - the bundles' section was re-traced and each bundle gained a `_NSClassFromString` entry;
+  - the stale Kotlin 2.0.21 callers in their `_dlsym` reasons and in `test.kexe`'s were corrected.
+
+  `tests/ios-audit.js` now pins the bundles' callers, as it already pinned the app's.
+- **Step 9's remainder.**
+  - `SsaCore` was rebuilt;
+  - `CoreCrypto-Package` tests passed (3 + 2 + 3);
+  - audits (a) to (g) exited 0, 0, 0, 1, 1, 2, 2;
+  - the `ios/App` `xcodebuild test` passed (3 unit tests and the UI interview);
+  - all 28 web test scripts passed, including `ios-audit` against the fresh `.app`.
+- **Still not verified:** phones; the device `iosArm64` audit; the whole `:speech` suite with
+  `lid-126` (only the NLLB package was rerun on `ssa35`); the Kirat Rai difference on a device.
+
 ## 3d: what the iOS MVP now lets us test (2026-11-28)
 
 Spike 3d is the VoiceOver pass: which controls work under it, and which had to

@@ -108,6 +108,19 @@ const callers = file => {
   return { status: r.status, list: r.stdout.split('\n').filter(Boolean), stderr: r.stderr };
 };
 
+// The CoreCrypto test bundles link SsaCore (with Compose, Skia and ONNX Runtime) statically, so
+// their callers are the SsaKit product's, as traced on 2026-11-29 (ios/tools/audit-binary.allowlist,
+// "Test bundles that link SsaCore statically"). Their allowlist entries cover every caller too.
+for (const name of ['CoreCryptoTests', 'SsaPdfTests']) {
+  const label = `${name}.xctest/${name}`;
+  const got = callers(product(label));
+  check(`otool ran on ${label}`, got.status === 0, got.stderr);
+  const want = [...TRACED_CALLERS[SSAKIT]].sort();
+  check(`the dynamic-lookup callers in ${label} are the traced ones`,
+    JSON.stringify(got.list) === JSON.stringify(want),
+    `expected ${JSON.stringify(want)}\n     got      ${JSON.stringify(got.list)}`);
+}
+
 if (existsSync(APP)) {
   // An installed app has no PlugIns/: Xcode embeds the test bundle there only for
   // `xcodebuild test`. So the app is audited entry by entry without it, and the labels are

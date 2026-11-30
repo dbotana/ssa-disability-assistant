@@ -91,8 +91,10 @@ Open Android items stay in [TODO.md](TODO.md) and [android-to-do.md](android-to-
     compiler-rt and Xcode's debug launcher are traced and allowlisted, and `tests/ios-audit.js`
     pins each linked image's callers. The test plug-in, which calls `URLSession` on purpose,
     must fail the audit (Progress, "Items 1 to 3 and the owner's answers").
-- **Next:** Run 10, NLLB, then Run 11, Simba. The owner answered Run 9's MMS questions on
-  2026-11-27 ("Run 9 decisions" in Progress):
+- **Next:** Run 11, Simba. Run 10's NLLB spike is done (2026-11-29). Its three stops (the PDF
+  spike's fixture pin, the simulator NFKC assertion and Step 9's audit (c)) were fixed the same day,
+  and the rest of Step 9 ran green (Progress, "Run 10 follow-ups"). The owner answered Run 9's MMS questions on 2026-11-27
+  ("Run 9 decisions" in Progress):
   - a phone runs q8;
   - the LID q8 quantizes its adapters;
   - one ASR graph with swappable adapters is exported (`onnx-swap/`), but not yet wired into
@@ -105,7 +107,8 @@ Open Android items stay in [TODO.md](TODO.md) and [android-to-do.md](android-to-
   enough to mark the catalogue reviewed (D14). The whisper.cpp probe and `stt_pack` are gone.
 - **Run 10 decisions (2026-11-28 and 29):** pin `Xenova/nllb-200-distilled-600M`; fp32 and q8
   follow the MMS rule; greedy decoding; a spike only; 20 FLORES-200 health sentences, committed in
-  `tests/fixtures/flores/`; disk space freed. The plan is written ("Run 10 plan") and not started.
+  `tests/fixtures/flores/`; disk space freed. The plan ran on 2026-11-29; its stops and results are
+  in Progress, "Run 10, Steps 6 to 10", and `ios/SPIKES.md` §3b.8.
 
 ## Progress
 
@@ -3305,8 +3308,11 @@ record the host results anyway; they still stand.
 
 ## Run 10 plan: spike 3b part 3 (NLLB-200 distilled 600M, Lingala to English)
 
-**Status:** not started. Written 2026-11-29 from the owner's answers (Progress, "Run 10
-decisions").
+**Status:** done. Steps 0–10 ran on 2026-11-29. Three steps stopped on unplanned failures: 6d
+(the PDF spike's fixture pin), 7 (the simulator NFKC assertion, in both whole-module runs 7.1 and
+7.2) and 9 (audit (c) and the post-rebuild `ios-audit`). All three were fixed the same day; the PDF
+spike, both simulator runs and the rest of Step 9 then passed. See Progress, "Run 10, Steps 0 to 5",
+"Run 10, Steps 6 to 10" and "Run 10 follow-ups". Written 2026-11-29 from the owner's answers (Progress, "Run 10 decisions").
 
 Run 10 follows Run 9's shape. Run 8's plan is the template for the checks, and Run 9's plan is
 the template for the large-model handling (push to the emulator, stream hashing, one model process
@@ -3453,7 +3459,8 @@ the network, for the two Hugging Face repos. No test and no app code may touch i
    so `NllbTokenizer` ports its normalizer, its non-splitting `Metaspace`, its BPE with `fuse_unk`,
    its added-token split, its post-processor and its decoder.
    - NFKC is `expect fun nfkc(text: String): String`: `java.text.Normalizer` on the JVM and
-     Android, and `precomposedStringWithCompatibilityMapping` on iOS. Each platform's ICU can carry
+     Android, and `precomposedStringWithCompatibilityMapping` on iOS (replaced after the run by
+     NFC(NFKD), which composes `ｶﾞ`; Progress, "Run 10 follow-ups"). Each platform's ICU can carry
      a different Unicode version than V8's, so the golden's normalization cases run on every
      runtime and must match exactly.
    - Where Python's tokenizer (Decision 3c) disagrees with transformers.js, the port still
@@ -3485,9 +3492,20 @@ the network, for the two Hugging Face repos. No test and no app code may touch i
    `tests/fixtures/flores/README.md`. The fixtures reach the tests pinned by a new
    `android/models/text-fixtures.SHA256SUMS`, through `CopyPinnedAssets`, as the speech fixtures
    do.
-10. **Android gets the graphs by `adb push`,** as in Run 9 Decision 10. Push the two q8 graphs and
-    the small files to `/data/local/tmp/nllb/`, and pass the folder as the instrumentation argument
-    `NLLB_DIR`. `/data` holds two MMS q8 graphs at most, so remove any MMS files left there first.
+10. **Android gets the graphs by `adb push`,** as in Run 9 Decision 10. Pass the folder as the
+    instrumentation argument `NLLB_DIR`.
+    - Push to `/data/local/tmp/nllb/`, keeping the `xenova/` folder's layout:
+      - `SHA256SUMS` (the folder's own);
+      - `config.json`, `generation_config.json`, `tokenizer.json` and `tokenizer_config.json`;
+      - `onnx/encoder_model_quantized.onnx` and `onnx/decoder_model_merged_quantized.onnx`.
+    - `chmod -R 755` the folder.
+    - `NllbModelTest` and the tokenizer tests check these files against `nllb.json`.
+    - `/data` holds two MMS q8 graphs at most, so remove any MMS files left there first.
+    - Checked on 2026-11-29, before Run B: with only the four JSON files and `SHA256SUMS` pushed,
+      `NllbTokenizerGoldenTest`, `NllbTranslatorTest`, `Seq2SeqGreedyTest` and
+      `WhisperDecoderTest` passed on `ssa35` (20 tests, 0 failures). The test APK's `largeHeap`
+      gives 576 MB (`dalvik.vm.heapsize`). `tokenizer.json` parsed in 2,167 ms, with the heap at
+      54,101,920 B before and 153,024,352 B after.
 11. **Quality is counted, never judged.** The cross-check computes chrF (character 6-grams,
     β = 2; written out in the script and labelled "not sacreBLEU-verified") of each output against
     the FLORES English reference. The outputs and references also go side by side in
@@ -3601,8 +3619,15 @@ the network, for the two Hugging Face repos. No test and no app code may touch i
    agreement.
 6. **Android, q8 on `ssa35`.**
    - Boot `ssa35`, check the free space on `/data`, and push (Decision 10).
-   - Run `TZ=UTC ./gradlew :speech:connectedDebugAndroidTest` with `NLLB_DIR`. Record the times,
-     `VmHWM` and the agreement.
+   - **The NLLB run.** From `android/`, run
+     `TZ=UTC ./gradlew :speech:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=org.ssa.assistant.models.nllb -Pandroid.testInstrumentationRunnerArguments.NLLB_DIR=/data/local/tmp/nllb`.
+     The package filter matters because `MmsModelTest` fails when `MMS_DIR` is not set. Record the
+     times, `VmHWM` and the agreement.
+   - **The whole suite,** for Step 9. Also push `lid-126/`, in the layout of AGENTS.md's MMS note,
+     to `/data/local/tmp/mms/lid-126/`, then run `:speech:connectedDebugAndroidTest` with
+     `NLLB_DIR=/data/local/tmp/nllb`, `MMS_DIR=/data/local/tmp/mms` and `MMS_GRAPHS=lid`. Pass each
+     one as `-Pandroid.testInstrumentationRunnerArguments.<NAME>=<value>`. NLLB q8 (about 0.9 GB)
+     and LID q8 (1,029,948,747 B) fit together: `/data` had 4.2 GB free on 2026-11-29.
    - Run Run 9 Step 5's APK checks on a rebuilt `app-debug.apk`: the permission audit,
      `audit-native.sh`, the size (which must equal Step 0's), and a listing that shows no model
      file.
@@ -4304,6 +4329,669 @@ The owner answered these before the Run 10 plan was drafted. No Run 10 plan exis
 
 The Run 10 plan follows these answers (after the Run 9 plan, "Run 10 plan").
 
+### Run 10, Steps 0 to 5 (2026-11-29): NLLB pins, golden, cross-check, :models code, host JVM
+
+All figures below are host figures. None is a phone figure and none is a quality verdict. The
+work is uncommitted; the owner commits between runs.
+
+**Step 0 — starting state.** `git rev-parse HEAD` gave `7196ed86ff3914cce444112d2b6ed346333bebde`;
+`date -u +%F` gave `2026-11-29`; `df -h /System/Volumes/Data` showed
+`/dev/disk3s5   460Gi   331Gi    98Gi    78% /System/Volumes/Data`.
+
+- `node tools/fetch-model.mjs --verify` → `All files match SHA256SUMS.`
+- `node tools/fetch-model.mjs --verify mms` → `All 75 MMS files match android/models/mms.SHA256SUMS.`
+- From `tests/fixtures/flores/`, `shasum -a 256 -c SHA256SUMS` → both files `OK`.
+
+The API rechecks could not be done; the refused commands and their exact output are in
+"Refused or failed commands" below. The local transformers.js checks did match the plan:
+`class Precompiled extends Normalizer` at `src/tokenizers.js:2366`,
+`class MetaspacePreTokenizer` at 2281, `function _build_translation_inputs` at 3501,
+`_get_logits_processor(` at `src/models.js:1327`, and
+`processors.push(new ForcedBOSTokenLogitsProcessor` at 1395.
+
+- From `android/`, `TZ=UTC ./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL in 1s`,
+  `106 actionable tasks: 3 executed, 103 up-to-date`.
+- `stat -f %z android/app/build/outputs/apk/debug/app-debug.apk` → `133460576` bytes.
+- Baseline, from `android/`: `TZ=UTC ./gradlew :models:jvmTest --rerun` →
+  `BUILD SUCCESSFUL in 1m 8s`, `16 actionable tasks: 4 executed, 12 up-to-date`. The XML counts
+  were `CtcGreedyTest=6`, `CtcTokenizerGoldenTest=1`, `CtcTokenizerTest=9`,
+  `MmsLanguageIdTest=7`, `MmsModelTest=4`, `MmsRecognizerTest=3`, `MmsTranscriberTest=7`,
+  `Wav2Vec2FeaturesGoldenTest=1`, `Wav2Vec2FeaturesTest=5`, `MixedRadixFftTest=2`,
+  `Utf8Test=1`, `WhisperDecoderTest=6`, `WhisperFeaturesGoldenTest=1`,
+  `WhisperModelTest=1`, `WhisperTokenizerGoldenTest=3`, `WhisperTranscriberTest=2`
+  (59 tests in 16 classes). Its summary lines were:
+  `MODELS[host JVM] token ids match the reference: 9/9; kept values right: 9/9`;
+  `MMS[host JVM] eng (fp32): frame ids match the reference: 9/9; text matches: 9/9; kept values: 4/9`;
+  `MMS[host JVM] fra (fp32): frame ids match the reference: 9/9; text matches: 9/9`;
+  `MMS[host JVM] lin (fp32): frame ids match the reference: 9/9; text matches: 9/9`;
+  `MMS[host JVM] lid (fp32): top label matches the reference: 9/9; largest logit difference 0.0`.
+  Peak resident memory was `not measured on this runtime`.
+
+**Step 1 — pins and download.** `tools/fetch-model.mjs` gained the two exact `REVISIONS`
+entries (`Xenova/nllb-200-distilled-600M`: `261c31d1a5732c67cdd16d80e8d6088507c7ccea`;
+`facebook/nllb-200-distilled-600M`: `f8d333a098d19b4fd9a8b18f94170487ad3f821d`), their `FILES`
+and `DESTS`, a generalised `verifyPinnedTree()`, and `--verify nllb`.
+
+- `/usr/bin/time -l node tools/fetch-model.mjs Xenova/nllb-200-distilled-600M` verified
+  `tokenizer.json` 17.3 MB, `onnx/encoder_model.onnx` 1658.5 MB,
+  `onnx/decoder_model_merged.onnx` 1865.2 MB, `onnx/encoder_model_quantized.onnx` 419.1 MB and
+  `onnx/decoder_model_merged_quantized.onnx` 475.5 MB; the four small JSON files were 0.0 MB.
+  The later timed run gave `94.17 real 19.04 user 11.35 sys` and
+  `166461440 maximum resident set size`; an earlier timed run of the same command gave
+  `89.97 real 16.70 user 10.18 sys` and `163102720 maximum resident set size`.
+- `/usr/bin/time -l node tools/fetch-model.mjs facebook/nllb-200-distilled-600M` verified
+  `pytorch_model.bin` 2460.5 MB, `tokenizer.json` 17.3 MB and `sentencepiece.bpe.model` 4.9 MB;
+  the four small JSON files were 0.0 MB. The later timed run gave
+  `57.23 real 11.21 user 6.46 sys` and `163528704 maximum resident set size`; an earlier timed
+  run gave `49.49 real 9.88 user 5.67 sys` and `168689664 maximum resident set size`.
+- `df -h /System/Volumes/Data` after both downloads still showed `98Gi` available.
+- `android/models/nllb.SHA256SUMS` has the required first comment line and 17 prefixed hashes;
+  `android/models/text-fixtures.SHA256SUMS` pins
+  `fce44570d47d2cf930884521f649470e173082e3c2440f101a1fe4aaf1f2b013  README.md`,
+  `b09c37b3e1a70e0f201f0d3521ed98b7e505e7e9c898127650d648c3037070af  SHA256SUMS`,
+  `6839c3af6d08fffce2a472f7dd7f8f179f915c79efb2b4de332e9718dfe3f09e  eng_Latn.health20.txt`,
+  `18c9de847c8c6426914d0984dc0f772829e26bbfa65b2f276a3df4f95a508c03  lin_Latn.health20.txt`.
+- `node tools/fetch-model.mjs --verify nllb` → `All 17 NLLB files match android/models/nllb.SHA256SUMS.`
+  `node tools/fetch-model.mjs --verify mms` still gave
+  `All 75 MMS files match android/models/mms.SHA256SUMS.`
+
+**Step 2 — reference golden.** `tools/golden/nllb.mjs` generates
+`android/models/src/commonTest/resources/golden/nllb.json` from the pinned transformers.js
+export. The golden is generated, never hand-edited.
+
+- `node tools/golden/nllb.mjs` (successful write after revision 1) printed `fp32: 44.9 s`,
+  `q8: 59.6 s`, `q8=fp32: text 7/20, asr 8/20`, `golden nllb.json (174786 bytes)`.
+- `node tools/golden/nllb.mjs --check` printed `nllb golden fresh (174786 bytes)` on both
+  required runs: `fp32: 48.2 s` / `q8: 59.6 s`, then `fp32: 41.5 s` / `q8: 59.3 s`. Both
+  printed `q8=fp32: text 7/20, asr 8/20`.
+- The Step 2 failure `Error: token_ids must be a non-empty array of integers.` came from asking
+  transformers.js 3.8.1 to decode `[]`. It was resolved by dropping `['empty', []]` from
+  `decodeInputs`; the golden has no empty-array decode expectation, and its note says so. The
+  reference `encodeCases` `empty` case remains: `''` encodes to `['lin_Latn', '</s>']`, ids
+  `[256104, 2]`.
+- `wc -c android/models/src/commonTest/resources/golden/nllb.json` gave `174786`;
+  `grep -c '"text"' ...` gave `134` (a sanity count, not a test). The golden contains line
+  numbers and SHA-256 hashes for sources, not FLORES Lingala or English reference sentences,
+  and its `notice` is present.
+
+**Step 3 — cross-check.** `tools/golden/nllb-crosscheck.py` was written; the exact command
+`PYTHONPYCACHEPREFIX=/private/var/folders/s3/nd8jt57s55g80yl6kxf5g0kw0000gn/T/opencode/nllb-crosscheck-pycache python3 -m py_compile tools/golden/nllb-crosscheck.py`
+gave no output and exit 0.
+
+- `android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/nllb-crosscheck.py`
+  eventually exited 0 with `export passes the cross-check`. Both forms gave `(a) 20/20`,
+  `(b) 20/20`, `(c) 20/20`; `state_dict missing: []`, `state_dict unexpected: []`,
+  `nearTies []`, `tokenizerDiffs []`, `exportFailures 0`. Versions were
+  `numpy 2.4.6`, `onnx 1.23.2`, `onnxruntime 1.22.0`, `optimum 1.27.0`,
+  `safetensors 0.8.0`, `tokenizers 0.21.4`, `torch 2.8.0`, `transformers 4.53.3`.
+- Corpus chrF, labelled exactly "chrF (char 6-grams, β = 2, whitespace removed; written out in
+  tools/golden/nllb-crosscheck.py, not sacreBLEU-verified)":
+  text `pytorch 46.416130412980394`, `fp32 46.416130412980394`,
+  `q8 46.86355486813897`; asr `pytorch 43.901278728775026`,
+  `fp32 43.901278728775026`, `q8 44.32753067848569`.
+- After revision 1, the run printed `run in 100.9 s; peak RSS 7875706880 bytes`; the report
+  records `runtimeSeconds 100.92805424999096` and `peakRssBytes 7875706880`. It was written to
+  the git-ignored `android/models/third_party/nllb-200-distilled-600M/crosscheck-report.json`.
+  Because (a), (b) and (c) are all 20/20, no tokenizer difference awaits the owner under
+  Decision 6.
+
+**Step 4 — `:models` code.** Added `seq2seq/Argmax.kt` (shared `argmaxFirst`, with a one-line
+forwarder left in `WhisperDecoder.kt` so `WhisperDecoderTest` compiles unchanged),
+`seq2seq/Seq2SeqGreedy.kt`, `nllb/NllbConfig.kt`, `nllb/Nfkc.kt` with JVM/iOS actuals,
+`nllb/NllbTokenizer.kt`, `nllb/NllbTranslator.kt`, and tests `NllbTestData.kt`,
+`Seq2SeqGreedyTest.kt`, `NllbTranslatorTest.kt`, `NllbTokenizerGoldenTest.kt` and
+`NllbModelTest.kt`. `android/models/build.gradle.kts` gained the compile-checked FLORES fixture
+copy, resource wiring and `NLLB_DIR`/`NLLB_GRAPH`; `android/speech/build.gradle.kts` gained the
+matching Android-test wiring. After revision 1, empty source text is passed to the tokenizer, as
+in transformers.js; the golden's `encodeCases` `empty` case gives `[lin_Latn, '</s>']`.
+
+`NllbModelTest` compares feed names as a set and compares each feed's type and dims, but not feed
+name order. This is a recorded deviation from Step 4.6's "name order": Plan 4.1 puts `extraFeeds`
+after `use_cache_branch`, while the JS golden records feeds in session input order (so
+`decoderFirst` starts with `encoder_attention_mask`). ONNX feeds are keyed by name, so the two
+orders cannot match. Revision 1 also made `assertFirstDifference` and `assertTokens` report a
+failure with `getOrNull` instead of throwing, and corrected the `languageCodes` KDoc.
+
+Final compile checks, from `android/`, each run alone after revision 1:
+
+- `TZ=UTC ./gradlew :models:compileCommonMainKotlinMetadata` → `BUILD SUCCESSFUL in 4s`,
+  `27 actionable tasks: 3 executed, 24 up-to-date` (one pre-existing Kotlin warning about an
+  unnecessary `!!` in `Seq2SeqGreedy.kt`).
+- `./gradlew :models:compileIosMainKotlinMetadata` → `BUILD SUCCESSFUL in 3s`,
+  `41 actionable tasks: 4 executed, 37 up-to-date`.
+- `./gradlew :models:linkDebugTestIosArm64` → `BUILD SUCCESSFUL in 9s`,
+  `23 actionable tasks: 7 executed, 16 up-to-date` (Kotlin/Native cache warnings only).
+- `./gradlew :speech:assembleDebugAndroidTest` → `BUILD SUCCESSFUL in 2s`,
+  `62 actionable tasks: 10 executed, 52 up-to-date`.
+
+**Step 5 — host JVM.** `TZ=UTC ./gradlew :models:jvmTest --rerun` (final run after revision 1) →
+`BUILD SUCCESSFUL in 1m 44s`, `17 actionable tasks: 4 executed, 13 up-to-date`. The 20 XML
+files had 74 tests: `CtcGreedyTest=6`, `CtcTokenizerGoldenTest=1`, `CtcTokenizerTest=9`,
+`MmsLanguageIdTest=7`, `MmsModelTest=4`, `MmsRecognizerTest=3`, `MmsTranscriberTest=7`,
+`Wav2Vec2FeaturesGoldenTest=1`, `Wav2Vec2FeaturesTest=5`, `NllbModelTest=1`,
+`NllbTokenizerGoldenTest=5`, `NllbTranslatorTest=4`, `Seq2SeqGreedyTest=5`,
+`MixedRadixFftTest=2`, `Utf8Test=1`, `WhisperDecoderTest=6`,
+`WhisperFeaturesGoldenTest=1`, `WhisperModelTest=1`, `WhisperTokenizerGoldenTest=3`,
+`WhisperTranscriberTest=2`; all had `failures="0" errors="0"`.
+
+Whisper and MMS reproduced Step 0 exactly:
+`MODELS[host JVM] token ids match the reference: 9/9; kept values right: 9/9`;
+`MMS[host JVM] eng (fp32): frame ids match the reference: 9/9; text matches: 9/9; kept values: 4/9`;
+`MMS[host JVM] fra (fp32): frame ids match the reference: 9/9; text matches: 9/9`;
+`MMS[host JVM] lin (fp32): frame ids match the reference: 9/9; text matches: 9/9`;
+`MMS[host JVM] lid (fp32): top label matches the reference: 9/9; largest logit difference 0.0`.
+Decision 5's undo was not needed.
+
+NLLB fp32 figures printed by the final run:
+
+- `6 files match their pins (hashed in 1469 ms)`; config `d_model 1024, layers 12/12,
+  heads 16/16, vocab 256206, max length 200, forced eos null`.
+- `tokenizer.json: parse 279 ms, heap before/after 39142640/127161712`.
+- `encoder load: 838 ms`; `decoder_model_merged load: 9314 ms`.
+- First sentence `text`: `tokenizer 6 ms, encoder 129 ms, decoder 745 ms`,
+  `34.899328859060404 tokens/s`; median of the other 19:
+  `tokenizer 0 ms, encoder 60 ms, decoder 689 ms`.
+- First sentence `asr`: `tokenizer 0 ms, encoder 42 ms, decoder 577 ms`,
+  `46.79376083188909 tokens/s`; median of the other 19:
+  `tokenizer 0 ms, encoder 53 ms, decoder 626 ms`. Across all 40 translations the printed
+  tokens/s ranged from `34.899328859060404` to `46.79376083188909` (no separate median tokens/s
+  was printed).
+- `text (fp32): output ids match fp32 20/20, text match fp32 20/20, output ids match q8 7/20`.
+- `asr (fp32): output ids match fp32 20/20, text match fp32 20/20, output ids match q8 8/20`.
+- `peak resident memory: not measured on this runtime`.
+
+No fp32 output id or source id differed, so Step 5's stop condition was not reached; Step 3's
+ORT 1.22.0 (b) also matched 20/20 in both forms. q8 agreement was counted, not required.
+
+**Final checks after the last test edits.** `for f in tests/*.js; do node "$f"; done` passed,
+including `vendor-integrity`; `node tools/fetch-model.mjs --verify nllb` gave
+`All 17 NLLB files match android/models/nllb.SHA256SUMS.`; `node tools/fetch-model.mjs --verify mms`
+gave `All 75 MMS files match android/models/mms.SHA256SUMS.`;
+`node tools/fetch-model.mjs --verify` gave `All files match SHA256SUMS.`; the final
+`node tools/golden/nllb.mjs --check` exited 0 with `nllb golden fresh (174786 bytes)`.
+
+**Revision 1.** `agent-loop-runs/2026-11-29-0953-run-10-host/04-review-1.md` found five items;
+all were addressed. `NllbTranslator.kt` no longer refuses `''`; `NllbTranslatorTest.kt` now tests
+refusals of source `de`, empty source code, target `de`, and raw `lin_Latn`. The invented empty
+decode case was removed from `tools/golden/nllb.mjs` and the regenerated golden, the two golden
+failure messages use `getOrNull`, and the `languageCodes` KDoc now describes the language-code
+special tokens. The feed-name-order deviation is recorded in Step 4 above. The revision checks
+were the generator write, two `--check` runs, the cross-check, `:models:jvmTest --rerun` and all
+four Step 4 compile checks, all reported above with the new figures. The optional extra test that
+`translateDetailed("", "ln", "en")` returns ids starting `[2, 9]` was not added; the kept
+`encodeCases empty` assertion and the removed refusal cover the reference behaviour.
+
+**Refused or failed commands, word for word.** No hash mismatch, nondeterministic golden,
+cross-check failure, changed Whisper/MMS result or uncovered failure remained.
+
+- Five Step 0 API rechecks were refused: `curl -s https://huggingface.co/api/models/Xenova/nllb-200-distilled-600M`,
+  `curl -s https://huggingface.co/api/models/Xenova/nllb-200-distilled-600M/tree/261c31d1a5732c67cdd16d80e8d6088507c7ccea/onnx`,
+  `curl -s https://huggingface.co/api/models/Xenova/nllb-200-distilled-600M/tree/261c31d1a5732c67cdd16d80e8d6088507c7ccea`,
+  `curl -s https://huggingface.co/api/models/Xenova/nllb-200-distilled-600M | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('sha')); print(d.get('lastModified')); print(d.get('cardData',{}).get('license')); print(d.get('tags'))"`, and
+  `curl -s -o /dev/null -w '%{http_code}\n' https://huggingface.co/api/models/Xenova/nllb-200-distilled-600M`.
+  Each returned `{"error":{"type":"permission.rejected","message":"Permission denied: shell"},"content":[]}`.
+- Step 2: `nllb.mjs: citation src/tokenizers.js ["} else if (this.byte_fallback) {","const byteTokens = Array.from(this.text_encoder.encode(t))","if (byteTokens.every(x => this.tokens_to_ids.has(x))) {","outputTokens.push(...byteTokens);","} else {","outputTokens.push(this.unk_token);"] matched 0 times ()`;
+  `Error: token_ids must be a non-empty array of integers.`;
+  `nllb.mjs: fp32/decoder_model_merged: opened xenova/onnx/decoder_model_merged.onnx, expected onnx/decoder_model_merged.onnx`;
+  `TypeError: processor is not a function`;
+  `TypeError: Cannot read properties of undefined (reading 'join')`.
+- Step 3: `DeprecationWarning: __array__ implementation doesn't accept a copy keyword, so passing copy=False failed. __array__ must implement 'dtype' and 'copy' keyword arguments.`;
+  `KeyError: 'pytorch'`; `Exit code: 3`.
+- Step 4: `NllbTokenizer.kt:381:21 'val' cannot be reassigned.`,
+  `BUILD FAILED in 18s`, `27 actionable tasks: 23 executed, 4 up-to-date`;
+  `NllbModelTest.kt:132:41 Unresolved reference 'fp32' on receiver of type 'NllbGoldenSentence'`,
+  `132:56 Unresolved reference 'it'`, `133:39 Unresolved reference 'q8' on 'NllbGoldenSentence'`,
+  `133:52 Unresolved reference 'it'`; `NllbTranslatorTest.kt` unresolved `calls`, `Double`
+  where a different type was expected, unresolved `inputs` on `MatchGroup?`, cannot infer type
+  parameter `V`, and unresolved `size`; `BUILD FAILED in 9s`,
+  `21 actionable tasks: 10 executed, 11 up-to-date`.
+- Step 5 first run: `nllb.json: sentences[].forms.text.sha256 is not a JSON string`;
+  `unk_token is missing or not a string`; `java.lang.AssertionError: expected:<0.0> but was:<1.0>`;
+  `java.lang.IndexOutOfBoundsException: Index: 1, Size: 1`; `74 tests completed, 8 failed`;
+  `BUILD FAILED in 1m 25s`. Second run: `java.util.NoSuchElementException: List is empty.`;
+  `74 tests completed, 1 failed`; `BUILD FAILED in 1m 49s`.
+- Two attempts to use a repository-scoped reader on temporary log paths returned
+  `{"error":{"type":"permission.rejected","message":"Permission denied: external_directory"},"content":[]}`.
+  Three exploratory `grep -n -o -E '.{0,N}...'` commands returned
+  `grep: maximum repetition exceeds 255` with exit code 2. One mistyped directory listing returned
+  `(no output)` with exit code 1.
+
+**Still not verified.** Android q8, simulator fp32/q8, the iOS binary audit, `ios/SPIKES.md`,
+and the APK re-check are not done. Steps 6–10 were not started. The owner may want these new
+commands in `AGENTS.md`'s "Common checks"; `AGENTS.md` was not edited:
+
+- `node tools/golden/nllb.mjs --check`
+- `node tools/fetch-model.mjs --verify nllb`
+- `android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/nllb-crosscheck.py`
+
+### Run 10, Steps 6 to 10 (2026-11-29): q8 on ssa35, the simulator, §3b.8 and the regression list
+
+All figures below came from output seen on 2026-11-29; the command-by-command scratch record is
+`android/models/third_party/nllb-200-distilled-600M/run10-logs/notes.md`. No golden, fixture, pin,
+generator, product code or `AGENTS.md` file changed in Steps 6–10; only this Progress entry,
+`ios/SPIKES.md` §3b.8 and `TODO.md` were edited. None of the figures is a phone figure and none is
+a translation-quality verdict.
+
+**Step 6 — Android.** From `android/`, `TZ=UTC ./gradlew :app:assembleDebug` →
+`BUILD SUCCESSFUL in 5s`, `106 actionable tasks: 6 executed, 100 up-to-date`. `stat -f %z` on
+`android/app/build/outputs/apk/debug/app-debug.apk` gave `133460576` bytes, the same as Step 0
+(delta 0). `unzip -l` printed eight dex sizes: `classes.dex` 18,136,768; `classes2.dex` 916,496;
+`classes3.dex` 8,548; `classes4.dex` 60,788; `classes5.dex` 2,031,448; `classes6.dex` 35,312;
+`classes7.dex` 19,524; `classes8.dex` 11,405,672 B. No entry matched `.onnx`, tokenizer, NLLB
+config, FLORES text or vocabulary; the only model-file grep hits were ORT's four
+`libonnxruntime*.so` entries.
+`unzip -p … 'classes*.dex' | strings | grep -c 'Lorg/ssa/assistant/models/nllb/'` printed `23`, so
+the NLLB classes are in `classes*.dex`. The three merged manifests (staging, release, debug) were
+passed to `./tools/audit-permissions.sh` → `permission audit clean (4 artifacts)`;
+`./tools/audit-native.sh app/build/outputs/apk/debug/app-debug.apk` →
+`native audit clean (6 libraries in 1 APKs)`. Six, not the plan's eight: the APK has two each of
+`libandroidx.graphics.path.so`, `libonnxruntime.so` and `libonnxruntime4j_jni.so`;
+`libwhisper_jni.so` was removed in the 2026-11-28 probe cleanup. The audit still passed.
+
+`emulator -avd ssa35 -no-snapshot-save -no-boot-anim -no-audio -no-window` booted with
+`sys.boot_completed` = `1` and `getenforce` = `Enforcing`. Before the push, `adb shell df -h /data`
+gave `/dev/block/dm-44 5.8G 1.4G 4.2G 26% /data/user/0`, and `adb shell ls -la /data/local/tmp`
+showed only `.` and `..`. The NLLB q8 files were pushed to `/data/local/tmp/nllb` after
+`adb shell mkdir -p /data/local/tmp/nllb/onnx`; every push reported `1 file pushed, 0 skipped`:
+
+| Pushed file | Bytes | Rate | Time |
+|---|---:|---:|---:|
+| `SHA256SUMS` | 907 | 1.5 MB/s | 0.001 s |
+| `config.json` | 873 | 3.2 MB/s | 0.000 s |
+| `generation_config.json` | 189 | 0.6 MB/s | 0.000 s |
+| `tokenizer.json` | 17,331,224 | 433.3 MB/s | 0.038 s |
+| `tokenizer_config.json` | 544 | 1.6 MB/s | 0.000 s |
+| `onnx/encoder_model_quantized.onnx` | 419,120,483 | 593.7 MB/s | 0.673 s |
+| `onnx/decoder_model_merged_quantized.onnx` | 475,505,771 | 496.6 MB/s | 0.913 s |
+
+`adb shell chmod -R 755 /data/local/tmp/nllb` and `adb shell ls -lR` confirmed all seven files and
+the two graph sizes. From `android/`,
+
+`TZ=UTC ./gradlew :speech:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=org.ssa.assistant.models.nllb -Pandroid.testInstrumentationRunnerArguments.NLLB_DIR=/data/local/tmp/nllb --rerun`
+
+→ `Finished 10 tests on ssa35(AVD) - 15`, `BUILD SUCCESSFUL in 1m 49s`; XML `tests="10"
+failures="0" errors="0"`. Logcat printed `q8: 6 files match their pins (hashed in 912 ms)`,
+encoder load `661 ms`, decoder load `2971 ms`, tokenizer parse `1717 ms`, first text
+`tokenizer 16 ms, encoder 58 ms, decoder 3161 ms` (`8.22524517557735 tokens/s`), median of the
+other 19 `9 / 38 / 2006 ms`, first asr `4 / 26 / 1639 ms` (`16.47345942647956 tokens/s`), median
+`8 / 26 / 1749 ms`; `text (q8): output ids match fp32 7/20, text match fp32 7/20, output ids match
+q8 20/20` and `asr (q8): … 8/20 … 20/20`; q8 peak `3172929536 bytes (3025 MiB)` (NLLB alone).
+The first differing step and golden gap were printed on each disagreeing sentence; examples were
+text 2, first differing id 26, golden gap `0.13368416`, and asr 2, first differing id 8, golden gap
+`0.22490883`. The full `adb logcat -d -s System.out:I` output is in the scratch log. All 40
+sentence lines had `source match true` and `q8 ids match true`.
+
+The LID q8 graph was then pushed to `/data/local/tmp/mms` after
+`adb shell mkdir -p /data/local/tmp/mms/lid-126/q8`; each push reported `1 file pushed, 0 skipped`:
+
+| Pushed file | Bytes | Rate | Time |
+|---|---:|---:|---:|
+| `lid-126/SHA256SUMS` | 755 | 0.6 MB/s | 0.001 s |
+| `lid-126/config.json` | 4,228 | 11.9 MB/s | 0.000 s |
+| `lid-126/preprocessor_config.json` | 212 | 0.9 MB/s | 0.000 s |
+| `lid-126/q8/model_quantized.onnx` | 1,029,948,747 | 546.0 MB/s | 1.799 s |
+
+After `adb shell chmod -R 755 /data/local/tmp/mms`, `adb shell df -h /data` showed 5.8G size, 3.2G
+used and 2.4G available (58%). The whole suite,
+`TZ=UTC ./gradlew :speech:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.NLLB_DIR=/data/local/tmp/nllb -Pandroid.testInstrumentationRunnerArguments.MMS_DIR=/data/local/tmp/mms -Pandroid.testInstrumentationRunnerArguments.MMS_GRAPHS=lid --rerun`
+→ `Finished 74 tests on ssa35(AVD) - 15`, `BUILD SUCCESSFUL in 1m 42s`; XML `tests="74"
+failures="0" errors="0"`. `MODELS[…] token ids match the reference: 9/9; kept values right: 9/9`;
+LID top label `9/9`, largest logit difference `0.24205397441983223`; NLLB again 7/20 text and
+8/20 asr against fp32. NLLB peak in the whole suite was `3254677504 bytes (3103 MiB)`; the LID
+test peaked at `2259197952 bytes (2154 MiB)`. `NllbTokenizerGoldenTest` had 5 tests, 0 failures.
+Every command that passed `-Pandroid.testInstrumentationRunnerArguments.*` printed this
+configuration-cache warning (once per argument): `Passing custom test runner argument
+android.testInstrumentationRunnerArguments.NLLB_DIR from gradle.properties or command line is not
+compatible with configuration caching. Please specify this argument using android gradle dsl.`
+
+`TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest --rerun` →
+`Finished 123 tests on ssa35(AVD) - 15`, `BUILD SUCCESSFUL in 2m 22s`; XML `tests="123"
+failures="0" errors="0"`. `./tools/run-pdf-spike.sh ssa35` then failed before any test ran; its
+exact lines are quoted below. Cleanup: `adb shell rm -r /data/local/tmp/nllb`, `adb shell rm -r
+/data/local/tmp/mms`, `adb emu kill` → `OK: killing emulator, bye bye` / `OK`, and `adb devices`
+then listed only the header. The emulator was shut down before Step 7.
+
+**Step 7 — iOS simulator.** The emulator was already stopped. With `SIMCTL_CHILD_GOLDEN_DIR`,
+`SIMCTL_CHILD_MODEL_DIR`, `SIMCTL_CHILD_MMS_DIR`, `SIMCTL_CHILD_MMS_GRAPH`,
+`SIMCTL_CHILD_NLLB_DIR=<root>/android/models/third_party/nllb-200-distilled-600M/xenova` and
+`SIMCTL_CHILD_NLLB_GRAPH` set, `TZ=UTC ./gradlew :models:iosSimulatorArm64Test --rerun` ran once
+with `fp32` and once with `q8`. Each printed `74 tests completed, 1 failed` and `BUILD FAILED`;
+the only failure in both was
+`org.ssa.assistant.models.nllb.NllbTokenizerGoldenTest.matchesEveryNfkcCase[iosSimulatorArm64] FAILED`
+with `kotlin.AssertionError: nfkc 'ｶﾞ'. Expected <ガ>, actual <ガ>.`; the other 73 passed. The
+7.1 failure met the plan's "any other unplanned failure" stop rule; 7.2 to 7.5 were run anyway to
+collect the counted q8 agreement, the separate peaks and the two audit results, and this deviation
+is recorded rather than treated as a pass. The q8 run finished in `1m 34s`, the fp32 run in
+`2m 32s`. Agreement was counted, not required: fp32 20/20 ids and text in both forms, q8 7/20 text and
+8/20 asr against fp32, source ids 20/20. Peak memory was `6475628544 bytes (6175 MiB)` for fp32
+and `2939912192 bytes (2803 MiB)` for q8 as the whole-process peaks of these runs; those peaks vary
+between runs and are lower than the NLLB-alone peaks below. MMS q8 disagreement also remained
+counted only.
+
+`--tests 'org.ssa.assistant.models.nllb.NllbModelTest'` isolated NLLB: fp32 → `BUILD SUCCESSFUL in
+47s`, XML `tests="1" … failures="0" errors="0"`, peak `7170539520 bytes (6838 MiB)`; q8 →
+`BUILD SUCCESSFUL in 1m 4s`, peak `3399680000 bytes (3242 MiB)`. Those peaks have both NLLB
+sessions open until `close()` and are not interchangeable with the whole-module figures above.
+The filtered run does not include `NllbTokenizerGoldenTest`, so it does not erase the NFKC failure.
+
+`stat -f %z android/models/build/bin/iosSimulatorArm64/debugTest/test.kexe` → `35406504`; from the
+root, `ios/tools/audit-binary.sh` on that file exited 0 with
+`binary audit clean (1 Mach-O files in 1 inputs)`, 90 `note:` lines and one `allowed:` line:
+
+`allowed: test.kexe: _dlsym (from libSystem; callers in the linked :models test executable are ONNX Runtime 1.22.0's onnxruntime::(anonymous)::PosixEnv::GetSymbolFromLibrary, Kotlin/Native's _Kotlin_getSourceInfo_core_symbolication, and clang compiler-rt's __initializeAvailabilityCheck (pulled in by ONNX Runtime's ___isPlatformVersionAtLeast references), traced with otool -tvV; not our Kotlin)`
+
+No networking import was found and neither the audit script nor its allowlist was changed.
+`xcrun otool -L` listed 12 libraries (System, libc++, objc, Foundation, UIKit, weak CoreML,
+libresolv, libz, libbz2, libcompression, libate and CoreFoundation), with no `CFNetwork`, `Network`
+or `WebKit`.
+
+Fact A was confirmed: `:ui` exports `:models`, so `SsaCore.xcframework` now carries NLLB and the
+plan's "SsaCore stays unchanged" was wrong. From `android/`,
+`./gradlew :ui:assembleSsaCoreDebugXCFramework` → `BUILD SUCCESSFUL in 23s`,
+`37 actionable tasks: 11 executed, 26 up-to-date`; both `:ui:linkDebugFrameworkIos*` tasks ran.
+Its audit from the root exited 0 with 81 `allowed:` lines and
+`binary audit clean (2 Mach-O files in 1 inputs)`. Fact B was not observed: the APK did not grow.
+
+**Step 8 — `ios/SPIKES.md` §3b.8.** Added §3b.8.1–3b.8.12 before §3d: caveats, what ran, the
+timing/memory/agreement table, disk, pins, Decision 4's 34 source rules, tokenizer, chrF, the 20
+outputs beside their FLORES references, audits, findings and not verified. Data were collected
+read-only: a node recount printed `text q8 ids=fp32 7/20 q8 text=fp32 7/20` and
+`asr q8 ids=fp32 8/20 q8 text=fp32 8/20`; a second node command printed the 20 reference/output
+rows; `stat -f %z` gave 1,658,468,942 / 1,865,158,686 B for the fp32 graphs, 419,120,483 /
+475,505,771 B for the q8 graphs and 17,331,224 B for `tokenizer.json`. The q8 pack is 911,959,084
+B with the three small JSON configs. No fixture, golden or source file was edited for §3b.8.
+
+**Step 9 — regression list.** From the root, `for f in tests/*.js; do node "$f"; done` exited 0:
+28 scripts, including `no-network: all checks passed`, `ios-audit: all checks passed` and
+`vendor-integrity: all checks passed`; the 15 turn-scenario YAMLs each printed `pass …` and the
+final scenario line was `turn scenarios: all passed`. `node tools/smoke.mjs` → `Smoke test
+passed.`; `node tools/build-ios-writer.mjs --check` → `vendor/ssa-pdf-writer.js is fresh`;
+`DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs` → `goldens fresh`;
+`node tools/golden/models.mjs --check` → `whisper golden fresh (1911152 bytes)`, `9/9 kept the
+expected.json value`; `android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/mms.py
+--check` → `mms golden fresh (141050 bytes)`, `pins: 51 files (19,576,808,030 bytes)`;
+`node tools/golden/nllb.mjs --check` → `nllb golden fresh (174786 bytes)`, `fp32: 44.7 s`,
+`q8: 58.5 s`, `q8=fp32: text 7/20, asr 8/20`; `node tools/fetch-onnxruntime.mjs --verify` →
+`onnxruntime.xcframework.zip matches onnxruntime.SHA256SUMS.`; `node tools/fetch-model.mjs
+--verify` → `All files match SHA256SUMS.`; `--verify mms` → `All 75 MMS files match
+android/models/mms.SHA256SUMS.`; `--verify nllb` → `All 17 NLLB files match
+android/models/nllb.SHA256SUMS.`; `python3 ios/tools/gen-xcodeproj.py --check` → `xcodeproj up to
+date`. `check.mjs` left no tracked change.
+
+From `android/`, each on its own: `./gradlew verifyOnnxRuntimeJava` → `BUILD SUCCESSFUL in 3s`,
+`4 actionable tasks: 1 executed, 3 up-to-date`; `TZ=UTC ./gradlew :core:jvmTest --rerun` →
+`BUILD SUCCESSFUL in 26s`, 34 XMLs with 123 tests, 0 failures, 0 errors, 0 skipped;
+`TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata` → `BUILD SUCCESSFUL in 721ms`;
+`SIMCTL_CHILD_GOLDEN_DIR=<root>/android/core/build/ios-test-resources ./gradlew
+:core:iosSimulatorArm64Test --rerun` → `BUILD SUCCESSFUL in 39s`, 31 XMLs with 104 tests, 0
+failures, 0 errors, 0 skipped; `TZ=UTC ./gradlew :models:jvmTest --rerun` → `BUILD SUCCESSFUL in
+1m 48s`, 20 XMLs with 74 tests, 0 failures, 0 errors, 0 skipped. The last run still printed
+`MODELS[host JVM] token ids match the reference: 9/9; kept values right: 9/9`, MMS lin/fra/eng
+frame ids and text 9/9 (eng kept 4/9), lid top label 9/9 with largest logit difference 0.0, NLLB
+fp32 ids and text 20/20 in both forms, q8 agreement 7/20 and 8/20, and peak `not measured on this
+runtime`. Items for `:models:iosSimulatorArm64Test`, `:speech:connectedDebugAndroidTest`,
+`:core-device:connectedDebugAndroidTest` and the PDF spike are cited from Steps 6 and 7 rather
+than rerun.
+
+From `ios/CoreCrypto/`,
+`xcodebuild test -scheme CoreCrypto-Package -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath .build/xcode`
+→ `** TEST SUCCEEDED **`; `PdfSpikeTests` 3, `NetworkGuardTests` 2 and `CoreCryptoTests` 3 tests,
+all with 0 failures. The 28-script pass quoted below came before this item rebuilt the test
+bundles. A fresh `node tests/ios-audit.js` from the root after that rebuild exited 1: the suite now
+fails on `ios-audit`, while the earlier pass was against the earlier CoreCrypto test bundles. The
+`.app` (built 2026-11-28) was the same in both runs. The failing checks are `tests/ios-audit.js`'s
+clean-set checks, which audit `CoreCryptoTests.xctest` and `SsaPdfTests.xctest`. Its output was:
+
+```
+FAIL the clean set passes the audit
+     exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+FAIL the clean set reports clean
+     exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+ios-audit: 2 check(s) failed
+```
+
+The three iOS binary audits from the root were:
+
+- (a) `ios/tools/audit-binary.sh <root>/ios/CoreCrypto/debug/SsaCore.xcframework` → exit 0, 81
+  `allowed:` lines, `binary audit clean (2 Mach-O files in 1 inputs)` (Step 7's rebuild).
+- (b) `ios/tools/audit-binary.sh <P>/CoreCrypto.o <P>/SsaPdf.o` → exit 0,
+  `binary audit clean (2 Mach-O files in 2 inputs)`, where `P` is
+  `<root>/ios/CoreCrypto/.build/xcode/Build/Products/Debug-iphonesimulator`.
+- (c) `ios/tools/audit-binary.sh <P>/CoreCryptoTests.xctest <P>/SsaPdfTests.xctest` → **exit 1**.
+  It printed `allowed: … _dlsym` lines for both bundles (already allowlisted) and then
+  `BINARY AUDIT FAILED:` / `  CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString` /
+  `  SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString`.
+  `xcrun nm -u <P>/CoreCryptoTests.xctest/CoreCryptoTests` exited 0 with a single undefined
+  `_NSClassFromString`. A fresh `xcrun nm -m` on both bundles found it as an undefined Foundation
+  import, and `xcrun otool -tvV` located the only call site in each at
+  `-[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]` (CoreCryptoTests lines 703219/703232,
+  SsaPdfTests lines 729016/729029): the same Compose caller allowlisted for `SsaCore` and the
+  SsaKit product at `ios/tools/audit-binary.allowlist:124,130,191`. It is not a networking import
+  and is not the Step 7.4 NFKC case; no code or allowlist change was made, and the allowlist
+  decision is left to the owner. Per the plan's "any other unplanned failure" stop condition, Step
+  9 stopped here. Audits (d)–(g), the post-app `node tests/ios-audit.js`, and the `ios/App`
+  `xcodebuild test` were **not run** after this failure. `tests/ios-audit.js` had passed earlier in
+  the 28-script run, against the earlier CoreCrypto test bundles. The `.app` (built 2026-11-28) was
+  the same in both runs. The failing checks are `tests/ios-audit.js`'s clean-set checks, which audit
+  `CoreCryptoTests.xctest` and `SsaPdfTests.xctest`; the post-rebuild run quoted above fails.
+
+| Check | Result |
+|---|---|
+| `for f in tests/*.js; do node "$f"; done` (before item 16 rebuilt the test bundles) | 28 scripts, 0 failures; `turn scenarios: all passed`, `ios-audit: all checks passed`, `vendor-integrity: all checks passed` |
+| `node tests/ios-audit.js` after item 16 rebuilt the test bundles | exit 1; `FAIL the clean set passes the audit`, `FAIL the clean set reports clean`, `ios-audit: 2 check(s) failed`; output quoted above and under "Refused or failed commands" |
+| `node tools/smoke.mjs` | `Smoke test passed.` |
+| `node tools/build-ios-writer.mjs --check` | `vendor/ssa-pdf-writer.js is fresh` |
+| `DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs` | `goldens fresh` |
+| `node tools/golden/models.mjs --check` | `whisper golden fresh (1911152 bytes)`, `9/9 kept the expected.json value` |
+| `android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/mms.py --check` | `mms golden fresh (141050 bytes)`, `pins: 51 files (19,576,808,030 bytes)` |
+| `node tools/golden/nllb.mjs --check` | `nllb golden fresh (174786 bytes)`, `fp32: 44.7 s`, `q8: 58.5 s`, q8 7/20 text and 8/20 asr |
+| `node tools/fetch-onnxruntime.mjs --verify` | `onnxruntime.xcframework.zip matches onnxruntime.SHA256SUMS.` |
+| `node tools/fetch-model.mjs --verify`, `--verify mms`, `--verify nllb` | `All files match SHA256SUMS.`; `All 75 MMS files match android/models/mms.SHA256SUMS.`; `All 17 NLLB files match android/models/nllb.SHA256SUMS.` |
+| `python3 ios/tools/gen-xcodeproj.py --check` | `xcodeproj up to date` |
+| `./gradlew verifyOnnxRuntimeJava` | `BUILD SUCCESSFUL in 3s` |
+| `TZ=UTC ./gradlew :core:jvmTest --rerun` | `BUILD SUCCESSFUL in 26s`; 34 XMLs, 123 tests, 0 failures, 0 errors, 0 skipped |
+| `TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata` | `BUILD SUCCESSFUL in 721ms` |
+| `SIMCTL_CHILD_GOLDEN_DIR=… ./gradlew :core:iosSimulatorArm64Test --rerun` | `BUILD SUCCESSFUL in 39s`; 31 XMLs, 104 tests, 0 failures, 0 errors, 0 skipped |
+| `TZ=UTC ./gradlew :models:jvmTest --rerun` | `BUILD SUCCESSFUL in 1m 48s`; 20 XMLs, 74 tests, 0 failures, 0 errors, 0 skipped; Whisper/MMS/NLLB lines match Steps 0–5 |
+| `xcodebuild test -scheme CoreCrypto-Package …` | `** TEST SUCCEEDED **`; 3 + 2 + 3 tests, all 0 failures |
+| audits (a), (b), (c) | exit 0, 0, 1; (c) `imports _NSClassFromString` in both test bundles; stop |
+| post-app audits (d)–(g), `ios/App` `xcodebuild test` and the post-app `node tests/ios-audit.js` | not run after the (c) stop |
+
+The post-rebuild table row's output, word for word:
+
+```
+FAIL the clean set passes the audit
+     exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+FAIL the clean set reports clean
+     exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+ios-audit: 2 check(s) failed
+```
+
+**Facts A and B as findings.** Fact A is real: `:ui` exports `:models`, so the rebuilt
+`SsaCore.xcframework` carries NLLB, and the plan's "SsaCore stays unchanged" was wrong. Fact B was
+not observed: `app-debug.apk` stayed 133,460,576 B, delta 0, while the NLLB classes reached
+`classes*.dex`. No model file entered the APK. Both findings are for the owner, not stops.
+
+**For the owner.** Accept the APK size and the NLLB-bearing `SsaCore` as they stand, or decide
+whether later runs should keep `:models` out of `:speech`/`:ui`; this run made no such change. The
+PDF spike's `ln-both.json` pin, the fresh test-bundle `_NSClassFromString` import and the simulator
+NFKC case need decisions before those checks can be green. `AGENTS.md` was not edited; the owner may
+want `node tools/golden/nllb.mjs --check`, `node tools/fetch-model.mjs --verify nllb`,
+`android/models/third_party/mms-1b-all/.venv/bin/python tools/golden/nllb-crosscheck.py`, the
+`SIMCTL_CHILD_NLLB_DIR=… SIMCTL_CHILD_NLLB_GRAPH=fp32|q8 ./gradlew :models:iosSimulatorArm64Test`
+form, the Android push list plus
+`-Pandroid.testInstrumentationRunnerArguments.NLLB_DIR=/data/local/tmp/nllb`, and the `test.kexe`
+audit command in "Common checks". A fresh clone cannot run `:models:jvmTest` without the NLLB
+folder; the pinned download command is `node tools/fetch-model.mjs Xenova/nllb-200-distilled-600M`.
+
+**Step 10 — records and follow-ups.** This Progress entry, `ios/SPIKES.md` §3b.8 and the `TODO.md`
+Run 10 boxes were brought up to date; the Status, Next, Remaining, X2 and Milestones lines in this
+plan were updated too. `AGENTS.md` was not edited. Commands the owner may want in "Common checks"
+are `node tools/golden/nllb.mjs --check`, `node tools/fetch-model.mjs --verify nllb`, the
+`SIMCTL_CHILD_NLLB_DIR`/`SIMCTL_CHILD_NLLB_GRAPH` form of
+`TZ=UTC ./gradlew :models:iosSimulatorArm64Test --rerun`, and
+`ios/tools/audit-binary.sh <root>/android/models/build/bin/iosSimulatorArm64/debugTest/test.kexe`.
+
+**Refused or failed commands, word for word.** No sandbox refusal occurred in Steps 6–10. The
+failed PDF spike printed:
+
+```
+> Task :pdf:copyDebugTranslationFixtures FAILED
+> /Users/dbotana/Github/ssa-disability-assistant/tests/fixtures/translations does not match /Users/dbotana/Github/ssa-disability-assistant/android/core/translation-fixtures.SHA256SUMS:
+    ln-both.json: sha256 00dd164ad51c3c1ac1b47de3be5d8e29914ebd68e5f05b7834dbbe643e4fb5d6, pinned 338c348fc8ae8629f481c646d05b135892edd7d3108bde18e2b08c11ce1b7f1b
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':pdf:copyDebugTranslationFixtures'.
+Caused by: org.gradle.api.GradleException: /Users/dbotana/Github/ssa-disability-assistant/tests/fixtures/translations does not match /Users/dbotana/Github/ssa-disability-assistant/android/core/translation-fixtures.SHA256SUMS:
+BUILD FAILED in 1s
+39 actionable tasks: 10 executed, 6 from cache, 23 up-to-date
+```
+
+`shasum -a 256 tests/fixtures/translations/ln-both.json` confirmed the reported hash; both the
+fixture and the pin are unchanged in `git status`. No test count, crosscheck line, ratio or time
+budget was printed: the spike never ran. The simulator failures were
+`org.ssa.assistant.models.nllb.NllbTokenizerGoldenTest.matchesEveryNfkcCase[iosSimulatorArm64] FAILED`
+and `kotlin.AssertionError: nfkc 'ｶﾞ'. Expected <ガ>, actual <ガ>.`, once in each whole-module
+run. Step 9's audit (c) lines are quoted above. The 28-script pass came before item 16 rebuilt the
+test bundles; a fresh root run of `node tests/ios-audit.js` after that rebuild failed with:
+
+```
+FAIL the clean set passes the audit
+     exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+FAIL the clean set reports clean
+     exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+ios-audit: 2 check(s) failed
+```
+
+A one-line `python3 -c` helper used to count XML
+files failed with `SyntaxError: unexpected character after line continuation character`; the same
+count rerun as a heredoc succeeded, and no repository file was touched by either helper.
+
+**Still not verified.** Phones and Lingala speech from a phone; volunteer quality ratings;
+per-sentence times for the transformers.js, PyTorch and Python ORT rows; the JVM's peak memory;
+the device-`iosArm64` audit with NLLB; audits (d)–(g) and a fresh `ios/App` build, `.app` audit and
+`ios-audit` against the rebuilt `SsaCore`; the iOS NFKC case outside the FLORES inputs; beam
+search, sentence splitting, the 4.8 translation cache and wiring `NllbTranslator` into
+`AppController`, Export or the Review screen.
+
+The three stops above were resolved after the run; see the next entry.
+
+### Run 10 follow-ups (2026-11-29): the fixture pin, iOS NFKC and the test-bundle allowlist
+
+The owner asked for the three Run 10 stops to be fixed, the PDF spike rerun and the allowlist
+updated. Logs are in `android/models/third_party/nllb-200-distilled-600M/run10-logs/` (git-ignored),
+under the `followup-`, `nfkc-fix-` and `pdf-spike-rerun` names. No golden, FLORES file, model pin
+or `AGENTS.md` changed.
+
+**1. The `ln-both.json` pin.** `d4cb963f` (D12) added a condition name and a verbatim first name to
+`tests/fixtures/translations/ln-both.json` and regenerated `fillplans.json` from it, but left
+`android/core/translation-fixtures.SHA256SUMS` at the old hash. The fixture is the intended one, so
+the pin was moved to it: `00dd164ad51c3c1ac1b47de3be5d8e29914ebd68e5f05b7834dbbe643e4fb5d6`.
+`shasum -a 256 -c` from `tests/fixtures/translations/` printed `ln-both.json: OK`; no other file pins
+the fixture. From `android/`, `./tools/run-pdf-spike.sh ssa35` then booted the emulator itself and
+printed `Finished 25 tests on ssa35(AVD) - 15`, `BUILD SUCCESSFUL in 39s` and
+`crosscheck: 16 PDFs re-read with pdf-lib, 0 failure(s)`; `max ratio: 1.10 (limit 2.00)`,
+`max total ms: 908 (3 s target, 6 s ceiling)`, `size budget: ok`, `time budget: ok`. The slowest
+form was `ln-both-a` SSA (908 ms; 217 ms load, 284 ms fill). `PdfRenderer` drew 0/113 DS and 0/104
+SSA widgets, as before. The script stopped the emulator it started.
+
+**2. iOS NFKC.** Foundation's `precomposedStringWithCompatibilityMapping` does not compose a
+compatibility voiced mark: for `ｶﾞ` (U+FF76 U+FF9E) it returns U+30AB U+3099, where NFKC is
+U+30AC. `CFStringNormalize(…, .KC)` does the same. `Nfkc.ios.kt` now computes NFKC as Unicode
+defines it, NFC(NFKD(text)): `decomposedStringWithCompatibilityMapping` and then
+`precomposedStringWithCanonicalMapping`. `Nfkc.jvm.kt` (`java.text.Normalizer`, the JVM and
+Android) is unchanged. Before the change, a macOS Foundation check (same CoreFoundation code)
+compared both iOS forms, and the JVM's, with Node 24.22.3's `normalize('NFKC')` (ICU 78.3,
+Unicode 17.0) on 1,112,696 inputs: every code point except surrogates, every halfwidth kana with
+each of the four voiced marks, hiragana and katakana with the two halfwidth marks, and some Hangul
+jamo sequences.
+- The old iOS call differed on 105: 59 in the kana block, 37 in the halfwidth block, 6 jamo
+  sequences and 3 Kirat Rai letters.
+- NFC(NFKD) differed on 3: the Kirat Rai letters U+16D68–U+16D6A, which are new in Unicode 16 and
+  which Foundation decomposes without composing back.
+- `java.text.Normalizer` (JDK 21.0.12.1) differed on 37, all of them characters new in Unicode 16
+  or 17, such as U+A7F1 and U+1CCD6.
+
+So what is left on both platforms is the Unicode version, which this plan already allows for. It is
+not this bug.
+
+Reruns, each on its own:
+- From `android/`, `./gradlew :models:compileKotlinIosSimulatorArm64` → `BUILD SUCCESSFUL in 5s`.
+- The Step 7 simulator command with `MMS_GRAPH=fp32` and `NLLB_GRAPH=fp32` →
+  `BUILD SUCCESSFUL in 2m 12s`. There were 20 XMLs, 74 tests and 0 failures, and
+  `NllbTokenizerGoldenTest.matchesEveryNfkcCase[iosSimulatorArm64] PASSED`. NLLB fp32 matched
+  20/20 ids and text in both forms, q8 matched 7/20 and 8/20, and the peak was
+  `7129694208 bytes (6799 MiB)`.
+- The same command with `q8` → `BUILD SUCCESSFUL in 1m 29s`, 74 tests and 0 failures. Text
+  matched 7/20 and ASR 8/20 against fp32, and the peak was `3666313216 bytes (3496 MiB)`.
+- `ios/tools/audit-binary.sh` on the relinked `test.kexe` exited 0, with
+  `binary audit clean (1 Mach-O files in 1 inputs)`. `xcrun otool -L` printed the same 12
+  libraries, none of them networking.
+- `TZ=UTC ./gradlew :models:jvmTest --rerun` → `BUILD SUCCESSFUL in 1m 42s`: 20 XMLs, 74 tests,
+  0 failures.
+- On `ssa35`, the seven NLLB q8 files were pushed again (each `1 file pushed, 0 skipped`), then
+  `TZ=UTC ./gradlew :speech:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=org.ssa.assistant.models.nllb -Pandroid.testInstrumentationRunnerArguments.NLLB_DIR=/data/local/tmp/nllb --rerun`
+  printed `Finished 10 tests on ssa35(AVD) - 15` and `BUILD SUCCESSFUL in 1m 29s`. The XML had
+  `tests="10" failures="0" errors="0"`, with `matchesEveryNfkcCase` among them. Logcat printed
+  `q8: 6 files match their pins`, 7/20 text and 8/20 asr against fp32, and a peak of
+  `3209629696 bytes (3060 MiB)`. Afterwards `/data/local/tmp/nllb` was removed, `adb emu kill`
+  printed `OK: killing emulator, bye bye`, and `adb devices` listed only the header.
+
+**3. The test-bundle allowlist.** The bundles from Step 9 item 16 were re-traced. Each now links
+Compose, Skia and ONNX Runtime through `SsaCore`. `xcrun nm -m` showed `_NSClassFromString (from
+Foundation)` and `_dlsym (from libSystem)`, and `xcrun otool -tvV` found the same callers as in the
+SsaKit product:
+- `_NSClassFromString` is called only by `-[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]`;
+- `_dlsym` is called by Skia's `SkCTFontGetNSFontWeightMapping` (9), `SkFontMgr_Mac` (1),
+  `SkTypeface_Mac::onGetVariationDesignParameters` (1) and `GrGLInterfaces::MakeIOS` (1), by ONNX
+  Runtime's `PosixEnv::GetSymbolFromLibrary` (1), by Kotlin/Native 2.4.21's
+  `TryInitializeCoreSymbolication` (12), and by compiler-rt's `__initializeAvailabilityCheck` (10).
+
+The bundles' old `_dlsym` reasons named Kotlin 2.0.21's `_Kotlin_getSourceInfo_core_symbolication`,
+which no longer calls it, and so did the `test.kexe` entry. Its callers are now ONNX Runtime (1),
+`TryInitializeCoreSymbolication` (12) and compiler-rt (10). In `ios/tools/audit-binary.allowlist`:
+- the "Test bundles" section was rewritten from this trace;
+- each bundle gained a `_NSClassFromString` entry;
+- the two `_dlsym` reasons and the `test.kexe` reason were corrected.
+
+No label or pattern was loosened, and NetworkGuardTests still has no entry. A test-bundle entry
+covers every caller of the symbol in the bundle, so `tests/ios-audit.js` now also checks, with
+`otool -tvV`, that the callers in `CoreCryptoTests` and `SsaPdfTests` are exactly the SsaKit
+product's traced list. This is the same check the app's images already get.
+
+**The rest of Step 9, now run.**
+- From `android/`, `./gradlew :ui:assembleSsaCoreDebugXCFramework` → `BUILD SUCCESSFUL in 25s`,
+  needed because `SsaCore` carries `:models` (fact A).
+- From `ios/CoreCrypto/`, `xcodebuild test -scheme CoreCrypto-Package …` →
+  `** TEST SUCCEEDED **`: `PdfSpikeTests` 3, `NetworkGuardTests` 2 and `CoreCryptoTests` 3, all
+  with 0 failures.
+- Audits (a) to (g) exited 0, 0, 0, 1, 1, 2, 2:
+  - (a): 81 `allowed:` lines and `binary audit clean (2 Mach-O files in 1 inputs)`;
+  - (c): `binary audit clean (2 Mach-O files in 2 inputs)`;
+  - (d): `NetCanary.o: imports _OBJC_CLASS_$_NSURLSession`;
+  - (e): `NetworkGuardTests` imports `_NSClassFromString`, `_OBJC_CLASS_$_NSURLSession` and
+    `_dlsym`;
+  - (f) and (g): the two `BINARY AUDIT ERROR` lines.
+- `python3 ios/tools/gen-xcodeproj.py --check` → `xcodeproj up to date`.
+- From `ios/App/`, `xcodebuild test -project SsaAssistant.xcodeproj -scheme SsaAssistant …
+  -derivedDataPath build` → `** TEST SUCCEEDED **`. `ExportAndSessionTests` (2) and
+  `NetworkTrapTests` (1) passed, and so did `InterviewUITests.testTypedInterviewThenOneExport`.
+- `for f in tests/*.js; do node "$f"; done` from the root: all 28 scripts exited 0. They included
+  `ios-audit: all checks passed` against the rebuilt bundles and the fresh `.app`, as well as
+  `no-network` and `vendor-integrity`.
+- `node tools/smoke.mjs` → `Smoke test passed.`
+- `DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs` → `goldens fresh`,
+  with no tracked change.
+
+**Refused or failed commands.** Inside the tool sandbox, `swiftc` could not write its module cache
+(`couldn't create cache file … (errno=Operation not permitted)`); `-module-cache-path` under
+`$TMPDIR` fixed it. Gradle, `adb`, the emulator and `xcodebuild` were run outside the sandbox
+because Run 10's reviews had hit `gradle-8.13-bin.zip.lck (Operation not permitted)` and
+`could not install *smartsocket* listener` there. Nothing else failed.
+
+**Still not verified.** Phones; the device `iosArm64` audit with NLLB; the whole `:speech` suite
+with `lid-126` pushed (only the NLLB package was rerun: the change is iOS-only, and the Android
+code is the unchanged `Nfkc.jvm.kt`); and
+the Kirat Rai difference above on a real iOS device.
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
@@ -4312,10 +5000,11 @@ The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
 1. **Run 9 — MMS language ID + MMS ASR: done (2026-11-26).** See its
    Progress entry and `ios/SPIKES.md` §3b.7.
 2. **Run 10 — NLLB** (SentencePiece tokenizer + Run 8's encoder-decoder
-   loop). Needs Run 9's common decoding code only in the sense that it
-   reuses the loop; can start once Run 9's `:models` structure is in place.
-   The owner's answers are in Progress, "Run 10 decisions", and the plan
-   is written ("Run 10 plan", 2026-11-29). Not started.
+   loop): done on 2026-11-29. The host JVM runs fp32 and matches the golden; the simulator runs
+   fp32 and q8; `ssa35` runs q8. The run's three stops (the PDF spike pin, the iOS NFKC case and
+   the test-bundle `_NSClassFromString` audit) were fixed the same day, and the audits and fresh
+   app build that Step 9 had not reached then passed. See Progress, "Run 10, Steps 0 to 5",
+   "Run 10, Steps 6 to 10" and "Run 10 follow-ups", and `ios/SPIKES.md` §3b.8.
 3. **Run 11 — Simba ONNX export + `VitsTokenizer` golden.** Needs a pinned
    export script; the model ships inside the app (not the pack).
 4. **Spike 3d — VoiceOver/TalkBack with the shared UI.** `:ui` has all four
@@ -4363,8 +5052,10 @@ The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
 
 **Milestones (current):** X1a done (2026-11-21), X1b done (2026-11-22),
 X2 done for 3a (provisional fallback, simulator only), 3c (sim/host) and
-3b part 1 (Whisper base.en) and part 2 (MMS ASR + LID), host/emulator/simulator;
-3b remainder (NLLB, Simba, phones), 3d,
+3b part 1 (Whisper base.en), part 2 (MMS ASR + LID) and part 3 (NLLB), host/emulator/simulator;
+Run 10's three stops (the PDF spike pin, the simulator NFKC assertion and Step 9 audit (c)) were
+fixed on 2026-11-29 (Progress, "Run 10 follow-ups").
+3b remainder (Simba, phones), 3d,
 X3, X4, X5, X6 (UI: the iOS app runs on an iPhone 15 since 2026-11-28; Android
 not moved, voice path and 3d open), X7 and X8 are open.
 
@@ -5011,7 +5702,7 @@ Android milestones keep their numbers (M0–M8). Mirror milestones are X1–X8.
 |---|---|---|---|
 | X1a | `core` multiplatform, without Xcode | A JDK 21 on the host | The common-metadata compile passes, `:core:jvmTest` is green, the Android consumers compile, the JS tests are all green, and the iOS files have been reviewed by reading. **Status:** done 2026-11-21, run 2; Kotlin 2.0.21 has no common-test metadata task, so that half waits for X1b |
 | X1b | `core` on iOS | X1a, and Xcode with an iOS simulator runtime | The goldens and scenarios pass on the iOS simulator, and the XCFramework builds. The Swift `Crypto` decrypts the WebCrypto vector on the simulator. **Status:** done 2026-11-22. Run 4 ran it on Xcode 27.2 with Kotlin 2.0.21. Run 5 passed 71 tests on the simulator, built the XCFramework and ran the Swift `Crypto` tests against it |
-| X2 | Spikes | X1b, for the iOS parts; X1a for the Android parts | `ios/SPIKES.md` records: the PDF go-or-fallback decision with timings; the 3b table for every model on both platforms, including whether MMS fits low-end iPhones; an audit that fails on the canary; the 3d VoiceOver and TalkBack results, and which controls went native. **Status:** 3a ran on the iOS simulator in Run 6 (2026-11-22) and its provisional decision is fallback, with simulator timings only; 3c ran in Run 7 (2026-11-23): the audit fails on the canary and passes on the XCFramework, the package's products and the clean test bundles (simulator and host only; the `.app` audit first ran on 2026-11-28 and found only dynamic-lookup imports from Compose, Skia and the Kotlin runtime; the same day they were traced and allowlisted by owner decision, and it passes); 3b part 1 (Run 8, 2026-11-23 to 2026-11-25) is done on ORT 1.22.0: Whisper base.en runs through `:models` on the host JVM, `ssa35` and the iOS simulator with 9/9 token ids equal to the reference and 9/9 kept values on each, and ORT passes the Android and iOS audits (`ios/SPIKES.md` §3b.6; host, emulator and simulator only, no phone); 3b part 2 (Run 9, 2026-11-25 to 26) is done: MMS ASR (`lin`, `fra` and `eng`) and `mms-lid-126` language ID run through `:models` on the three runtimes. On fp32 they match the Python reference exactly on the host JVM and the simulator; the q8 copies run on `ssa35` and the simulator, are counted only, and peak at about 2.2 to 2.4 GB (`ios/SPIKES.md` §3b.7; no phone, no Lingala speech); the rest of 3b (NLLB, Simba, phones) and 3d are still open |
+| X2 | Spikes | X1b, for the iOS parts; X1a for the Android parts | `ios/SPIKES.md` records: the PDF go-or-fallback decision with timings; the 3b table for every model on both platforms, including whether MMS fits low-end iPhones; an audit that fails on the canary; the 3d VoiceOver and TalkBack results, and which controls went native. **Status:** 3a ran on the iOS simulator in Run 6 (2026-11-22) and its provisional decision is fallback, with simulator timings only; 3c ran in Run 7 (2026-11-23): the audit fails on the canary and passes on the XCFramework, the package's products and the clean test bundles (simulator and host only; the `.app` audit first ran on 2026-11-28 and found only dynamic-lookup imports from Compose, Skia and the Kotlin runtime; the same day they were traced and allowlisted by owner decision, and it passes); 3b part 1 (Run 8, 2026-11-23 to 2026-11-25) is done on ORT 1.22.0: Whisper base.en runs through `:models` on the host JVM, `ssa35` and the iOS simulator with 9/9 token ids equal to the reference and 9/9 kept values on each, and ORT passes the Android and iOS audits (`ios/SPIKES.md` §3b.6; host, emulator and simulator only, no phone); 3b part 2 (Run 9, 2026-11-25 to 26) is done: MMS ASR (`lin`, `fra` and `eng`) and `mms-lid-126` language ID run through `:models` on the three runtimes. On fp32 they match the Python reference exactly on the host JVM and the simulator; the q8 copies run on `ssa35` and the simulator, are counted only, and peak at about 2.2 to 2.4 GB (`ios/SPIKES.md` §3b.7; no phone, no Lingala speech); 3b part 3 (Run 10, 2026-11-29) is done: NLLB-200 distilled 600M runs through `:models` on the host JVM (fp32, 20/20 ids and text in both forms), the iOS simulator (fp32 and q8) and `ssa35` (q8); q8 agreement is 7/20 text and 8/20 asr, counted only, and no q8 result is a failure (`ios/SPIKES.md` §3b.8; host, emulator and simulator only, no phone; the run's three stops, the PDF spike pin, the simulator NFKC assertion and Step 9 audit (c), were fixed the same day and the PDF spike, both simulator runs and the rest of Step 9 then passed); Simba, phones and 3d are still open |
 | X3 | Lingala voice | X2 (3b, for the on-phone part) | The normalizer and its golden are in place. Every fixed string is rendered with Simba into `audio-ln/`, and the audio-manifest test covers Lingala. Simba runs on both phones within budget. Volunteers have listened to a sample. The 4.5 fix has landed |
 | X4 | Lingala words | Nothing; start now | Volunteer review imported, with `reviewedByNativeSpeaker: true`. Until then, the disclosure in 4.1 ships |
 | X5 | Understanding spoken Lingala | X2 (3b) | Evaluation set recorded by volunteers. Scores per type, with language ID on and off. Input matrix narrowed |

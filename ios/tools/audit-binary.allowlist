@@ -134,15 +134,28 @@ SsaCore.xcframework/ios-arm64/SsaCore.framework/SsaCore(fontmgr_mac_ct.SkTypefac
 SsaCore.xcframework/ios-arm64/SsaCore.framework/SsaCore(libskia_ganesh_ext.GrGLMakeNativeInterface_iOS.o) _dlsym Skia (Skiko): GrGLInterfaces::MakeIOS looks up OpenGL ES functions in the dlopened system GL library; not our code
 
 # -- Test bundles that link SsaCore statically (audit c) -----------------------
-# Each bundle defines _Kotlin_getSourceInfo_core_symbolication, Kotlin 2.0.21's
-# stdlib symbolicator (its libstdlib-cache.a.o entry was removed on 2026-11-28),
-# and no longer contains _platform_posix_dlsym_wrapper50 (the linker dropped it).
-# The other static inputs on each link line import no _dlsym: the test target's
-# own object (CoreCryptoTests.o, PdfSpikeTests.o), CoreCrypto.o or SsaPdf.o (audit b), and the clang profile runtime that
-# -profile-generate (code coverage) adds, libclang_rt.profile_iossim.a.
+# Re-traced 2026-11-29 (Run 10, Kotlin 2.4.21) on the bundles that
+# `xcodebuild test -scheme CoreCrypto-Package` rebuilt. SsaCore now carries :ui, so each
+# bundle links Compose, Skia and ONNX Runtime statically, as the SsaKit product does.
+# `xcrun nm -m` binds _dlsym (from libSystem) and _NSClassFromString (from Foundation), and
+# `xcrun otool -tvV` puts their callers in the same functions as the SsaKit product's
+# (see "The iOS app" below):
+# - _NSClassFromString: only Compose's -[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]
+#   (1 call site), which looks up the UIKit class UIViewLayoutRegion;
+# - _dlsym: Skia's SkCTFontGetNSFontWeightMapping (9), SkFontMgr_Mac (1),
+#   SkTypeface_Mac::onGetVariationDesignParameters (1) and GrGLInterfaces::MakeIOS (1);
+#   ONNX Runtime's PosixEnv::GetSymbolFromLibrary (1); the Kotlin/Native 2.4.21 runtime's
+#   TryInitializeCoreSymbolication (12); and clang compiler-rt's
+#   __initializeAvailabilityCheck (10).
+# The Kotlin 2.0.21 caller these entries named before (_Kotlin_getSourceInfo_core_symbolication)
+# no longer calls _dlsym. No caller is in the test target's own object (CoreCryptoTests.o,
+# PdfSpikeTests.o), CoreCrypto.o or SsaPdf.o (audit b). These are linked images, so one entry
+# covers every caller of the symbol; tests/ios-audit.js pins the callers listed above.
 # XCTestSwiftSupport is a dylib. NetworkGuardTests.xctest gets no entry.
-CoreCryptoTests.xctest/CoreCryptoTests _dlsym from libSystem; caller is the statically linked Kotlin/Native _Kotlin_getSourceInfo_core_symbolication, not our Swift
-SsaPdfTests.xctest/SsaPdfTests _dlsym from libSystem; caller is the statically linked Kotlin/Native _Kotlin_getSourceInfo_core_symbolication, not our Swift
+CoreCryptoTests.xctest/CoreCryptoTests _dlsym from libSystem; callers are Skia's font and GL setup, Kotlin/Native's TryInitializeCoreSymbolication, ONNX Runtime's PosixEnv::GetSymbolFromLibrary and compiler-rt's __initializeAvailabilityCheck, traced with otool -tvV and pinned by tests/ios-audit.js; not our Swift
+CoreCryptoTests.xctest/CoreCryptoTests _NSClassFromString from Foundation; the only caller is Compose's -[CMPLayoutRegion edgeInsetsForLayoutRegionInView:] (UIViewLayoutRegion), traced with otool -tvV and pinned by tests/ios-audit.js; not our Swift
+SsaPdfTests.xctest/SsaPdfTests _dlsym from libSystem; callers are Skia's font and GL setup, Kotlin/Native's TryInitializeCoreSymbolication, ONNX Runtime's PosixEnv::GetSymbolFromLibrary and compiler-rt's __initializeAvailabilityCheck, traced with otool -tvV and pinned by tests/ios-audit.js; not our Swift
+SsaPdfTests.xctest/SsaPdfTests _NSClassFromString from Foundation; the only caller is Compose's -[CMPLayoutRegion edgeInsetsForLayoutRegionInView:] (UIViewLayoutRegion), traced with otool -tvV and pinned by tests/ios-audit.js; not our Swift
 
 # -- ONNX Runtime 1.22.0 iOS xcframework (Run 8, spike 3b) ----------------------
 # prelinked_objects.o is the one merged object in each slice's archive. nm -u shows no
@@ -156,14 +169,15 @@ onnxruntime.xcframework/ios-arm64_x86_64-maccatalyst/onnxruntime.framework/Versi
 # -- :models iOS simulator test executable (Run 8 Step 6, spike 3b) ------------
 # android/models/build/bin/iosSimulatorArm64/debugTest/test.kexe, the first linked image with
 # ONNX Runtime inside, audited by passing that file, so its label is test.kexe. `xcrun nm -m`
-# binds _dlsym (from libSystem); `xcrun otool -tvV` puts its 22 call sites in ONNX Runtime's
-# onnxruntime::(anonymous)::PosixEnv::GetSymbolFromLibrary (1), Kotlin/Native's
-# _Kotlin_getSourceInfo_core_symbolication (11), and clang compiler-rt's availability check
-# __initializeAvailabilityCheck (10: dlsym(RTLD_DEFAULT, ...) of CoreFoundation functions),
+# binds _dlsym (from libSystem); `xcrun otool -tvV` puts its 23 call sites in ONNX Runtime's
+# onnxruntime::(anonymous)::PosixEnv::GetSymbolFromLibrary (1), the Kotlin/Native 2.4.21
+# runtime's TryInitializeCoreSymbolication (12; Kotlin 2.0.21 had
+# _Kotlin_getSourceInfo_core_symbolication, 11, re-traced 2026-11-29), and clang compiler-rt's
+# availability check __initializeAvailabilityCheck (10: dlsym(RTLD_DEFAULT, ...) of CoreFoundation functions),
 # linked in for ___isPlatformVersionAtLeast, which ONNX Runtime's prelinked_objects.o imports.
 # The compiler-rt caller was not expected by the Run 8 plan; the owner confirmed the entry on
 # 2026-11-28. The same compiler-rt function is the caller allowlisted in the iOS app's images.
-test.kexe _dlsym from libSystem; callers in the linked :models test executable are ONNX Runtime 1.22.0's onnxruntime::(anonymous)::PosixEnv::GetSymbolFromLibrary, Kotlin/Native's _Kotlin_getSourceInfo_core_symbolication, and clang compiler-rt's __initializeAvailabilityCheck (pulled in by ONNX Runtime's ___isPlatformVersionAtLeast references), traced with otool -tvV; not our Kotlin
+test.kexe _dlsym from libSystem; callers in the linked :models test executable are ONNX Runtime 1.22.0's onnxruntime::(anonymous)::PosixEnv::GetSymbolFromLibrary, Kotlin/Native 2.4.21's TryInitializeCoreSymbolication, and clang compiler-rt's __initializeAvailabilityCheck (pulled in by ONNX Runtime's ___isPlatformVersionAtLeast references), traced with otool -tvV; not our Kotlin
 
 # -- The iOS app, SsaAssistant.app (the iOS MVP's D1) ----------------------------
 # Owner decision, 2026-11-28. tests/ios-audit.js audits every top-level entry of the built

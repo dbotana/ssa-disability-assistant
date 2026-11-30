@@ -1434,7 +1434,8 @@ owner's answers". Not committed yet.
 ## Mirror Run 10 decisions (2026-11-28)
 
 The owner's answers before the Run 10 (NLLB) plan is drafted. Details are in the mirror plan's
-Progress entry "Run 10 decisions". No Run 10 plan exists yet.
+Progress entry "Run 10 decisions". The Run 10 plan was written from them on 2026-11-29 (mirror
+plan, "Run 10 plan").
 
 - [x] ONNX source: pin `Xenova/nllb-200-distilled-600M` (transformers.js export) in
       `tools/fetch-model.mjs`'s `REVISIONS`; transformers.js generates the goldens. Check the
@@ -1452,6 +1453,105 @@ Progress entry "Run 10 decisions". No Run 10 plan exists yet.
 - [x] **Disk space: freed** by the owner (106 GB free, 2026-11-29).
 - [x] **Non-commercial disclaimer** in the README ("Non-commercial use and licences") and the
       plan's Notices screen (owner, 2026-11-29).
-- [ ] **Run 10:** the plan is written (mirror plan, "Run 10 plan", 2026-11-29). Not started.
+- [x] **Run 10:** done 2026-11-29 (mirror plan, Progress, "Run 10, Steps 0 to 5", "Run 10, Steps 6
+      to 10" and "Run 10 follow-ups"; `ios/SPIKES.md` §3b.8). The run stopped at Steps 6d, 7 (7.1
+      and 7.2) and 9; all three stops were fixed the same day, and the PDF spike, both simulator
+      runs and the rest of Step 9 then passed.
 - [x] **Owner: paste the three `:models` compile and link commands into AGENTS.md's "Common
       checks"** (the open item under "Owner: add these commands", above).
+
+## Mirror Run 10, Steps 0 to 5 (2026-11-29)
+
+- [x] Step 0: starting HEAD, date, disk, pinned Whisper/MMS/FLORES checks and local
+      transformers.js line checks recorded; APK built at 133460576 bytes; `:models:jvmTest`
+      baseline recorded (59 tests in 16 classes, Whisper/MMS match lines).
+- [x] Step 1: `Xenova` and Meta NLLB revisions pinned in `tools/fetch-model.mjs`; 17 NLLB files
+      and four FLORES fixture files pinned; both downloads verified; `--verify nllb`, `--verify mms`
+      and `--verify` passed.
+- [x] Step 2: `tools/golden/nllb.mjs` generated `nllb.json` (174786 bytes after revision 1, which
+      removed the invented empty-decode expectation); two required `--check` runs plus a final
+      check printed `nllb golden fresh`; q8 agreement was 7/20 text and 8/20 asr.
+- [x] Step 3: `tools/golden/nllb-crosscheck.py` ran with (a), (b) and (c) 20/20 in both forms;
+      no near-ties, tokenizer differences or export failures. Corpus chrF and the git-ignored
+      report are recorded in the mirror plan.
+- [x] Step 4: shared `seq2seq` greedy code, NLLB config/tokenizer/translator, NFKC actuals, tests,
+      fixture/resource wiring and `NLLB_DIR`/`NLLB_GRAPH` added; all four compile checks passed.
+      Revision 1 restored empty-text tokenization, made failure messages safe, corrected the
+      `languageCodes` KDoc, and recorded that feed-name order is not compared.
+- [x] Step 5: final `TZ=UTC ./gradlew :models:jvmTest --rerun` after revision 1 passed
+      (`BUILD SUCCESSFUL in 1m 44s`, 74 tests in 20 classes); Whisper/MMS matched Step 0, and NLLB
+      fp32 matched 20/20 output ids, text and source ids in both forms. q8 agreement was counted,
+      not required.
+- [x] Final checks: web tests, pin verifies, golden sanity and the golden `--check`
+      (`nllb golden fresh (174786 bytes)`) passed; all refusals and failed attempts are recorded
+      word for word in the mirror plan.
+- [x] Revision 1: all five review findings addressed and rechecked; the optional empty-text
+      translator case was not added because the golden's `encodeCases empty` assertion and the
+      removed refusal already cover the reference behaviour.
+- [x] Step 6: APK rebuilt at 133460576 bytes (delta 0), permissions and native audits clean; `ssa35`
+      ran NLLB q8 (10 tests, 7/20 text and 8/20 asr agreement, 3025 MiB alone) and the whole suite
+      (74 tests, 0 failures); `:core-device` ran 123 tests, 0 failures. Stopped at 6d:
+      `run-pdf-spike.sh ssa35` never ran on the `ln-both.json` pin mismatch; the exact lines are in
+      Progress. Emulator and both `/data/local/tmp` model folders were cleaned up. Follow-up: the
+      pin now holds the committed fixture's hash, and the PDF spike passed (25 tests, 16 PDFs
+      re-read, 0 failures, both budgets ok).
+- [x] Step 7: simulator whole-module fp32 and q8 each ran 74 tests with only the iOS NFKC assertion
+      failing; NLLB-only filtered runs passed with 6838 MiB (fp32) and 3242 MiB (q8) peaks.
+      `test.kexe` and the rebuilt `SsaCore.xcframework` passed the binary audit; `SsaCore` now
+      carries NLLB (fact A). Stopped at 7.1 (the assertion met the unplanned-failure rule); 7.2 to
+      7.5 ran anyway to collect the q8 figures, peaks and audits. No allowlist change was needed.
+      Follow-up: `Nfkc.ios.kt` now computes NFC(NFKD); both whole-module runs passed 74/74, and
+      `ssa35`'s NLLB package passed 10/10.
+- [x] Step 8: `ios/SPIKES.md` §3b.8 written from output actually seen, including the 20 translated
+      rows, the q8 agreement recount, disk sizes, pins, Decision 4's 34 rule lines and audits.
+- [x] Step 9: full regression list run with `--rerun`; web tests, smoke, golden checks, pin
+      verifies, `:core`/`:models` JVM tests and the `CoreCrypto-Package` tests passed. The
+      28-script pass came before item 16 rebuilt the test bundles. Stopped at audit (c): both
+      `CoreCryptoTests` and `SsaPdfTests` import `_NSClassFromString`, traced to
+      `-[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]`. A fresh root `node tests/ios-audit.js`
+      after the rebuild failed:
+
+      ```
+      FAIL the clean set passes the audit
+           exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+      FAIL the clean set reports clean
+           exit 1: BINARY AUDIT FAILED: |   CoreCryptoTests.xctest/CoreCryptoTests: imports _NSClassFromString |   SsaPdfTests.xctest/SsaPdfTests: imports _NSClassFromString
+      ios-audit: 2 check(s) failed
+      ```
+
+      Audits (d)–(g), the post-app `ios-audit` and the `ios/App` test were not reached.
+      Follow-up: both bundles' callers were re-traced and allowlisted, with their stale `_dlsym`
+      reasons corrected, and `tests/ios-audit.js` now pins them. Audits (a)–(g) exited 0, 0, 0, 1,
+      1, 2, 2, the `ios/App` test passed, and all 28 web test scripts passed.
+- [x] Step 10: Progress, `TODO.md` and `ios/SPIKES.md` records, plus Status, Next, Remaining, X2
+      and Milestones updates in the mirror plan. `AGENTS.md` was not edited; new common-check
+      commands are listed in Progress.
+- No tokenizer difference awaits the owner under Decision 6: Step 3's (c) was 20/20 in both
+  forms.
+- Checked before Run B (2026-11-29): the NLLB tokenizer, translator and shared-loop tests pass on
+  `ssa35` (20 tests). Step 6 of the plan now filters the NLLB run to its package, because
+  `MmsModelTest` fails without `MMS_DIR`, and pushes `lid-126/` for the whole-suite run.
+- **Owner follow-ups from Run 10 Steps 6–10** (no change made by the run; the first three were
+  fixed afterwards, on 2026-11-29, see Progress, "Run 10 follow-ups"):
+  - [x] The PDF spike never ran: `ln-both.json` hashes to
+    `00dd164ad51c3c1ac1b47de3be5d8e29914ebd68e5f05b7834dbbe643e4fb5d6` but is pinned as
+    `338c348fc8ae8629f481c646d05b135892edd7d3108bde18e2b08c11ce1b7f1b`. Decide the correction,
+    then rerun `./tools/run-pdf-spike.sh ssa35`.
+  - [x] Audit (c) failed after the fresh CoreCrypto build: `CoreCryptoTests` and `SsaPdfTests` import
+    `_NSClassFromString`. It was traced to `-[CMPLayoutRegion edgeInsetsForLayoutRegionInView:]`,
+    the same Compose caller allowlisted for `SsaCore` and the SsaKit product. Decide whether to
+    allowlist it or change the build, then run audits (d)–(g), the fresh `ios/App` test and
+    `node tests/ios-audit.js` against that app. The post-rebuild bundle `ios-audit` now fails 2
+    checks.
+  - [x] The simulator's `NllbTokenizerGoldenTest.matchesEveryNfkcCase` fails on `ｶﾞ`: Foundation's
+    `precomposedStringWithCompatibilityMapping` returned `カ` + U+3099. Decide whether to fix the
+    actual or record the case as accepted outside the FLORES inputs.
+  - Fact A is real: `SsaCore.xcframework` now carries NLLB; fact B is not: the APK stayed
+    133460576 bytes. Decide whether the plan's "SsaCore stays unchanged" / size-growth text should
+    be revised for later runs.
+  - `NllbTranslator` keeps both sessions open until `close()`; closing the encoder before the
+    decoder runs is still an untried memory experiment.
+  - The owner may want the common-check commands listed in Progress, "For the owner", added to
+    `AGENTS.md`.
+  - A fresh clone cannot run `:models:jvmTest` without the NLLB folder; the pinned download command
+    is `node tools/fetch-model.mjs Xenova/nllb-200-distilled-600M`.
