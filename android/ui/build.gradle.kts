@@ -1,7 +1,7 @@
 // The shared Compose Multiplatform UI: Setup, Interview, Review and Export,
 // drawn only from `core`'s UiState and driven only through AppController's
-// commands. The iOS app (ios/App) is the first consumer; Android keeps its own
-// screens until a later run (plan, Phase B2).
+// commands. Both apps use it: ios/App through the SsaCore framework, and
+// :app's MainActivity (English pilot, 2026-11-30).
 //
 // This module also builds the one Kotlin framework the iOS app links, so the
 // app carries one Kotlin runtime rather than two (:core's and this module's).
@@ -86,6 +86,24 @@ android {
     packaging {
         resources {
             excludes += listOf("META-INF/LICENSE*", "META-INF/NOTICE*")
+        }
+    }
+}
+
+// androidx Compose on Android is pinned to libs.versions.toml's composeAndroid
+// (1.11.4). Compose Multiplatform 1.12.2 would bring androidx Compose 1.12.1,
+// whose AARs need compileSdk 37 and AGP 9.1; this build has AGP 8.13.2 and
+// compileSdk 35, which 1.11.4 accepts. iOS keeps Compose Multiplatform 1.12.2
+// unchanged (English pilot, 2026-11-30; mirror plan Progress, block A).
+val composeAndroid: String = libs.versions.composeAndroid.get()
+configurations.matching { c ->
+    // The Android target's classpaths only, never the iOS or common ones.
+    listOf("debug", "release").any { c.name.startsWith(it) } || c.name.contains("AndroidTest") || c.name.contains("UnitTest")
+}.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group.startsWith("androidx.compose.")) {
+            useVersion(composeAndroid)
+            because("androidx Compose 1.12 needs AGP 9.1 and compileSdk 37")
         }
     }
 }

@@ -1,5 +1,8 @@
-// The app: Compose UI, encrypted session store, export via SAF, and the
-// in-memory share provider. See the plan: "Delivery (app)".
+// The app: the shared Compose Multiplatform UI (:ui) in one activity, with
+// the Android adapters behind it (ShellViewModel, Android*.kt): TextToSpeech,
+// AudioRecord and Whisper on ONNX Runtime, the PdfBox writer and reader, the
+// encrypted session store in noBackupFilesDir, and Save through SAF. See the
+// mirror plan, "Next: the English pilot", block A.
 //
 // Privacy invariants enforced by the manifest below:
 //   - no INTERNET, no ACCESS_NETWORK_STATE — removed from the merged manifest
@@ -40,12 +43,17 @@ abstract class VerifyNoNetworkPermissions : DefaultTask() {
     }
 }
 
+val appTestBuildType: String = providers.gradleProperty("ssa.appTestBuildType").orNull ?: "staging"
+
 android {
     namespace = "org.ssa.assistant.app"
     compileSdk = 35
 
     // The variant :app's instrumentation tests run against (see buildTypes.staging).
-    testBuildType = "staging"
+    // `-Pssa.appTestBuildType=debug` runs them against debug instead, which the
+    // Compose UI test needs: under staging the test APK links against the app
+    // APK's R8-shrunk Compose and Kotlin, which it cannot (see staging-rules.pro).
+    testBuildType = appTestBuildType
 
     defaultConfig {
         applicationId = "org.ssa.assistant.app"
@@ -113,11 +121,20 @@ android {
             useLegacyPackaging = false
         }
     }
+
+    // The Compose UI test (src/androidUiTest) runs only against debug; the
+    // PDF spike's R8 test (src/androidTest) runs under either.
+    if (appTestBuildType == "debug") {
+        sourceSets.getByName("androidTest").java.srcDir("src/androidUiTest/kotlin")
+    }
 }
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":ui"))
+    implementation(project(":models"))
     implementation(project(":pdf"))
+    // :speech carries the pinned ONNX Runtime AAR that :models' JVM code runs on.
     implementation(project(":speech"))
     implementation(project(":llm"))
 
@@ -125,25 +142,56 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.coroutines.core)
+    // The screens come from :ui. The androidx Compose BOM (1.7.5) and material3
+    // are no longer used here; androidx Compose is pinned below, as in :ui.
 
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.compose.ui)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+}
+
+// androidx Compose on Android is pinned to libs.versions.toml's composeAndroid
+// (1.11.4). Compose Multiplatform 1.12.2 would bring androidx Compose 1.12.1,
+// whose AARs need compileSdk 37 and AGP 9.1; this build has AGP 8.13.2 and
+// compileSdk 35, which 1.11.4 accepts. iOS keeps Compose Multiplatform 1.12.2
+// unchanged (English pilot, 2026-11-30; mirror plan Progress, block A).
+val composeAndroid: String = libs.versions.composeAndroid.get()
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group.startsWith("androidx.compose.")) {
+            useVersion(composeAndroid)
+            because("androidx Compose 1.12 needs AGP 9.1 and compileSdk 37")
+        }
+    }
 }
 
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
+        // Whisper base.en (English speech), verified against its SHA256SUMS
+        // and copied into the APK's assets/whisper-base.en/. WhisperAssets
+        // copies it to noBackupFilesDir and checks every file again before
+        // ONNX Runtime opens it.
+        val whisper = tasks.register<CopyPinnedModel>("copy${name}WhisperModel") {
+            sourceDir.set(rootProject.layout.projectDirectory.dir("../models/whisper-base.en"))
+            assetPath.set("whisper-base.en")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(whisper, CopyPinnedModel::outputDir)
+
+        // AppModelsTest (src/androidUiTest) reads the pinned speech fixtures.
+        if (appTestBuildType == "debug") {
+            variant.androidTest?.let { test ->
+                val fixtures = tasks.register<CopyPinnedAssets>("copy${name}AppSpeechFixtures") {
+                    sourceDir.set(rootProject.layout.projectDirectory.dir("../tests/fixtures/speech"))
+                    pins.set(rootProject.layout.projectDirectory.file("models/speech-fixtures.SHA256SUMS"))
+                    assetPath.set("fixtures/speech")
+                }
+                test.sources.resources?.addGeneratedSourceDirectory(fixtures, CopyPinnedAssets::outputDir)
+            }
+        }
         val verify = tasks.register<VerifyNoNetworkPermissions>("verify${name}NoNetworkPermissions") {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             report.set(layout.buildDirectory.file("reports/permissions/${variant.name}.txt"))

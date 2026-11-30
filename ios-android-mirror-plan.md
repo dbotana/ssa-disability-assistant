@@ -91,7 +91,11 @@ Open Android items stay in [TODO.md](TODO.md) and [android-to-do.md](android-to-
     compiler-rt and Xcode's debug launcher are traced and allowlisted, and `tests/ios-audit.js`
     pins each linked image's callers. The test plug-in, which calls `URLSession` on purpose,
     must fail the audit (Progress, "Items 1 to 3 and the owner's answers").
-- **Next:** Run 11, Simba. Run 10's NLLB spike is done (2026-11-29). Its three stops (the PDF
+- **Next (owner, 2026-11-30): the English pilot.** An Android and an iPhone app go to testers in
+  about 24 hours, in English only (D15; "Next: the English pilot" below). Lingala is deferred, and
+  what it needs before its own user test is in [lingala-user-test-plan.md](lingala-user-test-plan.md).
+  Run 11 (Simba) waits until the pilot is out.
+- **Before 2026-11-30, next was Run 11, Simba.** Run 10's NLLB spike is done (2026-11-29). Its three stops (the PDF
   spike's fixture pin, the simulator NFKC assertion and Step 9's audit (c)) were fixed the same day,
   and the rest of Step 9 ran green (Progress, "Run 10 follow-ups"). The owner answered Run 9's MMS questions on 2026-11-27
   ("Run 9 decisions" in Progress):
@@ -109,6 +113,344 @@ Open Android items stay in [TODO.md](TODO.md) and [android-to-do.md](android-to-
   follow the MMS rule; greedy decoding; a spike only; 20 FLORES-200 health sentences, committed in
   `tests/fixtures/flores/`; disk space freed. The plan ran on 2026-11-29; its stops and results are
   in Progress, "Run 10, Steps 6 to 10", and `ios/SPIKES.md` §3b.8.
+
+## Next: the English pilot, both phones, in about 24 hours (owner, 2026-11-30)
+
+On 2026-11-30 the owner decided to put an Android app and an iPhone app in testers' hands in
+about 24 hours, in English, and to defer Lingala (D15). This section is that work. Lingala's own
+prerequisites are in [lingala-user-test-plan.md](lingala-user-test-plan.md). Run 11 (Simba) and
+the rest of Step 4 wait until the pilot is out.
+
+24 hours is tight. The Android app is the long pole, and either platform may miss a gate below.
+A platform that misses a gate is not handed over: the other one can go first, and the reason is
+recorded in Progress.
+
+### What the pilot is
+
+- **English only, both forms,** by voice, tap and typing. French and Lingala are not offered. The
+  Setup screen has no language choice, so nothing needs hiding.
+- **Moderated sessions with synthetic personas.** Testers never enter their own details. Each
+  persona has a made-up name and address, an SSN from the non-issuable 987-65-4320 to 4329, and
+  made-up bank numbers. During the pilot this stands in for the open redaction question (TODO.md,
+  "Security — before this goes near real claimants"), and it keeps real numbers out of the filled
+  PDFs on the test phones.
+- **Phones the owner or the client controls.** On iOS this is needed in practice. A free Apple ID's
+  build stops launching 7 days after install, and installing needs a Mac and a cable. After each
+  session, Erase everything on the phone and delete the exported files.
+
+### Where it starts (2026-11-30)
+
+- **iOS:** the app runs the typed and tapped interview on an iPhone 15, and its unit tests, UI test
+  and `.app` audit pass on the simulator build. The talk button, `AVAudioEngine` capture and
+  Whisper (`MainViewController.kt`, `buildWhisper`) are wired but have never run on a phone. Nobody
+  has listened with VoiceOver.
+- **Android:** `MainActivity` shows a title and one paragraph. `:ui` has an `androidTarget`, but its
+  `androidMain` holds only `AnswerKeyboard.android.kt`. Underneath, these exist and are tested:
+  `:core` (jvm, with `JvmCrypto` and the session store), `:pdf` (`FormFiller`,
+  `PdfBoxPdfReadPort`), `:models` (jvm; Whisper ran on `ssa35` through `:speech`'s tests), and
+  `RECORD_AUDIO` in the manifest.
+
+### The work, in order
+
+**A. The Android app on `:ui`.** This is the largest block.
+
+1. **Check that it can build first.** `:app` must depend on `:ui`. `:ui`'s `androidTarget` must
+   resolve `:core` and `:models`, which have only jvm and iOS targets today, and it must build next
+   to `:app`'s androidx Compose BOM. If it does not, fix only that, as the AGENTS.md version rule
+   says, and record what changed.
+2. **Write the Android services in `androidMain`,** mirroring `IosServices.kt` and
+   `MainViewController.kt`:
+   - `TextToSpeech` with an offline voice, for `SpeechPort`;
+   - `AudioRecord` at 16 kHz mono into `CaptureBuffer`, for `AudioPort`, half-duplex;
+   - `WhisperTranscriber`, built lazily over ORT from the pinned `whisper-base.en` in the APK and
+     checked against its pins before first use;
+   - `FormFiller` and `PdfBoxPdfReadPort`, for export and the self-check;
+   - `JvmCrypto` and the session file in `noBackupFilesDir`;
+   - save through SAF `CreateDocument`, and share through an in-memory `ContentProvider`;
+   - `announce` through the platform's accessibility announcement;
+   - timers on the main thread.
+3. **Host `UiRoot` in `MainActivity`.** Keep `FLAG_SECURE` and the recents block. Ask for the
+   microphone at the first Talk, after the app has said why.
+4. **Add a Compose UI test of the typed interview** on `ssa35`, the Android twin of
+   `InterviewUITests.testTypedInterviewThenOneExport`.
+
+**Gate A** passes when all of these pass:
+- `TZ=UTC ./gradlew :app:assembleDebug`;
+- both audits (`audit-permissions.sh` and `audit-native.sh`);
+- `TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest`;
+- the new UI test;
+- a typed interview on `ssa35` that exports both forms.
+
+**B. A voice answer on a real phone, each platform.** Press Talk, speak an answer, hear it read
+back, and keep it, once for a text answer and once for the SSN.
+- Check `SPEECH`, `AUDIBLE` and `QUIET_PEAK` against what each phone actually captures. Change them
+  only as per-platform data (Step 5, "Thresholds are per platform").
+- **Gate B:** on each phone, a spoken answer is kept with the right value.
+- If a platform misses Gate B, the owner chooses: hand it over for tap and type only, or hold it
+  back.
+
+**C. VoiceOver and TalkBack by ear** (the core of spike 3d). Go through the whole flow from Setup
+to Export and listen for:
+- Magic Tap and the escape gesture on iOS;
+- each announcement read once;
+- the read-back;
+- what the answer field says while typing.
+
+Fix what blocks a tester, and write the rest down for the moderators. **Gate C:** on each
+platform, a screen-reader user can finish both forms without sighted help.
+
+**D. Privacy and packaging.**
+- **Airplane mode:** a full "both forms" interview in airplane mode on each phone, then App Privacy
+  Report on the iPhone.
+- **PDFs:** open the exported files in Preview and in Acrobat or Chrome.
+- **Android release:**
+  - the owner creates a release key and keeps it out of the repository (the release build uses the
+    debug key today, `android/app/build.gradle.kts:77`);
+  - build `:app:assembleRelease` signed with it;
+  - run both audits on the release APK;
+  - record the APK's SHA-256.
+- **iOS device build:** run `ios/tools/audit-binary.sh` on the device `.app`. Only the simulator
+  build has been audited so far.
+- **Licence notices:** until the Notices screen exists, a licence file travels with both builds. It
+  covers ONNX Runtime, pdf-lib, PdfBox-Android (with its NOTICE), Kotlin, Compose Multiplatform,
+  coroutines and the Whisper weights. MMS, NLLB and Simba do not ship in the pilot.
+
+**Gate D:** no network activity in airplane mode or in App Privacy Report, the audits are clean,
+and the PDFs open.
+
+**E. Hand-over.** The install steps for each platform, the persona sheet, a short moderator script,
+and the known issues below.
+
+### If there is time (not gates)
+
+- **The SSN and bank warnings are wrong.** They say "saved only on this device"
+  ([src/schema.js:368](src/schema.js#L368), [:887](src/schema.js#L887)), but those numbers are
+  never stored. The fix is JS-first:
+  1. change `src/schema.js`;
+  2. regenerate the goldens and `tools/schema.json`;
+  3. re-pin `ios/App/SsaResources.SHA256SUMS`;
+  4. rebuild the framework.
+
+  The web's English clips also need regenerating, but that is not on the pilot's path.
+- **An interrupted capture says "I did not hear anything"** (TODO.md, Open). This fix is JS-first
+  too.
+
+### Known issues the pilot accepts
+
+Moderators are told about each of these:
+- an interrupted recording (a call, Siri) says "I did not hear anything";
+- the iOS answer field uses secure entry, so the Dictate key is drawn disabled, and the keyboard
+  keeps one layout;
+- numbers are not masked while the screen is recorded or mirrored, and copying from fields is not
+  restricted (Privacy on iOS);
+- there is no Notices screen;
+- the iOS build stops launching 7 days after install;
+- PDF and JSON exports include the SSN and bank numbers, which the synthetic personas make
+  harmless;
+- the only phone timings are from an iPhone 15 and the emulator, with no low-end phone (M0).
+
+### Not in the pilot
+
+Lingala and French, the Language screen, the Lingala pack, MMS, NLLB, Simba, the Android LLM (M6)
+and CI.
+
+## Moving the Android build to AGP 9.1 (not started; written 2026-11-30)
+
+**Why.** Compose Multiplatform 1.12.2 resolves to androidx Compose 1.12.1 on Android, and those
+AARs need AGP 9.1.0 or later and `compileSdk` 37. The build is on AGP 8.13.2, so the Android
+classpaths are pinned to androidx Compose 1.11.4 (Progress, "English pilot, block A"). As a result,
+Android draws the shared screens with an older Compose than the one Compose Multiplatform 1.12.2
+was released and tested with. Moving to AGP 9.1 removes the pin, and both platforms then run the
+Compose that release expects.
+
+**When.** After the English pilot is handed over, as a run of its own. It is too large for the
+pilot's 24 hours: it touches every Android module, and it touches `:ui`, which also builds the iOS
+`SsaCore` framework.
+
+### What AGP 9.1 requires
+
+These facts come from Google's pages, read on 2026-11-30:
+- [AGP 9.1.0 release notes](https://developer.android.com/build/releases/agp-9-1-0-release-notes)
+- [AGP 9.0.0 release notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes)
+- [Migrate to built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin)
+- [Android-KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
+
+| | AGP 9.1 (minimum) | This build today |
+|---|---|---|
+| Gradle | 9.3.1 | 8.13 (wrapper) |
+| JDK | 17 | 21, locally and in CI: no change |
+| SDK Build Tools | 36.0.0 | only 35.0.0 installed |
+| Kotlin Gradle plugin | 2.2.10 | 2.4.21: meets the minimum |
+| Highest `compileSdk` | API 37.0, from **AGP 9.1.1** on | 35; `android-37.0` is already installed |
+
+So the target is **AGP 9.1.1** with **Gradle 9.3.1**, Kotlin unchanged at 2.4.21, and `compileSdk`
+37 for `:ui` and `:app`.
+
+### Questions answered (2026-11-30)
+
+The owner put the open questions to Gemini and marked all of them answered yes. Each answer, with
+the source Gemini cited:
+
+1. **Kotlin 2.4.21 supports AGP 9.1.1 and Gradle 9.3.1.** Kotlin's
+   [Configure a Gradle project](https://kotlinlang.org/docs/gradle-configure-project.html) table
+   gives KGP 2.4.20–2.4.21 as supporting Gradle 7.6.3–9.7.0 and AGP 8.5.2–9.3.1. Kotlin does not
+   move.
+2. **Compose Multiplatform 1.12.2 works with `com.android.kotlin.multiplatform.library`**, set up
+   with `kotlin { android { … } }`. Sources:
+   [the Android-KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin) and
+   JetBrains'
+   [Updating multiplatform projects with Android apps to use AGP 9](https://kotlinlang.org/docs/multiplatform/multiplatform-project-agp-9-migration.html).
+   That guide adds three points for Compose modules, now in step 4.
+3. **`org.jetbrains.kotlin.plugin.compose` is still applied in the module's `plugins {}` block**
+   with built-in Kotlin. Sources:
+   [Set up the Compose Compiler Gradle plugin](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler)
+   and [Migrate to built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin),
+   which allows for another Kotlin Gradle plugin such as this one.
+4. **Compose Multiplatform 1.12.2 is based on Jetpack Compose 1.12.1** (Runtime, UI, Foundation),
+   per [What's new in Compose Multiplatform 1.12.2](https://kotlinlang.org/docs/multiplatform/whats-new-compose-112.html).
+   The Compose Compiler page says Compose 1.12.0 and later require `compileSdk` 37 and AGP 9,
+   which matches what the AARs declared in block A.
+5. **`testBuildType` still exists in AGP 9.1**, according to the
+   [AGP 9.1 API reference](https://developer.android.com/reference/tools/gradle-api/9.1/com/android/build/api/variant/GeneratesTestApkBuilder).
+   So `-Pssa.appTestBuildType` can stay.
+6. **Device targeting still works as written:** `android.experimental.enableDeviceTargetingConfigApi=true`
+   with `bundle { deviceTargetingConfig = file(…) }`, per
+   [Device targeting (beta)](https://developer.android.com/google/play/device-targeting).
+7. **`com.android.asset-pack` is still supported in AGP 9.1.** Sources:
+   [Integrate asset delivery](https://developer.android.com/guide/playcore/asset-delivery/integrate-java)
+   and the AGP 9.1 API reference's `AssetPackExtension`.
+
+Gemini could not quote the exact AGP 9.1 reference entry for answers 5 and 6. It suggested
+confirming them in the first AGP 9.1 build. The migration's own checks cover that:
+- `:app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug` exercises `testBuildType`;
+- CI's `bundleRelease` exercises the `bundle` block, with no deprecation warning.
+
+### Two routes
+
+- **A. Opt out (quick, temporary).** Move to AGP 9.1.1 and Gradle 9.3.1, and set
+  `android.builtInKotlin=false` and `android.newDsl=false` in `gradle.properties`.
+  - This keeps `org.jetbrains.kotlin.android`, and keeps `com.android.library` with
+    `kotlin.multiplatform` in `:ui`.
+  - Google says both opt-outs go away in AGP 10, and the 9.0 notes date AGP 10 to mid-2026, so it
+    may already be out. This route only puts route B off.
+- **B. Migrate (recommended).** The steps below.
+
+### Route B, step by step
+
+1. **Versions.**
+   - In `libs.versions.toml`, set `agp = "9.1.1"`.
+   - Point `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` at Gradle 9.3.1. The
+     file pins no `distributionSha256Sum` today. Adding one is in keeping with how this repository
+     pins everything else.
+   - Install `build-tools;36.0.0` with `sdkmanager`.
+2. **Built-in Kotlin.** AGP 9 compiles Kotlin itself and fails a module that also applies
+   `org.jetbrains.kotlin.android` ("Cannot add extension with name 'kotlin'").
+   - Remove `alias(libs.plugins.kotlin.android)` from `:app`, `:pdf`, `:speech`, `:llm` and
+     `:core-device`. Remove it from the root `plugins` block and the catalogue too, once nothing
+     uses it.
+   - The `kotlin { compilerOptions { jvmTarget… } }` blocks may stay. `jvmTarget` now defaults to
+     `compileOptions.targetCompatibility` (17).
+   - `:app` keeps `org.jetbrains.kotlin.plugin.compose` in its `plugins {}` block, which is still
+     correct with built-in Kotlin (answer 3).
+3. **Kotlin test sources.** With built-in Kotlin, the only supported way to add Kotlin source
+   folders is `android.sourceSets.named(…) { kotlin.directories += … }`. Three places add them with
+   `java.srcDir(…)` today:
+   - `core-device/build.gradle.kts`: `../core/src/commonTest/kotlin`, `../core/src/jvmTest/kotlin`
+     and `src/androidTest/kotlin`;
+   - `speech/build.gradle.kts`: `../models/src/commonTest/kotlin` and `src/androidTest/kotlin`;
+   - `app/build.gradle.kts`: `src/androidUiTest/kotlin`.
+
+   `:core-device` and `:speech` also reach into their test compile through
+   `tasks.withType<KotlinCompile>`. They pick tasks whose names end in `AndroidTestKotlin`, then
+   apply `exclude(…)` and `friendPaths`. **Check** that those task names and hooks survive.
+4. **`:ui` moves to the Android-KMP library plugin.** AGP 9 no longer allows `com.android.library`
+   with `kotlin.multiplatform`.
+   - Replace `alias(libs.plugins.android.library)` with `com.android.kotlin.multiplatform.library`.
+     Add it to the catalogue at the AGP version.
+   - Replace `androidTarget {}` and the top-level `android {}` block with `kotlin { android { … } }`.
+     Move `namespace`, `compileSdk = 37`, `minSdk = 29`, the Java target and the `packaging`
+     excludes into it. Use `android {}`, not `androidLibrary {}`, which 9.1 deprecated.
+   - The plugin has a single variant, with no build types. The `debug`/`release` configuration
+     filter goes away along with the pin (step 5).
+   - Android resources are off by default; `:ui` has none.
+   - Host and device tests are opt-in (`withHostTest {}`, `withDeviceTest {}`, in
+     `src/androidHostTest` and `src/androidDeviceTest`). `:ui` has no Android tests today.
+   - The iOS targets and the `SsaCore` XCFramework settings do not change. Compose Multiplatform
+     1.12.2 works with the Android-KMP library plugin (answer 2).
+   - JetBrains' AGP 9 guide gives three points for Compose modules:
+     - **Android resources** must be turned on with `androidResources { enable = true }` where
+       Compose resources are used. `:ui` uses none today; its `…ComposeResources…` tasks report
+       `NO-SOURCE`.
+     - **The app's entry point** must live in its own module. It already does: `:app` is separate
+       from `:ui`.
+     - **`debugImplementation(compose.uiTooling)`** becomes `androidRuntimeClasspath(…)`, since the
+       plugin has no build variants. `:ui` does not use `uiTooling`.
+5. **Remove the Compose pin.**
+   - Delete `composeAndroid` from `libs.versions.toml`, and the `resolutionStrategy.eachDependency`
+     blocks from `ui/build.gradle.kts` and `app/build.gradle.kts`.
+   - Set `ui-test-junit4` to the androidx Compose version the dependency report shows (1.12.1
+     today).
+   - Set `:app`'s `compileSdk` to 37. `targetSdk` stays 35, written out: with nothing written, AGP 9
+     now defaults `targetSdk` to `compileSdk`.
+6. **`gradle.properties`.**
+   - `android.defaults.buildfeatures.resvalues=false` and `android.useAndroidX=true` are now
+     AGP 9's defaults. The lines can go.
+   - Keep `android.experimental.enableDeviceTargetingConfigApi=true` and
+     `bundle { deviceTargetingConfig }` (answer 6). `com.android.asset-pack` (`:llm_pack`) is still
+     supported (answer 7).
+7. **R8.** AGP 9 turns on several defaults:
+   - strict full mode for keep rules;
+   - failing on missing ProGuard files;
+   - optimized resource shrinking;
+   - from 9.1, repackaging classes into the unnamed package.
+
+   Re-run:
+   - `:app:connectedStagingAndroidTest`, whose `staging-rules.pro` keeps were found by trial;
+   - `:app:assembleRelease`, with both audits;
+   - a check that `proguard-rules.pro` still strips `Log` calls and keeps PDFBox's loader.
+8. **Other AGP 9 defaults to confirm:**
+   - Unit tests are created only for the tested build type (`staging` in `:app`, which has no unit
+     tests).
+   - Package names must be unique. They are today: `org.ssa.assistant.app`, `.canary`, `.llm`,
+     `.core.device`, `.pdf`, `.speech` and `.ui`.
+   - The old variant API is removed; this build already uses only `androidComponents.onVariants`.
+   - `testBuildType`, and so `-Pssa.appTestBuildType`, still exists (answer 5).
+9. **CI and docs.**
+   - `.github/workflows/android.yml` keeps JDK 21 and picks the new Gradle up from the wrapper.
+   - Update AGENTS.md's "Common checks" only if a task name changes.
+   - Record in `ios/App/README.md` that `:ui`'s plugin changed.
+
+### Checks before and after
+
+Kotlin 2.4.21 supports AGP 9.1.1 and Gradle 9.3.1 (answer 1), so Kotlin, `SsaCore` and the
+`:models` cinterop stay as they are.
+
+After the change, run the block A list (Progress, "English pilot, block A"), each command on its own:
+- `TZ=UTC ./gradlew :core:jvmTest`
+- `TZ=UTC ./gradlew :app:assembleDebug`
+- `TZ=UTC ./gradlew :app:assembleRelease`
+- both audits, on both APKs
+- `TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest`
+- `TZ=UTC ./gradlew :speech:connectedDebugAndroidTest`
+- `TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug`
+- `TZ=UTC ./gradlew :app:connectedStagingAndroidTest`
+
+Then the iOS chain, because `:ui` changed:
+- `./gradlew :ui:assembleSsaCoreDebugXCFramework`
+- `:core:iosSimulatorArm64Test`
+- the package's and the app's `xcodebuild test`
+- `node tests/ios-audit.js`
+
+Also run `./tools/run-pdf-spike.sh ssa35` for `:pdf`.
+
+### Risks
+
+- **iOS.** `:ui` builds the iOS framework. Make the change on a branch, and merge it only after the
+  iOS app's tests and `ios-audit` pass.
+- **Unknowns.** Gradle 9 may reject something in the build scripts or `buildSrc`, and nothing
+  shows which until it runs.
+- **The pilot.** Do not move the build while testers have the pilot APK, unless the APK is rebuilt
+  and its checks rerun. The pilot's results come from the 1.11.4 build.
 
 ## Progress
 
@@ -4992,10 +5334,157 @@ with `lid-126` pushed (only the NLLB package was rerun: the change is iOS-only, 
 code is the unchanged `Nfkc.jvm.kt`); and
 the Kirat Rai difference above on a real iOS device.
 
+### Pilot decision (2026-11-30): English first, Lingala deferred
+
+After reviewing the state after Run 10, the owner decided to hand an Android app and an iPhone app
+to testers in about 24 hours, in English, and to defer Lingala (D15). The review found:
+- the Android app is still a skeleton;
+- the iOS app has run only typed and tapped answers on a phone;
+- no voice answer and no screen-reader pass has happened on any phone;
+- none of the Lingala path is in either app.
+
+The pilot's work and gates are in "Next: the English pilot" near the top of this plan. Lingala's
+prerequisites moved to [lingala-user-test-plan.md](lingala-user-test-plan.md). This entry records
+the decision only; nothing was built or run for it.
+
+### English pilot, block A (2026-11-30): the Android app on `:ui`
+
+The Android app now hosts the shared screens. It builds, passes its audits, and runs a typed
+"Starter Kit" interview to a self-checked PDF on `ssa35`, and Whisper runs inside it. The iOS app
+and package still pass after the shared changes. **Gate A passes on the emulator.** Not yet done:
+- block B, a spoken answer on a real phone (`ssa35` was started with `-no-audio`);
+- block C, TalkBack by ear;
+- a release key (block D).
+
+Commands ran outside the tool sandbox, with the owner's approval. Inside it, Gradle could not lock
+`~/.gradle` or bind its local socket.
+
+**Two build problems, and what was done.**
+1. **androidx Compose 1.12.1** (what Compose Multiplatform 1.12.2 resolves to on Android) declares
+   `minCompileSdk=37` and needs AGP 9.1.0 or later:
+   - `:app:assembleDebug` printed `Dependency 'androidx.compose.ui:ui-android:1.12.1' requires
+     Android Gradle plugin 9.1.0 or higher. This build currently uses Android Gradle plugin
+     8.13.2.`, for 10 artifacts.
+   - AGP 9 would mean a new Gradle, built-in Kotlin and a new Android plugin for the KMP modules,
+     too much for the pilot.
+   - Instead, **androidx Compose on Android is pinned to 1.11.4** (`composeAndroid` in
+     `libs.versions.toml`). Its AARs declare `minCompileSdk=35` and
+     `minAndroidGradlePluginVersion=8.6.0` (read from 1.10.6, 1.11.0 and 1.11.4 on Google's Maven).
+   - The pin is a `resolutionStrategy` on `:ui`'s Android classpaths and on `:app`. iOS keeps
+     Compose Multiplatform 1.12.2, and `compileSdk` stays 35 everywhere.
+   - The SDK platform `android-37.0` was installed while trying 37 and is no longer used.
+   - **Owner decision:** keep the pin, or move to AGP 9.1 later. What that move involves is in
+     "Moving the Android build to AGP 9.1".
+2. **A recursive type** in `MainActivity` (`microphone` and `host` refer to each other):
+   `e: ... MainActivity.kt:42:44 Type checking has run into a recursive problem`. Explicit types
+   fixed it.
+
+**What changed.**
+- **`:core` `ExportJob`:**
+  - **New writer path.** A second writer path, `DocumentFillService`, takes the planned
+    `FormDocument`. The PdfBox `AcroFormWriter` has no reader for the JS writer's JSON.
+  - **Swift unaffected.** The old constructor keeps its shape, so the Swift initializer is
+    unchanged.
+  - **Stricter check.** On the new path every self-check problem fails the file. pdf-lib's six
+    `/HelvWA` problems are allowed only for the JS writer.
+  - **Tests.** Two tests were added in `ExportJobTest`.
+- **`:ui`:**
+  - `PlatformText` gives two labels per platform: the cloud warning (iCloud Drive or Google Drive)
+    and the Talk button's name.
+  - The Talk button had said "double-tap with **VoiceOver**" on Android too, which was seen in the
+    accessibility tree on `ssa35`. Android now says TalkBack.
+- **`:app`:**
+  - it depends on `:ui` and `:models`;
+  - the pinned `whisper-base.en` goes into the APK's assets;
+  - the androidx Compose BOM 1.7.5 and material3 are removed;
+  - `-Pssa.appTestBuildType=debug` runs the instrumented tests against debug and adds
+    `src/androidUiTest`. Under `staging`, the test APK cannot link against the R8-shrunk Compose.
+  - `ui-test-junit4` is the one new test-only dependency.
+  - The manifest gains a `<queries>` entry for `android.intent.action.TTS_SERVICE`, needed on API
+    30+ to bind TextToSpeech, and `adjustResize`.
+- **The shell** (`org.ssa.assistant.app`, in `:app` rather than `:ui`'s `androidMain`, since `:app`
+  carries `:pdf` and `:speech`):
+  - **`ShellViewModel`.** It mirrors `IosBridge` and survives a rotation.
+  - **`MainActivity`.** It covers `UiRoot`, `FLAG_SECURE`, the recents block, the microphone
+    permission and the SAF Save dialog.
+  - **`AndroidSpeech`.** It uses `TextToSpeech` with an offline English voice only, and is silent
+    when there is none.
+  - **`AndroidAudio`.** `AudioRecord` captures at 16 kHz, as `VOICE_RECOGNITION`, half-duplex, with
+    `QUIET_PEAK` as on iOS. Each capture has its own state, and `releaseMic` keeps the last capture
+    for the transcriber.
+  - **`AndroidServices`.** It holds `NoBackupFileStore`, `AndroidTimers`, `PdfBoxDocumentFill` and
+    `WhisperAssets`. `WhisperAssets` copies the model to `noBackupFilesDir` and re-checks every
+    file against `SHA256SUMS` on every launch.
+- **Tests:**
+  - `InterviewUiTest` is the twin of the iOS UI test, and it also waits for the exported file.
+  - `AppModelsTest` checks that Whisper, built as the app builds it, transcribes two fixture WAVs,
+    and that the chosen voice needs no network.
+
+**Ran** (each on its own; Gradle from `android/`):
+- `TZ=UTC ./gradlew :core:jvmTest` → `BUILD SUCCESSFUL`: 125 tests, 0 failures, with both new
+  `ExportJob` tests.
+- `TZ=UTC ./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL`. The debug APK is 160,999,122 bytes,
+  with both ABIs, Whisper and the clips.
+- `audit-permissions.sh` → `permission audit clean (4 artifacts)`.
+- `audit-native.sh` on the debug APK → `native audit clean (6 libraries in 1 APKs)`.
+- `TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest` → `Finished 125 tests on ssa35(AVD) -
+  15`.
+- `TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug` →
+  `Finished 4 tests on ssa35(AVD) - 15`, 0 failures:
+  - `typedInterviewThenOneExport`, 127.5 s;
+  - `whisperFromTheApksPinnedAssetsTranscribesTheFixtures`, 2.6 s;
+  - `theSpokenVoiceIsOffline`, 0.2 s;
+  - `theMinifiedBuildFillsBothForms`, 1.1 s.
+- `TZ=UTC ./gradlew :app:connectedStagingAndroidTest` → `Finished 1 tests`, the R8 PDF spike.
+- `TZ=UTC ./gradlew :app:assembleRelease` → `BUILD SUCCESSFUL`. The unsigned APK is 105,596,098
+  bytes; there is no release key yet.
+  - Release lint printed `e: ... Module was compiled with an incompatible version of Kotlin. The
+    binary version of its metadata is 2.4.0, expected version is 2.2.0.` for the Kotlin jars. It is
+    lint's own analyzer and did not fail the build.
+  - Both audits are clean on the release APK (`native audit clean (3 libraries in 1 APKs)`).
+  - `aapt2 dump permissions` lists only `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` and androidx.core's
+    `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+- `./gradlew :ui:assembleSsaCoreDebugXCFramework` → `BUILD SUCCESSFUL`.
+- `SIMCTL_CHILD_GOLDEN_DIR=... ./gradlew :core:iosSimulatorArm64Test` → 106 tests, 0 failures, with
+  both new `ExportJob` tests.
+- From `ios/App/`, `xcodebuild test ... -derivedDataPath build` → `** TEST SUCCEEDED **`: 3 unit
+  tests and `testTypedInterviewThenOneExport`.
+- From `ios/CoreCrypto/`, `xcodebuild test -scheme CoreCrypto-Package ...` →
+  `** TEST SUCCEEDED **`, 8 tests.
+- From the root:
+  - `for f in tests/*.js; do node "$f"; done`: all 28 exited 0, with `ios-audit: all checks passed`;
+  - `python3 ios/tools/gen-xcodeproj.py --check` → `xcodeproj up to date`;
+  - `node tools/smoke.mjs` → `Smoke test passed.`;
+  - `check.mjs` → `goldens fresh`.
+
+**By hand on `ssa35`** (debug APK, read through `uiautomator`; `FLAG_SECURE` blanks screenshots):
+- Launch took 1.2 s (`am start -W`, `TotalTime: 1203`). The app bound
+  `com.google.android.tts` with no error in its logcat.
+- After Start, the answer controls came 43 s later, once the intro, the no-PIN warning and the
+  question had been spoken. That is `core`'s `starting` rule, not an Android delay. With up to
+  20 s per answer waiting for a read-back, it accounts for most of the UI test's 128 s.
+
+**Still open for the pilot:**
+- a spoken answer on a real phone, and the capture thresholds (block B);
+- TalkBack by ear (block C);
+- a release key and signed APK (block D);
+- Share, since only Save exists;
+- `IME_FLAG_NO_PERSONALIZED_LEARNING` on the answer field;
+- TalkBack custom actions;
+- the main-thread self-check during export.
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
-3b part 1) are done. What remains, in dependency order:
+3b part 1) are done.
+
+**Since 2026-11-30 (D15), the English pilot comes first:** the Android app on `:ui`, a voice answer
+on a phone of each platform, VoiceOver and TalkBack by ear, and the privacy and packaging checks
+("Next: the English pilot"). These are parts of items 4, 6 and 7 below, pulled forward. Items 3
+and 5, and the Lingala half of 6, 7 and 8, follow in the order
+[lingala-user-test-plan.md](lingala-user-test-plan.md) gives.
+
+What remains, in the dependency order written before 2026-11-30:
 
 1. **Run 9 — MMS language ID + MMS ASR: done (2026-11-26).** See its
    Progress entry and `ios/SPIKES.md` §3b.7.
@@ -5077,6 +5566,7 @@ not moved, voice path and 3d open), X7 and X8 are open.
 | D12 | Which answers are translated | **Every free-text answer, except names, dates and addresses** (owner, 2026-11-28; first "every question", then refined the same day). There is no `translate` flag: a `text` question is translated unless it is marked `verbatim: 'name' \| 'place' \| 'identifier'`. Dates are never free text. Closed and typed answers are stored as values and written in English already. Built in `src/versions.js` and `FormVersions.kt` on 2026-11-28. See 4.7 and 4.8 |
 | D13 | iOS reinstall losing the saved session | **Acceptable** (owner, 2026-11-28). Saved sessions already expire after 7 days. Whether a reinstall loses it is still to be checked, so the README can say which |
 | D14 | Volunteers | **No outside organisations yet** (owner, 2026-11-28). One Lingala speaker, a friend of the owner's mother. One person can review the catalogue (X4), listen to Simba (X3) and rate translations, but not make a multi-speaker evaluation set (X5) or stand in for blind testers (X8). One speaker's review is enough to set `reviewedByNativeSpeaker: true` (owner, 2026-11-28) |
+| D15 | What comes next | **An English pilot on both phones, then Lingala** (owner, 2026-11-30). An Android app and an iPhone app go to testers in about 24 hours, in English, with synthetic personas, on phones the owner or client controls ("Next: the English pilot"). Lingala is deferred. Its prerequisites are in [lingala-user-test-plan.md](lingala-user-test-plan.md). D3 still holds: English and Lingala both ship, Lingala later |
 
 Meta's MMS covers Lingala for ASR and language ID but not TTS. Simba-TTS-lin, from UBC-NLP, fills
 that gap. It is a 36.3M-parameter VITS model in the MMS-TTS architecture, 145 MB at fp32, with
@@ -5326,6 +5816,11 @@ records which controls needed that.
 
 This step has the most unknowns, and with no budget, most of it depends on volunteers. Start it
 now: it is the critical path.
+
+**Deferred on 2026-11-30 (D15).** The English pilot comes first. What this step must deliver
+before a Lingala user test, and in what order, is in
+[lingala-user-test-plan.md](lingala-user-test-plan.md). The volunteer review (4.1) can still run
+in parallel, because it needs no code.
 
 ### 4.1 The words
 
@@ -5707,6 +6202,7 @@ Android milestones keep their numbers (M0–M8). Mirror milestones are X1–X8.
 | X4 | Lingala words | Nothing; start now | Volunteer review imported, with `reviewedByNativeSpeaker: true`. Until then, the disclosure in 4.1 ships |
 | X5 | Understanding spoken Lingala | X2 (3b) | Evaluation set recorded by volunteers. Scores per type, with language ID on and off. Input matrix narrowed |
 | X6 | Shared app layer and UI | X1a for the `core` items; X1b and X2 (3d) for the iOS UI | Step 2's eight items in `core`, with the JS reference updated first and goldens fresh. The shared UI runs on both platforms. The Lingala scenarios pass on both. **Status:** the eight `core` items are done (Run 3: 2, 3, 4, 5, 8; Run 5: 1, 6, 7). The shared UI and the iOS app exist since the iOS MVP run (2026-11-28): `android/ui` with the four screens, the one `SsaCore` framework, `ios/App/` with its generated project and adapters, and `core`'s A1–A5 additions. On 2026-11-28 they built, and the app's unit tests and its typed UI test passed on the simulator and on an iPhone 15. The Android app has not moved to `:ui`, no voice answer has run on a phone, and 3d's VoiceOver results are still needed |
+| P1 | English pilot with users (D15, 2026-11-30) | X6's iOS app; the Android app on `:ui` | On each platform, Gates A to D in "Next: the English pilot" pass, and the app is handed to the client with install steps, personas, a moderator script and the known issues. A platform that misses a gate goes later, and the reason is recorded. **Status:** decided 2026-11-30. Block A passes on the `ssa35` emulator (2026-11-30, Progress, "English pilot, block A"); blocks B to E are open |
 | X7 | Both apps, deterministic only | X2, X6, Android M4 | On both platforms, in English and Lingala, full "both forms" interviews by voice, tap and typing in airplane mode, exporting both versions. Privacy checklists pass. APK and pack published, and iOS build steps written and tried on a clean Mac |
 | X8 | Checks with people | X3, X5, X7 | Blind testers on VoiceOver and TalkBack in both languages. Volunteers rate the translations. App Privacy Report checked |
 

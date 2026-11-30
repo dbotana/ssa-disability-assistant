@@ -69,11 +69,7 @@ internal fun InterviewScreen(
         val talkText = if (recording) message(i18n, "listening_release", lang) else label(i18n, "Talk", lang)
         TalkButton(
             text = talkText,
-            description = label(
-                i18n,
-                "Talk. Hold to answer, or double-tap with VoiceOver to start and stop.",
-                lang,
-            ),
+            description = label(i18n, talkButtonDescription(), lang),
             stateText = if (recording) message(i18n, "listening", lang) else null,
             recording = recording,
             enabled = !state.voiceDisabled,

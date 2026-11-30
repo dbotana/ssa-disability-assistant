@@ -1,0 +1,104 @@
+package org.ssa.assistant.app
+
+import android.content.Context
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.ssa.assistant.core.turn.TurnController
+
+/**
+ * `TurnController.SpeechPort` over Android's [TextToSpeech] (mirror plan,
+ * Step 5: "Read-back voice, English: TextToSpeech, offline voices only").
+ *
+ * Only a voice that needs no network is used: [configure] picks an installed
+ * English voice whose `isNetworkConnectionRequired` is false. If the phone has
+ * none, nothing is spoken and every [speak] returns at once; the words are
+ * still on screen and TalkBack still reads them. The TTS engine is a separate
+ * app (usually Google's), so this is the one place text leaves this process;
+ * an offline voice keeps it on the phone.
+ *
+ * English only (the pilot, D15): `lang` is not used to pick a voice yet.
+ *
+ * Each [speak] suspends until its utterance has finished, been stopped by a
+ * later `interrupt`, or failed, as `IosSpeechPort` does over
+ * `AVSpeechSynthesizer`.
+ */
+class AndroidSpeech(context: Context) : TurnController.SpeechPort {
+
+    private val ready = CompletableDeferred<Boolean>()
+    private val waiting = ConcurrentHashMap<String, CancellableContinuation<Unit>>()
+    private var next = 0
+    private val tts: TextToSpeech
+
+    init {
+        tts = TextToSpeech(context.applicationContext) { status ->
+            ready.complete(status == TextToSpeech.SUCCESS && configure())
+        }
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) = finish(utteranceId)
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) = finish(utteranceId)
+            override fun onError(utteranceId: String?, errorCode: Int) = finish(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = finish(utteranceId)
+        })
+    }
+
+    /** True once a usable offline voice is set; false when there is none. */
+    suspend fun isAvailable(): Boolean = ready.await()
+
+    override suspend fun speak(text: String, interrupt: Boolean, lang: String) {
+        if (!ready.await() || text.isBlank()) return
+        val id = "u${next++}"
+        suspendCancellableCoroutine<Unit> { cont ->
+            waiting[id] = cont
+            cont.invokeOnCancellation { waiting.remove(id) }
+            val mode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            if (tts.speak(text, mode, Bundle(), id) != TextToSpeech.SUCCESS) finish(id)
+        }
+    }
+
+    override fun cancel() {
+        if (ready.isCompleted) tts.stop()
+        // stop() reports onStop for the utterance in progress, but not always
+        // for those still queued; release every waiter so no turn hangs.
+        for (id in waiting.keys.toList()) finish(id)
+    }
+
+    /** The voice in use, or null before setup or when there is none. For the instrumented test. */
+    fun selectedVoice(): Voice? = if (ready.isCompleted) tts.voice else null
+
+    /** True while an utterance is playing: the half-duplex rule in [AndroidAudio]. */
+    fun isSpeaking(): Boolean = ready.isCompleted && tts.isSpeaking
+
+    fun shutdown() {
+        cancel()
+        tts.shutdown()
+    }
+
+    private fun finish(id: String?) {
+        val cont = waiting.remove(id ?: return) ?: return
+        if (cont.isActive) cont.resume(Unit)
+    }
+
+    private fun configure(): Boolean {
+        val voices: Set<Voice> = try {
+            tts.voices
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        val offline = voices.filter { voice ->
+            !voice.isNetworkConnectionRequired &&
+                voice.locale.language == "en" &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features
+        }
+        val best = offline.firstOrNull { it.locale.country == "US" } ?: offline.firstOrNull() ?: return false
+        return tts.setVoice(best) == TextToSpeech.SUCCESS
+    }
+}

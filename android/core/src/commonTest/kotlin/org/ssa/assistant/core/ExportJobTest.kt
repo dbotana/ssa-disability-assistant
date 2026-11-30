@@ -3,6 +3,7 @@ package org.ssa.assistant.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.ssa.assistant.core.app.DocumentFillService
 import org.ssa.assistant.core.app.ExportJob
 import org.ssa.assistant.core.app.PdfFillService
 import org.ssa.assistant.core.golden.Golden
@@ -148,7 +149,63 @@ class ExportJobTest {
         }
     }
 
+    /** The Android writer's shape: it gets the planned document itself. */
+    private class ScriptedDocumentFill(
+        private val port: Port,
+        private val filled: ByteArray,
+        private val fail: Boolean = false,
+    ) : DocumentFillService {
+        val documents = mutableListOf<FormDocument>()
+        val titles = mutableListOf<String>()
+        val creators = mutableListOf<String>()
+
+        override suspend fun fill(template: ByteArray, document: FormDocument, title: String, creator: String): ByteArray {
+            if (fail) throw IllegalStateException("the writer failed")
+            port.current = document
+            documents.add(document)
+            titles.add(title)
+            creators.add(creator)
+            return filled.copyOf()
+        }
+    }
+
+    private fun bothEnglishSsaAnswers() = Golden.load("fillplans").asObject()!!["versions"]!!.asArray()!!.items
+        .map { it.asObject()!! }
+        .first { it["fixture"]!!.asString() == "both-english" && it["form"]!!.asString() == "ssa" }["answers"]!!.asObject()!!
+
     // -- tests ---------------------------------------------------------------
+
+    @Test
+    fun aDocumentWriterGetsThePlannedDocumentAndNoConventionAllowance() = runTestBlocking {
+        val answers = bothEnglishSsaAnswers()
+        val versions = FormVersions.plan(schema, "ssa", answers, FormVersions.Overlay(), today, "en", i18n)
+        val port = Port(template, filled)
+        val fill = ScriptedDocumentFill(port, filled)
+        val outcome = ExportJob(schema, today, i18n, { template }, fill, port).export(listOf("ssa"), answers)
+
+        assertEquals(1, fill.documents.size)
+        assertEquals(
+            WriterJson.plan(versions.a.plan).writeJson(),
+            WriterJson.plan(fill.documents.single().plan).writeJson(),
+            "the writer gets version A's planned document",
+        )
+        assertEquals(schema.formSpecs.getValue("ssa").title, fill.titles.single())
+        assertEquals(ExportJob.FORM_CREATOR, fill.creators.single())
+        // The fake reader reports pdf-lib's /HelvWA deviation. The JS writer is
+        // allowed it; the PdfBox writer is that convention, so it is a defect.
+        assertTrue(outcome.ready.isEmpty(), "a document writer got the pdf-lib allowance")
+        assertTrue(outcome.failed.single().check in ExportJob.KNOWN_CONVENTION_CHECKS)
+    }
+
+    @Test
+    fun aDocumentWriterThatThrowsFailsThatForm() = runTestBlocking {
+        val answers = bothEnglishSsaAnswers()
+        val port = Port(template, filled)
+        val outcome = ExportJob(schema, today, i18n, { template }, ScriptedDocumentFill(port, filled, fail = true), port)
+            .export(listOf("ssa"), answers)
+        assertTrue(outcome.ready.isEmpty())
+        assertEquals("could not be written", outcome.failed.single().check)
+    }
 
     @Test
     fun everyGoldenVersionIsFilledSelfCheckedAndNamed() = runTestBlocking {

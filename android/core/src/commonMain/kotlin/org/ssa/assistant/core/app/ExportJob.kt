@@ -40,24 +40,59 @@ interface PdfFillService {
 }
 
 /**
+ * A platform writer that takes the planned [FormDocument] itself: Android's
+ * PdfBox `AcroFormWriter` (M1a), which applies the plan and the addendum
+ * directly and has no JSON reader. Kotlin implements it, so it may suspend.
+ *
+ * It returns the finished bytes, or throws; [ExportJob] turns a throw into a
+ * failed file. A field the template lacks is a throw, never a quiet gap.
+ */
+interface DocumentFillService {
+    suspend fun fill(template: ByteArray, document: FormDocument, title: String, creator: String): ByteArray
+}
+
+/**
  * Exporting both forms (plan, Phase A4): plan every version of each chosen
  * form, fill it, re-read the finished bytes with [PdfSelfCheck], and name the
  * file.
  *
- * A self-check problem outside [KNOWN_CONVENTION_CHECKS] fails that file. The
- * six allowed problems are pdf-lib's documented deviation from the Android
- * writer's `/HelvWA` convention (ios/SPIKES.md §1 and §8, spike 3a's
- * provisional fallback); every other problem is a real defect.
+ * With [PdfFillService] (the JS writer, iOS), a self-check problem outside
+ * [KNOWN_CONVENTION_CHECKS] fails that file. The six allowed problems are
+ * pdf-lib's documented deviation from the Android writer's `/HelvWA`
+ * convention (ios/SPIKES.md §1 and §8, spike 3a's provisional fallback); every
+ * other problem is a real defect. With [DocumentFillService] (the Android
+ * writer, which *is* that convention) every self-check problem fails the file.
  */
-class ExportJob(
+class ExportJob private constructor(
     private val schema: Schema,
     private val today: CivilDate,
-    private val i18n: I18n = I18n(schema),
+    private val i18n: I18n,
     /** The template bytes for a form id ("ssa" or "ds"), as the app has them. */
     private val templateFor: (String) -> ByteArray,
-    private val fill: PdfFillService,
+    private val fill: PdfFillService?,
+    private val documentFill: DocumentFillService?,
     private val read: PdfReadPort,
 ) {
+    /** The JS writer (iOS). Same shape as before, so the Swift tests' initializer is unchanged. */
+    constructor(
+        schema: Schema,
+        today: CivilDate,
+        i18n: I18n = I18n(schema),
+        templateFor: (String) -> ByteArray,
+        fill: PdfFillService,
+        read: PdfReadPort,
+    ) : this(schema, today, i18n, templateFor, fill, null, read)
+
+    /** A writer that takes the [FormDocument] (Android's PdfBox writer). */
+    constructor(
+        schema: Schema,
+        today: CivilDate,
+        i18n: I18n = I18n(schema),
+        templateFor: (String) -> ByteArray,
+        documentFill: DocumentFillService,
+        read: PdfReadPort,
+    ) : this(schema, today, i18n, templateFor, null, documentFill, read)
+
     /** A finished, self-checked file the shell can save or share. */
     class Ready(
         val formId: String,
@@ -120,19 +155,24 @@ class ExportJob(
             for ((version, suffix) in toTry) {
                 val document: FormDocument = version.document
                 val bytes = try {
-                    fillAsync(
-                        template = template,
-                        planJson = WriterJson.plan(version.plan).writeJson(),
-                        drawListJson = WriterJson.drawList(document)?.writeJson(),
-                        title = title,
-                        creator = creator,
-                    )
+                    if (documentFill != null) {
+                        documentFill.fill(template, document, title, creator)
+                    } else {
+                        fillAsync(
+                            template = template,
+                            planJson = WriterJson.plan(version.plan).writeJson(),
+                            drawListJson = WriterJson.drawList(document)?.writeJson(),
+                            title = title,
+                            creator = creator,
+                        )
+                    }
                 } catch (e: Exception) {
                     failed.add(Failed(formId, suffix, "could not be written"))
                     continue
                 }
                 val check = PdfSelfCheck.check(bytes, template, document, read)
-                val unexpected = check.problems.firstOrNull { it.check !in KNOWN_CONVENTION_CHECKS }
+                val allowed = if (documentFill != null) emptySet() else KNOWN_CONVENTION_CHECKS
+                val unexpected = check.problems.firstOrNull { it.check !in allowed }
                 if (unexpected != null) {
                     failed.add(Failed(formId, suffix, unexpected.check))
                     continue
@@ -153,7 +193,8 @@ class ExportJob(
     ): ByteArray = suspendCancellableCoroutine { cont ->
         var answered = false
         try {
-            fill.fill(template, planJson, drawListJson, title, creator) { bytes, error ->
+            val writer = fill ?: throw IllegalStateException("no PDF writer")
+            writer.fill(template, planJson, drawListJson, title, creator) { bytes, error ->
                 if (answered) return@fill
                 answered = true
                 if (bytes != null) cont.resume(bytes)

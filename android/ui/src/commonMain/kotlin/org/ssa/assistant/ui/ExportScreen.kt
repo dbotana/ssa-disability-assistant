@@ -75,7 +75,7 @@ internal fun ExportScreen(
                 )
             }
         }
-        Body(label(i18n, "Saving to iCloud Drive uploads it to Apple.", lang), lang)
+        Body(label(i18n, cloudSaveWarning(), lang), lang)
     }
 
     if (failures.isNotEmpty()) {
