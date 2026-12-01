@@ -217,6 +217,9 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private var awaitingFieldName = false
 
     private var withheld = mutableListOf<Json.Obj>()   // [{ id, loopId?, loopIndex?, idle? }]
+    // The end-of-interview pass over skipped questions, when one is running.
+    private data class Revisit(val targets: List<Target>, var index: Int = 0)
+    private var revisit: Revisit? = null
     private var lastSpoken = ""
     private var lastSegments = mutableListOf<String>()
     private var lastSection: String? = null
@@ -316,7 +319,13 @@ class TurnController(private val ports: Ports, schema: Schema) {
         val q = engine!!.current() ?: return null
 
         val segments = mutableListOf<String>()
-        if (correcting != null) {
+        if (revisit != null) {
+            sectionLabel = msg(
+                "skipped_pass_label",
+                mapOf("number" to revisit!!.index + 1, "count" to revisit!!.targets.size),
+                "screen",
+            )
+        } else if (correcting != null) {
             sectionLabel = msg("changing_answer", mapOf("section" to screen(q.sectionTitle)), "screen")
         } else if (adding != null) {
             sectionLabel = msg(
@@ -442,6 +451,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         // ask for the Social Security and bank numbers again.
         val list = opts.withheldFrom ?: opts.saved?.withheld ?: emptyList<Json.Obj>()
         withheld = list.filter { w -> !isAnswered(fieldOf(w)) }.toMutableList()
+        revisit = null
         if (opts.saved != null) saveSession()
         panel = "interview"
         lastInputWasText = mode == "text"
@@ -594,8 +604,11 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private val needsAccurateDigits = { q: Question? -> ACCURATE_DIGIT_TYPES.contains(q?.type) }
 
     private fun digitsSurviveNormalize(question: Question, transcript: String): Boolean {
-        val local = parse(question, transcript)
-        return local != null && !ports.normalize(local, question).needsClarification
+        val local = parse(question, transcript) ?: return false
+        // Seven digits is a phone number without its area code: let normalize()
+        // ask for it by name rather than "not sure I heard that".
+        if (question.type == "phone" && (local.value as? String)?.matches(js("^\\d{7}$")) == true) return true
+        return !ports.normalize(local, question).needsClarification
     }
 
     private fun parse(
@@ -839,6 +852,16 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
         pending = null
 
+        val r = revisit
+        if (r != null) {
+            when {
+                cmd == "skip" -> { advanceRevisit(); return }
+                cmd == "back" -> { askRevisit(maxOf(0, r.index - 1)); return }
+                cmd == "finish" -> { revisit = null; clearCorrectionState(); goToReview(); return }
+                !KEEPS_CORRECTION.contains(cmd) -> revisit = null
+            }
+        }
+
         if (correcting != null && (cmd == "back" || cmd == "skip")) {
             returnToReview(sayPair(ports.say.text("UNCHANGED")))
             return
@@ -909,6 +932,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 engine!!.reset()
                 ports.store.clearState()
                 withheld = mutableListOf()
+                revisit = null
                 ports.speech.speak(out(ports.say.text("STARTING_OVER")), interrupt = false, lang = outputLang())
                 askCurrent(announceSection = true)
             }
@@ -1239,8 +1263,10 @@ class TurnController(private val ports: Ports, schema: Schema) {
         val c = correcting!!
         val t = c.target
         val restore = c.restore
+        val gapBefore = engine!!.firstGap()
         val ok = engine!!.setAnswer(t.id, value, t.loopId, t.loopIndex ?: 0)
         engine!!.restoreCursor(restore)
+        engine!!.settleCursor()
         correcting = null
         pending = null
 
@@ -1255,6 +1281,21 @@ class TurnController(private val ports: Ports, schema: Schema) {
                     lang = outputLang(),
                 )
                 askCurrent(announceSection = true)
+                return
+            }
+        }
+
+        // A changed answer that opens questions nobody has answered yet: ask
+        // them now, rather than returning to Review with a blank behind the
+        // user that the forward walk will never reach again.
+        if (ok && t.id != "forms" && engine!!.firstGap() < gapBefore) {
+            val next = engine!!.rewalk()
+            saveSession()
+            if (next != null) {
+                revisit = null
+                clearCorrectionState()
+                panel = "interview"
+                askCurrent(announceSection = true, prefix = msg("branch_opened"))
                 return
             }
         }
@@ -1278,6 +1319,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         returnToReview(Note(note, note), about)
 
     private suspend fun returnToReview(note: Note, about: Target? = null) {
+        if (revisit != null) { advanceRevisit(); return }
         val spokenNote = note.spoken
         val screenNote = note.shown
 
@@ -1315,8 +1357,73 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun finishInterview() = awaitFinishInterview()
 
+    /** Key a buildTargets()/skippedTargets() entry by its field and location. */
+    private fun keyOf(id: String, loopId: String?, loopIndex: Int?): String =
+        "${loopId ?: ""}\u0000${loopIndex ?: 0}\u0000$id"
+
+    private fun keyOf(t: Target): String = keyOf(t.id, t.loopId, t.loopIndex)
+
+    /**
+     * The skipped questions still blank, in schema order, as full correction
+     * targets. "Skipped" is the engine's exact rule (see skippedTargets()).
+     */
+    private fun skippedPassTargets(): List<Target> {
+        val want = engine!!.skippedTargets().map { keyOf(it.id, it.loopId, it.loopIndex) }.toSet()
+        return ports.correct.buildTargets(engine!!.answers()).filter { want.contains(keyOf(it)) }
+    }
+
+    /**
+     * Offer each skipped question once, before Review. Returns false when
+     * there is nothing to revisit, so the caller can go straight to Review.
+     */
+    private suspend fun startSkippedPass(): Boolean {
+        if (revisit != null) return false
+        val targets = skippedPassTargets()
+        if (targets.isEmpty()) return false
+        revisit = Revisit(targets, 0)
+        askRevisit(0)
+        return true
+    }
+
+    /** Put one skipped question on screen and ask it, as a correction. */
+    private suspend fun askRevisit(i: Int) {
+        clearCorrectionState()
+        val r = revisit ?: return
+        r.index = i
+        val t = r.targets[i]
+        val restore = engine!!.cursorSnapshot()
+        val q = engine!!.jumpTo(t.id, t.loopIndex ?: 0, t.loopId)
+        if (q == null) { advanceRevisit(); return }
+        correcting = Correction(t, q, restore)
+        panel = "interview"
+        val prefix = when {
+            r.targets.size == 1 -> msg("skipped_pass_one")
+            i == 0 -> msg("skipped_pass_many", mapOf("count" to r.targets.size))
+            else -> msg("skipped_pass_next")
+        }
+        askCurrent(prefix = prefix)
+    }
+
+    /** Move to the next skipped question, or to Review after the last. */
+    private suspend fun advanceRevisit() {
+        val r = revisit ?: return
+        if (r.index + 1 < r.targets.size) {
+            askRevisit(r.index + 1)
+            return
+        }
+        revisit = null
+        clearCorrectionState()
+        goToReview()
+    }
+
     private suspend fun awaitFinishInterview() {
         if (askNextWithheld()) return
+        if (startSkippedPass()) return
+        goToReview()
+    }
+
+    /** Show the review screen, with what is still blank, and offer downloads. */
+    private suspend fun goToReview() {
         saveSession()
         panel = "review"
         ports.audio.earcon("done")
@@ -1410,6 +1517,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         ports.store.clearState()
         ports.store.forgetKey()
         withheld = mutableListOf()
+        revisit = null
         ports.timers.clearTimeout(idleTimer)
         engine!!.reset()
         ports.audio.releaseMic()
@@ -1620,6 +1728,9 @@ class TurnController(private val ports: Ports, schema: Schema) {
     fun engineState(): Json.Obj = engine!!.getState(correcting?.restore)
 
     fun touch() = touchActivity()
+
+    /** Is there a question behind the cursor to step back to? */
+    fun canBack(): Boolean = engine?.canBack() ?: false
 
     fun isRecording(): Boolean = ports.audio.isRecording()
 

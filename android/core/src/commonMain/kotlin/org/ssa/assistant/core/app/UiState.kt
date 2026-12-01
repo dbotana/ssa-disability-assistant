@@ -51,7 +51,9 @@ data class UiState(
         val text: Boolean,
         val yes: Boolean,
         val no: Boolean,
-        val options: List<OptionControl>
+        val options: List<OptionControl>,
+        val back: Boolean = false,
+        val skip: Boolean = false
     ) {
         fun toJson(): Obj = Obj().also { o ->
             o["talk"] = Json.bool(talk)
@@ -59,6 +61,8 @@ data class UiState(
             o["yes"] = Json.bool(yes)
             o["no"] = Json.bool(no)
             o["options"] = Json.Arr(options.mapTo(mutableListOf()) { it.toJson() })
+            o["back"] = Json.bool(back)
+            o["skip"] = Json.bool(skip)
         }
     }
 

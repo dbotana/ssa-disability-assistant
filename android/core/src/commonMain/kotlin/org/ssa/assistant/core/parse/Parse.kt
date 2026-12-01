@@ -32,6 +32,25 @@ object Parse {
     /** Filler that carries no meaning and appears at the head of spoken answers. */
     private val LEAD_FILLER = js("^(um|uh|er|well|so|okay|ok|like|i think|i would say|let me see|hmm)\\b[\\s,]*", ignoreCase = true)
 
+    /**
+     * What people say in front of a number: "it's", "my phone number is",
+     * "area code", "you can reach me at". English only, digit types only.
+     * "my social is" is not here on purpose (see the defer cases).
+     */
+    private val DIGIT_LEAD = js(
+        "^(?:" +
+            "(?:it|that|this)(?:['’]s|\\s+is)" +
+            "|(?:my|the|our|his|her|their)\\s+(?:[a-z]+\\s+){0,3}?(?:number|phone|code|zip|digits?)\\s+(?:is|was)" +
+            "|(?:the\\s+)?area\\s+code(?:\\s+is)?" +
+            "|you\\s+can\\s+reach\\s+me\\s+at" +
+            "|call\\s+me\\s+at" +
+        ")[\\s,:;]+"
+    )
+
+    /** ", extension 12" / "ext. 12" / "x12" at the end of a phone number. */
+    private val PHONE_EXTENSION = js("\\s*[,;]?\\s*\\b(?:extension|ext)\\b\\.?.*$", ignoreCase = true)
+    private val PHONE_X_EXTENSION = js("(\\d)\\s*x\\s*\\d+\\s*$", ignoreCase = true)
+
     private val DIGIT_WORDS = mapOf(
         "zero" to "0", "oh" to "0", "o" to "0", "naught" to "0", "nought" to "0",
         "one" to "1", "two" to "2", "three" to "3", "four" to "4", "for" to "4", "five" to "5",
@@ -308,19 +327,26 @@ object Parse {
         digitsFrom(raw, lang, i18n)?.let { ParsedValue(it, 1.0) }
 
     private fun parsePhone(raw: String, lang: String = "en", i18n: I18n? = null): ParsedValue? {
-        val digits = digitsFrom(raw, lang, i18n) ?: return null
-        if (digits.length == 10) return ParsedValue(digits, 1.0)
-        if (digits.length == 11 && digits.startsWith("1")) return ParsedValue(digits, 1.0)
-        return null
+        val s = if (lang == "en") {
+            raw.replaceFirst(PHONE_EXTENSION, "").replaceFirst(PHONE_X_EXTENSION, "\$1")
+        } else raw
+        val digits = digitsFrom(s, lang, i18n) ?: return null
+        // normalize() enforces the length and asks for the area code.
+        return ParsedValue(digits, 1.0)
     }
 
     /**
      * Digits from a transcript, or null if anything ambiguous is present:
      * written digits (ASCII only, as JS `\d`), spoken digit words, and the
-     * separators people say or a transcriber writes between groups.
+     * separators people say or a transcriber writes between groups. A lead-in
+     * such as "it's" or "my phone number is" is removed first.
      */
     private fun digitsFrom(raw: String, lang: String = "en", i18n: I18n? = null): String? {
-        val s = clean(raw, lang, i18n)
+        var s = clean(raw, lang, i18n)
+        if (lang == "en") {
+            repeat(2) { s = s.replaceFirst(DIGIT_LEAD, "") }
+        }
+        s = s
             .replace(js("[.,!?]+"), " ")
             .replace(js("[-–—()+]"), " ")
             .replace(js("\\bdash\\b|\\bhyphen\\b|\\band\\b"), " ")
@@ -346,9 +372,11 @@ object Parse {
         return if (out.isEmpty()) null else out.toString()
     }
 
+    /** A ZIP code, as whatever clean digits were said; normalize() checks the length. */
     private fun parseZip(raw: String, lang: String = "en", i18n: I18n? = null): ParsedValue? {
         val digits = digitsFrom(raw, lang, i18n) ?: return null
-        return if (digits.length == 5 || digits.length == 9) ParsedValue(digits, 1.0) else null
+        // normalize() enforces five or nine digits and says so.
+        return ParsedValue(digits, 1.0)
     }
 
     // -- email -----------------------------------------------------------------

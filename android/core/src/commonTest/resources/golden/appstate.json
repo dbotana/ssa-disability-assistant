@@ -46,7 +46,9 @@
           "text": false,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": false,
+          "skip": false
         },
         "exportList": [
           "ssa"
@@ -85,6 +87,99 @@
           "progressText": [
             {
               "text": "14% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "a changed yes or no drops and re-asks its questions",
+      "uiState": {
+        "panel": "interview",
+        "sectionLabel": "Section 2 of 19 — Who is filling out this application",
+        "questionText": "What is your name, or the name of your agency?",
+        "hintText": "",
+        "statusText": "Recorded: no",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "9% done",
+        "reviewIntro": "",
+        "answers": {
+          "forms": "ds",
+          "for_self": false
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "text",
+        "focus": null,
+        "section": {
+          "section": "ds_helper",
+          "sectionTitle": "Who is filling out this application",
+          "sectionNumber": 2,
+          "sectionCount": 19,
+          "answered": 2,
+          "remaining": 86,
+          "total": 88,
+          "percent": 9,
+          "rawPercent": 2,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number?",
+        "controls": {
+          "talk": true,
+          "text": true,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": true,
+          "skip": true
+        },
+        "exportList": [
+          "ds"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "What is your name, or the name of your agency?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: no",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Section 2 of 19 — Who is filling out this application",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "9% done",
               "lang": "en"
             }
           ]
@@ -147,7 +242,9 @@
               "value": "both",
               "label": "Les deux formulaires"
             }
-          ]
+          ],
+          "back": false,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -237,7 +334,9 @@
           "text": false,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": false,
+          "skip": false
         },
         "exportList": [
           "ssa"
@@ -330,7 +429,9 @@
           "text": false,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": false,
+          "skip": false
         },
         "exportList": [
           "ssa"
@@ -431,7 +532,9 @@
               "value": "both",
               "label": "Both forms"
             }
-          ]
+          ],
+          "back": false,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -525,7 +628,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -622,7 +727,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -713,7 +820,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -803,7 +912,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -842,6 +953,106 @@
           "progressText": [
             {
               "text": "1% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "digit lead-ins, seven digits and an extension, by voice",
+      "uiState": {
+        "panel": "interview",
+        "sectionLabel": "Section 2 of 19 — Who is filling out this application",
+        "questionText": "What is your email address?",
+        "hintText": "You can say it like john dot smith at gmail dot com, or say skip.",
+        "statusText": "Recorded: 2 0 7, 5 5 5, 0 1 9 9",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "10% done",
+        "reviewIntro": "",
+        "answers": {
+          "forms": "ds",
+          "for_self": false,
+          "helper_name": "Grace Hopper",
+          "helper_address": "12 Main Street",
+          "helper_city": "Portland",
+          "helper_county": "Cumberland",
+          "helper_zip": "04101",
+          "helper_phone": "2075550142",
+          "helper_fax": "2075550199"
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": null,
+        "section": {
+          "section": "ds_helper",
+          "sectionTitle": "Who is filling out this application",
+          "sectionNumber": 2,
+          "sectionCount": 19,
+          "answered": 9,
+          "remaining": 79,
+          "total": 88,
+          "percent": 10,
+          "rawPercent": 10,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number?",
+        "controls": {
+          "talk": true,
+          "text": true,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": true,
+          "skip": true
+        },
+        "exportList": [
+          "ds"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "What is your email address?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "You can say it like john dot smith at gmail dot com, or say skip.",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: 2 0 7, 5 5 5, 0 1 9 9",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Section 2 of 19 — Who is filling out this application",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "10% done",
               "lang": "en"
             }
           ]
@@ -1002,7 +1213,9 @@
           "text": false,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": false,
+          "skip": false
         },
         "exportList": [
           "ssa"
@@ -1331,7 +1544,6 @@
           "has_iq_test": true,
           "has_other_assessments": true,
           "eating_level": "A",
-          "eating_explain": "Needs practice with eating",
           "dressing_level": "C",
           "dressing_explain": "Needs practice with dressing",
           "toileting_level": "C",
@@ -1408,7 +1620,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa",
@@ -1448,6 +1662,101 @@
           "progressText": [
             {
               "text": "100% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "the skipped questions are offered before review",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Skipped question 2 of 2",
+        "questionText": "What is your date of birth? Say the month, the day, and then the year.",
+        "hintText": "Say the month, then the day, then the year. For example, March fourteenth, nineteen seventy nine.",
+        "statusText": "Recorded: Ada",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "6% done",
+        "reviewIntro": "Your answers are ready. 8 required answers are still blank: What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "answers": {
+          "forms": "ssa",
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "date_of_birth": null
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "text",
+        "focus": "fix",
+        "section": {
+          "section": "identity",
+          "sectionTitle": "Basic information about you",
+          "sectionNumber": 2,
+          "sectionCount": 20,
+          "answered": 4,
+          "remaining": 67,
+          "total": 71,
+          "percent": 6,
+          "rawPercent": 6,
+          "secondsRemaining": null
+        },
+        "missing": "What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "What is your date of birth? Say the month, the day, and then the year.",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "Say the month, then the day, then the year. For example, March fourteenth, nineteen seventy nine.",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: Ada",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Skipped question 2 of 2",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "Your answers are ready. 8 required answers are still blank: What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "6% done",
               "lang": "en"
             }
           ]
@@ -1499,7 +1808,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ds"
@@ -1596,7 +1907,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -1689,7 +2002,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"
@@ -1780,7 +2095,9 @@
           "text": true,
           "yes": false,
           "no": false,
-          "options": []
+          "options": [],
+          "back": true,
+          "skip": true
         },
         "exportList": [
           "ssa"

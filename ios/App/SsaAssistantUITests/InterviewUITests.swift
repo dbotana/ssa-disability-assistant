@@ -48,6 +48,32 @@ final class InterviewUITests: XCTestCase {
         XCTAssertTrue(kit.waitForExistence(timeout: 120), "the form question did not appear")
         kit.tap()
 
+        // On-screen Back and Skip are the spoken commands. Skip leaves the
+        // first name blank and moves on; Back returns and discards the skip,
+        // so the typed answers below land exactly as before.
+        let skip = app.buttons["Skip this — leave it blank and move on"]
+        let goBack = app.buttons["Go back — return to the previous question"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 30), "the Skip button did not appear")
+        XCTAssertTrue(goBack.exists, "the Go back button is missing")
+        var skipSwipes = 0
+        while !skip.isHittable && skipSwipes < 5 {
+            app.swipeUp()
+            skipSwipes += 1
+        }
+        skip.tap()
+        let lastName = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "What is your legal last name")).firstMatch
+        XCTAssertTrue(lastName.waitForExistence(timeout: 30), "the question after Skip did not appear")
+        var backSwipes = 0
+        while !goBack.isHittable && backSwipes < 5 {
+            app.swipeUp()
+            backSwipes += 1
+        }
+        goBack.tap()
+        let firstName = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "What is your legal first name")).firstMatch
+        XCTAssertTrue(firstName.waitForExistence(timeout: 30), "the question after Go back did not appear")
+
         // Three typed answers. The field's content description is the
         // catalogue's "Your answer"; Send submits it.
         // Compose joins the field's placeholder to its description, so the

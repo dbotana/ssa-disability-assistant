@@ -1,0 +1,42 @@
+# Ordinary speech around a number: a lead-in such as "it's" or "my zip code
+# is" is stripped, seven phone digits are parsed but re-asked for the area
+# code, and a spoken extension is dropped.
+scenario: digit lead-ins, seven digits and an extension, by voice
+steps:
+  - start:
+      mode: voice
+      confirm: false
+  - say: developmental services
+  - say: "no"
+  - say: Grace Hopper
+  - say: 12 Main Street
+  - say: Portland
+  - say: Cumberland
+
+  - say: my zip code is oh four one oh one
+  - expect:
+      question: "phone number"
+      answers:
+        helper_zip: "04101"
+
+  - say: "It's 207-555-0142."
+  - expect:
+      question: "fax number"
+      answers:
+        helper_phone: "2075550142"
+
+  # Seven digits: the digit gate lets it through so normalize() can ask for
+  # the area code by name.
+  - say: 555-0142
+  - expect:
+      question: "fax number"
+      spoken: "ten digit phone number"
+      answers:
+        helper_fax: null
+
+  # A volunteered extension is not part of the number, and is dropped.
+  - say: "207-555-0199, extension 12"
+  - expect:
+      question: "email"
+      answers:
+        helper_fax: "2075550199"

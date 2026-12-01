@@ -57,6 +57,18 @@ class InterviewUiTest {
         waitFor(kit, 120_000, "the form choice")
         compose.onNode(kit).performClick()
 
+        // On-screen Back and Skip are the spoken commands. Skip leaves the
+        // first name blank and moves on; Back returns and discards the skip,
+        // so the typed answers below land exactly as before.
+        val skip = hasContentDescription("Skip this — leave it blank and move on")
+        val back = hasContentDescription("Go back — return to the previous question")
+        waitFor(skip, 30_000, "the Skip button")
+        check(compose.exists(back)) { "the Go back button is missing" }
+        compose.onNode(skip).performScrollTo().performClick()
+        waitFor(hasText("legal last name", substring = true), 30_000, "the question after Skip")
+        compose.onNode(back).performScrollTo().performClick()
+        waitFor(hasText("legal first name", substring = true), 30_000, "the question after Go back")
+
         val field = hasContentDescription("Your answer", substring = true) and hasSetTextAction()
         val send = hasContentDescription("Send answer")
         val yes = hasContentDescription("Yes")

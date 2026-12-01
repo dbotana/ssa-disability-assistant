@@ -1,0 +1,37 @@
+# The end-of-interview pass: questions skipped with nothing entered are
+# offered once before Review. Answering one moves to the next; skipping one
+# again leaves it blank for Review's "still blank" list.
+scenario: the skipped questions are offered before review
+steps:
+  - start:
+      mode: text
+      confirm: false
+  - type: starter kit
+
+  - command: skip
+  - type: Lovelace
+  - command: skip
+  - expect:
+      question: "city were you born"
+
+  - finish: true
+  - expect:
+      question: "legal first name"
+      spoken: "You skipped 2 questions"
+      panel: interview
+
+  - type: Ada
+  - expect:
+      question: "date of birth"
+      spoken: "next one you skipped"
+      answers:
+        first_name: Ada
+
+  - command: skip
+  - expect:
+      panel: review
+      missing: "date of birth"
+      answers:
+        first_name: Ada
+        last_name: Lovelace
+        date_of_birth: null

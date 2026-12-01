@@ -1614,7 +1614,7 @@ reference phone". Debug build, after the AGP 9.1 move.
 - [ ] **Owner's spoken test (block B), sections 1–4 of 20:** name, SSN and birth date worked by
       voice. The medical provider's address and phone number often did not. Nothing crashed, and
       logcat had no error from the app. Likely causes, in order:
-  - [ ] **The phone parser rejects ordinary speech.** `parsePhone` (`src/parse.js`) accepts only
+  - [x] **The phone parser rejects ordinary speech.** `parsePhone` (`src/parse.js`) accepts only
         digits, digit words and "dash"/"hyphen"/"and", with exactly 10 digits (or 11 starting with
         1). Any other word rejects the answer, and the voice path answers "unsure" and asks again.
         Checked against the JS parser:
@@ -1628,6 +1628,14 @@ reference phone". Debug build, after the AGP 9.1 move.
         "area code". Decide what to do with 7-digit numbers and extensions (ask for the area code?
         drop the extension?). Then regenerate the goldens and port the change. The same rule
         covers `zip`, `routing` and `account`.
+        **Done, 2026-11-30 (GitHub issue item 3).** `DIGIT_LEAD` in `digitsFrom` strips the
+        lead-in in English for every digit type; `parsePhone` also drops a spoken extension
+        (`", extension 12"`, `"ext. 12"`, `"x12"`). `parsePhone` and `parseZip` no longer check the
+        length: `normalize()` does, with its existing message. A seven-digit number is therefore
+        parsed and then re-asked for the area code, never padded; the voice digit gate lets exactly
+        seven phone digits through so the useful message is spoken. A four-digit zip now reaches
+        `normalize()` and hears "A zip code has five digits." Extensions are dropped because
+        neither form has a field for one. English only, as the deferred French/Lingala case says.
   - [ ] **A slight finger drift ends a held Talk.** `UiRoot.kt:59` wraps the screen in
         `verticalScroll`. When a hold drifts past touch slop, the scroll container takes over
         the gesture. `detectTapGestures` then reports the press as cancelled, and `TalkButton`
@@ -1745,23 +1753,110 @@ Back button closed the app, and all progress was lost.
   Review (`TurnController` commands; `src/turn.js` keys B, S and W).
 
 **What is missing:**
-- [ ] **On-screen Back and Skip controls on the Interview screen**, named for TalkBack and
+- [x] **On-screen Back and Skip controls on the Interview screen**, named for TalkBack and
       VoiceOver. Today these exist only as spoken or typed commands, which a user has to know
       about.
+      **Done, 2026-11-30 (GitHub issue item 4).** Two buttons after the answer field, each with
+      its content description as the only spoken name (the visible text is cleared from the
+      merged semantics). They run the existing `back` and `skip` commands; Back is enabled only
+      when there is history, and both appear whenever the interview takes input. The same two
+      steps are in the Android and iOS UI tests.
 - [ ] **The system Back button and the back gesture must not close the app.** On Android,
       `MainActivity` has no `OnBackPressedCallback` or `BackHandler`, so Back finishes the
       activity and the interview is gone. Back should mean "previous question" during the
       interview, and "previous screen" on Review and Export. Leaving the app should need a clear,
       confirmed "Save and quit". iOS has no Back button, but its escape gesture (two-finger Z with
       VoiceOver) needs the same rule.
-- [ ] **Changing a yes/no answer** should re-ask the questions that depend on it (`askIf`), and
+- [x] **Changing a yes/no answer** should re-ask the questions that depend on it (`askIf`), and
       drop or keep answers that no longer apply. The engine already decides what to ask; check
       that changing a branch answer updates both forms correctly, with a turn scenario for it.
-- [ ] **The end-of-interview pass over skipped questions.** The engine knows what was skipped,
+      **Done, 2026-11-30.** `engine.setAnswer()` now ends with `pruneInactive()`, which drops any
+      answer, or loop-item field, whose own `askIf` is now false (repeating until nothing changes).
+      Form gating is not a reason to prune: answers kept by the section's `forms` list, and by an
+      `askIf` of `{ form: … }` (including one nested under `and`, `or` or `not`), are left in
+      place, so choosing a form again loses nothing. `conditions`/`jobs` survive "both" → "ds",
+      and `marital_status`/`ds_jobs` survive "ds" → "both"; `tests/engine-walk.js` and
+      `EngineBranchTest` pin both directions.
+      After a correction that opens an earlier question nobody has answered, the turn re-walks in
+      catch-up mode and asks it with the note "That change adds some questions. Here is the
+      first." `back()` passes over history entries whose node a change switched off.
+      `changed-branch-answer.yaml` and `tests/form-fill.js` pin both forms and the re-ask.
+- [x] **The end-of-interview pass over skipped questions.** The engine knows what was skipped,
       but the turn does not walk the user through it before Review. JS first, then a turn
       scenario, then the port.
+      **Done, 2026-11-30.** After the withheld numbers, `finishInterview()` offers each question
+      that is still exactly blank and still active, in schema order, through the correction
+      machinery. `skip` keeps it blank and moves on, `back` re-offers the previous one, `finish`
+      goes straight to Review, and repeat/help/where/readback/save-quit keep the pass open.
+      `skipped-questions-pass.yaml` pins it, and `EngineBranchTest` pins `skippedTargets()`.
 - [ ] Review already lists every answer. Each one should be selectable, and a TalkBack or
       VoiceOver double-tap should reopen that question.
+
+**Run record (items 3 and 4, 2026-11-30):**
+
+```sh
+for f in tests/*.js; do node "$f"; done                    # all pass (28 files)
+node tools/smoke.mjs                                       # Smoke test passed.
+TZ=UTC node tools/golden/index.mjs                         # regenerated; second run left git status unchanged
+node tools/export-schema.mjs                               # wrote tools/schema.json; second run unchanged
+DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs
+#   fails against HEAD as expected: only appstate.json, i18n.json, parse.json,
+#   speech.json, turn.json and tools/schema.json differ, because the change is not committed yet.
+shasum -a 256 tools/schema.json android/core/src/commonMain/resources/golden/metrics.json \
+  android/core/src/commonMain/resources/golden/templateManifest.json
+#   schema.json 10ba251b…; metrics.json and templateManifest.json unchanged, so only the
+#   schema.json line was re-pinned in ios/App/SsaResources.SHA256SUMS.
+TZ=UTC ./gradlew :core:jvmTest                             # BUILD SUCCESSFUL, including EngineBranchTest
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata     # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#                                                          # BUILD SUCCESSFUL
+TZ=UTC ./gradlew :app:assembleDebug                        # BUILD SUCCESSFUL
+./tools/audit-permissions.sh …                             # permission audit clean (4 artifacts)
+./tools/audit-native.sh …                                  # native audit clean (6 libraries in 1 APKs)
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   4/4 passed on the rerun (typedInterviewThenOneExport included). The first run had one
+#   transient failure, AppModelsTest.theSpokenVoiceIsOffline: "no offline English voice on
+#   this device"; nothing in this change touches TTS choice.
+ANDROID_SERIAL=R3CW50LGK6D TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   4/4 passed. The first attempt failed because the phone was asleep and locked
+#   ("Setup did not appear within 20000 ms", no compose hierarchies); after
+#   `adb shell input keyevent KEYCODE_WAKEUP` and `adb shell wm dismiss-keyguard` it passed.
+./gradlew :ui:assembleSsaCoreDebugXCFramework              # BUILD SUCCESSFUL
+xcodebuild test -scheme CoreCrypto-Package …               # ** TEST SUCCEEDED **
+xcodebuild test -project SsaAssistant.xcodeproj …          # ** TEST SUCCEEDED **, including
+#   testTypedInterviewThenOneExport with the Skip and Back steps (147.8 s).
+```
+
+**Revision 1 (form-gated pruning), 2026-11-30:** a review found that `pruneInactive()` deleted
+answers gated by `askIf: { form: … }` when the form choice changed. It now skips any rule that
+mentions `form`, directly or under `and`/`or`/`not`, in JS and Kotlin. Commands run:
+
+```sh
+node tests/engine-walk.js                    # All engine checks passed.
+node --input-type=module -e "… probe …"      # conditions/jobs present: true true; the second
+#                                              object kept marital_status and ds_jobs.
+TZ=UTC node tools/golden/index.mjs           # twice; second run left git status unchanged
+node tools/export-schema.mjs                 # twice; tools/schema.json hash still 10ba251b…,
+#                                              so ios/App/SsaResources.SHA256SUMS needed no re-pin
+node tests/vendor-integrity.js               # vendor-integrity: all checks passed
+node tests/turn-scenarios.js                 # turn scenarios: all passed
+TZ=UTC ./gradlew :core:jvmTest               # BUILD SUCCESSFUL; EngineBranchTest 7/7
+for f in tests/*.js; do node "$f"; done      # all pass (28 files)
+node tools/smoke.mjs                         # Smoke test passed.
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#                                            # BUILD SUCCESSFUL
+TZ=UTC ./gradlew :app:assembleDebug          # BUILD SUCCESSFUL
+./tools/audit-permissions.sh …               # permission audit clean (4 artifacts)
+./tools/audit-native.sh …                    # native audit clean (6 libraries in 1 APKs)
+ANDROID_SERIAL=emulator-5554 …connectedDebugAndroidTest   # 4/4 passed
+./gradlew :ui:assembleSsaCoreDebugXCFramework             # BUILD SUCCESSFUL
+xcodebuild test -scheme CoreCrypto-Package …              # ** TEST SUCCEEDED **
+xcodebuild test -project SsaAssistant.xcodeproj …         # ** TEST SUCCEEDED ** (147.4 s)
+```
+
+No golden moved in this revision, so the connected tests were not required to rerun. The Galaxy
+S22 (`R3CW50LGK6D`) was no longer attached (`adb devices` listed only `emulator-5554`), so its
+4/4 run stands from the implementation pass above and could not be repeated here.
 
 ## Important feature: keep progress when the app is left or paused (owner, 2026-11-30)
 

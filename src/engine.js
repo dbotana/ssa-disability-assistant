@@ -404,7 +404,10 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
 
   /** Step back to the previous question, discarding its answer. */
   function back() {
-    const prev = state.history.pop();
+    // History entries can point at a node a changed answer has since
+    // switched off; those are not questions any more, so pass over them.
+    let prev = state.history.pop();
+    while (prev && prev.node < nodes.length && !active(nodes[prev.node])) prev = state.history.pop();
     if (!prev) return current();
     state.cursor = prev;
     const q = current();
@@ -511,6 +514,7 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       const items = state.answers[loopId];
       if (!Array.isArray(items) || !items[loopIndex]) return false;
       items[loopIndex][questionId] = value;
+      pruneInactive();
       return true;
     }
     const node = nodes.find(n => n.id === questionId && n.type !== 'loop');
@@ -519,7 +523,96 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
     // A corrected answer may re-open questions an askIf had closed off.
     const idx = state.skipped.indexOf(questionId);
     if (idx >= 0 && value != null && value !== '') state.skipped.splice(idx, 1);
+    pruneInactive();
     return true;
+  }
+
+  /**
+   * Drop answers whose own askIf no longer holds, after a changed answer.
+   * Rules that mention the form choice are exempt: an answer from a form that
+   * was un-chosen is kept, so choosing it again loses nothing. That is both
+   * the section's `forms` list (which pruneInactive never looked at) and an
+   * askIf of `{ form: … }`.
+   */
+  const mentionsForm = r => r != null && typeof r === 'object' && ('form' in r
+    || ['and', 'or'].some(k => Array.isArray(r[k]) && r[k].some(mentionsForm))
+    || mentionsForm(r.not));
+
+  function pruneInactive() {
+    const holds = rule => {
+      try { return !!evalRule(rule, { answers: state.answers }); } catch { return true; }
+    };
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const node of nodes) {
+        if (node.askIf != null && !mentionsForm(node.askIf)
+            && node.id in state.answers && !holds(node.askIf)) {
+          delete state.answers[node.id];
+          changed = true;
+          continue;
+        }
+        if (node.type !== 'loop' || !Array.isArray(state.answers[node.id])) continue;
+        for (const item of state.answers[node.id]) {
+          if (!item) continue;
+          for (const f of node.fields) {
+            if (f.askIf != null && !mentionsForm(f.askIf) && f.id in item && !shouldAsk(f, item)) {
+              delete item[f.id];
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Is there a question behind the cursor to step back to? */
+  function canBack() {
+    return state.history.length > 0;
+  }
+
+  /** The node index of the first active question with nothing recorded. */
+  function firstGap() {
+    return firstUnanswered().node;
+  }
+
+  /** Put a cursor left on a question a change switched off onto the next one. */
+  function settleCursor() {
+    if (state.cursor.node < nodes.length && !active(nodes[state.cursor.node])) {
+      seek(state.cursor.node);
+    }
+  }
+
+  /**
+   * The questions that were skipped and are still blank, in schema order.
+   *
+   * "Skipped" is exact: the id is in `skipped`, the answer is exactly null
+   * (what skip() writes), and the question is still active. A question never
+   * reached (undefined) is not skipped, and a loop's entry prompt is never
+   * offered.
+   */
+  function skippedTargets() {
+    const out = [];
+    for (const node of nodes) {
+      if (!active(node)) continue;
+      if (node.type !== 'loop') {
+        if (state.skipped.includes(node.id) && state.answers[node.id] === null) {
+          out.push({ id: node.id, prompt: node.prompt, loopId: null, loopIndex: 0 });
+        }
+        continue;
+      }
+      const items = state.answers[node.id];
+      if (!Array.isArray(items)) continue;
+      items.forEach((item, idx) => {
+        if (!item) return;
+        for (const f of node.fields) {
+          if (state.skipped.includes(f.id) && item[f.id] === null && shouldAsk(f, item)) {
+            out.push({ id: f.id, prompt: f.prompt, loopId: node.id, loopIndex: idx });
+          }
+        }
+      });
+    }
+    return out;
   }
 
   /**
@@ -807,6 +900,10 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
     cursorSnapshot,
     restoreCursor,
     setAnswer,
+    canBack,
+    firstGap,
+    settleCursor,
+    skippedTargets,
     listItems,
     removeItem,
     progress,

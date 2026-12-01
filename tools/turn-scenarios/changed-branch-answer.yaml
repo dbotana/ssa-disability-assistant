@@ -1,0 +1,42 @@
+# Changing the yes/no that governs a block of questions: answering yes drops
+# the answers that no longer apply, and answering no again asks the questions
+# that now apply before returning to Review.
+scenario: a changed yes or no drops and re-asks its questions
+steps:
+  - start:
+      mode: text
+      confirm: false
+  - type: developmental services
+  - type: "no"
+  - type: Grace Hopper
+  - type: 12 Main Street
+  - type: Portland
+  - type: Cumberland
+  - type: "04101"
+  - type: 207-555-0142
+  - expect:
+      question: "fax number"
+
+  - command: correct
+  - type: for myself
+  - expect:
+      question: "for yourself"
+
+  - type: "yes"
+  - expect:
+      panel: review
+      answers:
+        for_self: true
+        helper_name: null
+        helper_zip: null
+        helper_phone: null
+
+  - command: correct
+  - type: for myself
+  - type: "no"
+  - expect:
+      panel: interview
+      question: "name of your agency"
+      spoken: "adds some questions"
+      answers:
+        for_self: false

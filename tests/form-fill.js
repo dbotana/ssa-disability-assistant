@@ -15,6 +15,8 @@ import { fillTemplate, buildManifest } from '../src/fill.js';
 import * as ssaKit from '../src/forms/ssa-starter-kit.js';
 import * as dsIntake from '../src/forms/ds-intake.js';
 import { toWinAnsi } from '../src/forms/common.js';
+import { createEngine } from '../src/engine.js';
+import { SECTIONS } from '../src/schema.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PDFLib = createRequire(import.meta.url)('../vendor/pdf-lib.min.js');
@@ -283,6 +285,27 @@ const DS_ONLY = await fixture('ds-only');
   const widgetDa = field.acroField.getWidgets().map(w => w.getDefaultAppearance()).filter(Boolean);
   const widgetSize = /([\d.]+)\s+Tf/.exec(widgetDa[0] ?? '')?.[1];
   eq('the widget DA matches the field DA size', widgetSize, size);
+}
+
+// A changed yes/no answer leaves no stale helper value on either form.
+{
+  const engine = createEngine(SECTIONS, {
+    answers: {
+      forms: 'both', for_self: false,
+      helper_name: 'Stale Helper', helper_phone: '2075550100'
+    }
+  });
+  engine.setAnswer('for_self', true);
+  const answers = engine.answers();
+  eq('the helper answers are gone', [answers.helper_name ?? null, answers.helper_phone ?? null], [null, null]);
+  for (const [name, mapping] of [
+    ['DS Intake', dsIntake.map(answers, { today: new Date(2026, 8, 19) })],
+    ['Starter Kit', ssaKit.map(answers)]
+  ]) {
+    const text = JSON.stringify(mapping);
+    check(`${name} holds no stale helper name`, !text.includes('Stale Helper'));
+    check(`${name} holds no stale helper phone`, !text.includes('2075550100'));
+  }
 }
 
 console.log(failures ? `\n${failures} failure(s)` : 'form-fill: all checks passed');

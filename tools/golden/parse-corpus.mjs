@@ -52,12 +52,28 @@ export const VALUE_CASES = [
   { type: 'ssn', input: 'five five five oh one two three four', value: '55501234' },
   { type: 'routing', input: 'nine eight seven six five four three two one', value: '987654321' },
   { type: 'account', input: '4321', value: '4321' },
+  // Lead-ins apply to every digit type, SSN included.
+  { type: 'ssn', input: "it's 123 45 6789", value: '123456789' },
+  { type: 'routing', input: 'My routing number is 123 456 789', value: '123456789' },
+  { type: 'account', input: 'My account number is 4321', value: '4321' },
 
   // -- phone
   { type: 'phone', input: '5551234567', value: '5551234567' },
   { type: 'phone', input: '555 123 4567', value: '5551234567' },
   { type: 'phone', input: '(555) 123-4567', value: '5551234567' },
   { type: 'phone', input: 'five five five one two three four five six seven', value: '5551234567' },
+  // Ordinary lead-ins in front of a spoken number.
+  { type: 'phone', input: "It's 207-555-0142.", value: '2075550142' },
+  { type: 'phone', input: 'My number is 207-555-0142.', value: '2075550142' },
+  { type: 'phone', input: 'The phone number is 207-555-0142.', value: '2075550142' },
+  { type: 'phone', input: 'Area code 207, 555-0142.', value: '2075550142' },
+  { type: 'phone', input: "It's area code 207, 555-0142.", value: '2075550142' },
+  { type: 'phone', input: 'you can reach me at 555 123 4567', value: '5551234567' },
+  // An extension is dropped: neither form has a field for one.
+  { type: 'phone', input: '207-555-0142, extension 12', value: '2075550142' },
+  { type: 'phone', input: '207-555-0142 x12', value: '2075550142' },
+  // Seven digits parse; normalize() then asks for the area code.
+  { type: 'phone', input: '555-0142', value: '5550142' },
 
   // -- dates
   { type: 'date', input: '1979-03-14', value: '1979-03-14' },
@@ -178,6 +194,10 @@ export const VALUE_CASES = [
   { type: 'zip', input: '04101', value: '04101' },
   { type: 'zip', input: 'oh four one oh one', value: '04101' },
   { type: 'zip', input: '04101-1234', value: '041011234' },
+  { type: 'zip', input: 'My zip code is oh four one oh one', value: '04101' },
+  { type: 'zip', input: 'my zip is 04101', value: '04101' },
+  // Four digits parse; normalize() then asks for five.
+  { type: 'zip', input: '4101', value: '4101' },
   { type: 'email', input: 'Jane.Doe@Example.com', value: 'jane.doe@example.com' },
   { type: 'email', input: 'jane dot doe at example dot com', value: 'jane.doe@example.com' }
 ];
@@ -210,7 +230,6 @@ export const DEFER_CASES = [
   { type: 'ssn', input: 'I do not remember' },
   { type: 'ssn', input: 'it starts with 123' },
   { type: 'account', input: 'the one ending in 4321' },
-  { type: 'phone', input: 'you can reach me at 555 123 4567' },
   { type: 'date', input: 'February thirtieth nineteen ninety' },
   { type: 'date', input: 'March fourteenth two thousand ninety nine' },
   { type: 'date', input: 'sometime in the eighties' },
@@ -264,7 +283,6 @@ export const DEFER_CASES = [
   { type: 'choice', input: 'a little help sometimes', optionsKey: 'eating_level' },
   { type: 'choice', input: 'supervision or training', optionsKey: 'eating_level' },
   { type: 'choice', input: "doesn't need supervision", optionsKey: 'eating_level' },
-  { type: 'zip', input: '4101' },
   { type: 'zip', input: 'Portland' },
   { type: 'email', input: 'jane at the office' },
   { type: 'email', input: 'I do not have one' }

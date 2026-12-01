@@ -34,7 +34,9 @@ export function createAppController(ports) {
         text: live,
         yes: s.readbackOpen,
         no: s.readbackOpen,
-        options: s.starting ? [] : (q?.options ?? []).map(o => ({ value: o.value, label: i18n.translate(o.label, screen) }))
+        options: s.starting ? [] : (q?.options ?? []).map(o => ({ value: o.value, label: i18n.translate(o.label, screen) })),
+        back: live && turn.canBack(),
+        skip: live
       },
       exportList: [...formsOf(s.answers)],
       runs: {

@@ -337,9 +337,20 @@ class Engine(
     /** Step back to the previous question, discarding its answer. */
     fun back(): Question? {
         val history = state["history"] as Json.Arr
-        if (history.items.isEmpty()) return current()
-        val prev = history.items.removeAt(history.items.size - 1) as? Json.Obj
-            ?: return current()
+        // History entries can point at a node a changed answer has since
+        // switched off; those are not questions any more, so pass over them.
+        var prev = if (history.items.isEmpty()) null
+        else history.items.removeAt(history.items.size - 1) as? Json.Obj
+        while (prev != null) {
+            val nodeIndex = (prev["node"] as? Json.Num)?.value?.toInt() ?: 0
+            if (nodeIndex < nodes.size && !active(nodes[nodeIndex])) {
+                prev = if (history.items.isEmpty()) null
+                else history.items.removeAt(history.items.size - 1) as? Json.Obj
+            } else {
+                break
+            }
+        }
+        if (prev == null) return current()
         state["cursor"] = prev
         val q = current()
         if (q != null) {
@@ -418,6 +429,7 @@ class Engine(
             val items = answersObj[loopId] as? Json.Arr ?: return false
             val item = items.items.getOrNull(loopIndex) as? Json.Obj ?: return false
             item[questionId] = Json.of(value)
+            pruneInactive()
             return true
         }
         val node = nodes.firstOrNull { n -> n.id == questionId && n.type != "loop" } ?: return false
@@ -425,7 +437,109 @@ class Engine(
         val skipped = state["skipped"] as Json.Arr
         val idx = skipped.items.indexOfFirst { (it as? Json.Str)?.value == questionId }
         if (idx >= 0 && value != null && value != "") skipped.items.removeAt(idx)
+        pruneInactive()
         return true
+    }
+
+    /**
+     * Drop answers whose own askIf no longer holds, after a changed answer.
+     * Rules that mention the form choice are exempt: an answer from a form
+     * that was un-chosen is kept, so choosing it again loses nothing. That is
+     * both the section's `forms` list (which pruneInactive never looked at)
+     * and an askIf of `{ form: … }`.
+     */
+    private fun mentionsForm(rule: Json?): Boolean {
+        if (rule == null || rule === Json.Null) return false
+        val obj = rule.asObject() ?: return false
+        if (obj.entries.containsKey("form")) return true
+        for (key in listOf("and", "or")) {
+            val items = obj[key]?.asArray()?.items ?: continue
+            if (items.any { mentionsForm(it) }) return true
+        }
+        return mentionsForm(obj["not"])
+    }
+
+    private fun pruneInactive() {
+        fun holds(rule: Json): Boolean = try {
+            evalRule(rule, answersObj, null)
+        } catch (e: Exception) {
+            true
+        }
+        var changed = true
+        while (changed) {
+            changed = false
+            for (node in nodes) {
+                val id = node.id ?: continue
+                val askIf = node.askIf
+                if (askIf != null && !mentionsForm(askIf)
+                    && answersObj.entries.containsKey(id) && !holds(askIf)
+                ) {
+                    answersObj.entries.remove(id)
+                    changed = true
+                    continue
+                }
+                if (node.type != "loop") continue
+                val items = answersObj[id] as? Json.Arr ?: continue
+                for (rawItem in items.items) {
+                    val item = rawItem as? Json.Obj ?: continue
+                    for (f in node.fields ?: emptyList()) {
+                        val fid = f["id"]?.asString() ?: continue
+                        val fieldAskIf = f["askIf"] ?: continue
+                        if (mentionsForm(fieldAskIf)) continue
+                        if (item.entries.containsKey(fid) && !shouldAsk(f, item)) {
+                            item.entries.remove(fid)
+                            changed = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Is there a question behind the cursor to step back to? */
+    fun canBack(): Boolean = (state["history"] as Json.Arr).items.isNotEmpty()
+
+    /** The node index of the first active question with nothing recorded. */
+    fun firstGap(): Int = firstUnanswered().node
+
+    /** Put a cursor left on a question a change switched off onto the next one. */
+    fun settleCursor() {
+        val index = cursorNode()
+        if (index < nodes.size && !active(nodes[index])) seek(index)
+    }
+
+    /**
+     * The questions that were skipped and are still blank, in schema order.
+     *
+     * "Skipped" is exact: the id is in `skipped`, the answer is exactly null
+     * (what skip() writes), and the question is still active. A question never
+     * reached is not skipped, and a loop's entry prompt is never offered.
+     */
+    fun skippedTargets(): List<Missing> {
+        val out = mutableListOf<Missing>()
+        val skipped = state["skipped"] as Json.Arr
+        fun isSkipped(id: String?): Boolean =
+            id != null && skipped.items.any { (it as? Json.Str)?.value == id }
+        for (node in nodes) {
+            if (!active(node)) continue
+            if (node.type != "loop") {
+                if (isSkipped(node.id) && answersObj[node.id] === Json.Null) {
+                    out.add(Missing(node.id!!, node.prompt, null, 0))
+                }
+                continue
+            }
+            val items = answersObj[node.id] as? Json.Arr ?: continue
+            items.items.forEachIndexed { idx, raw ->
+                val item = raw as? Json.Obj ?: return@forEachIndexed
+                for (f in node.fields ?: emptyList()) {
+                    val fid = f["id"]?.asString() ?: continue
+                    if (isSkipped(fid) && item[fid] === Json.Null && shouldAsk(f, item)) {
+                        out.add(Missing(fid, f["prompt"]?.asString(), node.id, idx))
+                    }
+                }
+            }
+        }
+        return out
     }
 
     data class ListedItem(

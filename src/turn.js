@@ -142,6 +142,9 @@ export function createTurnController(ports) {
   let awaitingFieldName = false;
 
   let withheld = [];               // [{ id, loopId?, loopIndex?, idle? }]
+  // The end-of-interview pass over skipped questions, when one is running:
+  // { targets: [correct.buildTargets() entries], index }.
+  let revisit = null;
   let lastSpoken = '';
   let lastSegments = [];
   let lastSection = null;
@@ -250,7 +253,9 @@ export function createTurnController(ports) {
     if (!q) return null;
 
     const segments = [];
-    if (correcting) {
+    if (revisit) {
+      sectionLabel = msg('skipped_pass_label', { number: revisit.index + 1, count: revisit.targets.length }, 'screen');
+    } else if (correcting) {
       sectionLabel = msg('changing_answer', { section: screen(q.sectionTitle) }, 'screen');
     } else if (adding) {
       sectionLabel = msg('adding_item', {
@@ -347,6 +352,7 @@ export function createTurnController(ports) {
     // throw the saved list away, and a resumed session would never ask for
     // the Social Security and bank numbers again.
     withheld = (withheldFrom ?? saved?.withheld ?? []).filter(w => !isAnswered(w));
+    revisit = null;
     if (saved) saveSession();
     panel = 'interview';
     lastInputWasText = mode === 'text';
@@ -511,7 +517,11 @@ export function createTurnController(ports) {
 
   function digitsSurviveNormalize(question, transcript) {
     const local = parse(question, transcript);
-    return !!local && !normalize(local, question).needsClarification;
+    if (!local) return false;
+    // Seven digits is a phone number without its area code: let normalize()
+    // ask for it by name rather than "not sure I heard that".
+    if (question.type === 'phone' && /^\d{7}$/.test(String(local.value))) return true;
+    return !normalize(local, question).needsClarification;
   }
 
   /**
@@ -738,6 +748,13 @@ export function createTurnController(ports) {
 
     pending = null;
 
+    if (revisit) {
+      if (cmd === 'skip') { await advanceRevisit(); return; }
+      if (cmd === 'back') { await askRevisit(Math.max(0, revisit.index - 1)); return; }
+      if (cmd === 'finish') { revisit = null; clearCorrectionState(); await goToReview(); return; }
+      if (!KEEPS_CORRECTION.has(cmd)) revisit = null;
+    }
+
     if (correcting && (cmd === 'back' || cmd === 'skip')) {
       await returnToReview(sayPair(say.UNCHANGED));
       return;
@@ -803,6 +820,7 @@ export function createTurnController(ports) {
         engine.reset();
         store.clearState();
         withheld = [];
+        revisit = null;
         await speech.speak(out(say.STARTING_OVER), { lang: outputLang() });
         await askCurrent({ announceSection: true });
         return;
@@ -1090,8 +1108,10 @@ export function createTurnController(ports) {
 
   function finishCorrection(value) {
     const { target: t, restore } = correcting;
+    const gapBefore = engine.firstGap();
     const ok = engine.setAnswer(t.id, value, { loopId: t.loopId ?? null, loopIndex: t.loopIndex ?? 0 });
     engine.restoreCursor(restore);
+    engine.settleCursor();
     correcting = null;
     pending = null;
 
@@ -1102,6 +1122,21 @@ export function createTurnController(ports) {
         clearCorrectionState();
         speech.speak(out(say.FORMS_CHANGED), { lang: outputLang() });
         askCurrent({ announceSection: true });
+        return;
+      }
+    }
+
+    // A changed answer that opens questions nobody has answered yet: ask them
+    // now, rather than sending the user back to Review with a blank behind
+    // them the forward walk will never reach again.
+    if (ok && t.id !== 'forms' && engine.firstGap() < gapBefore) {
+      const next = engine.rewalk();
+      saveSession();
+      if (next) {
+        revisit = null;
+        clearCorrectionState();
+        panel = 'interview';
+        askCurrent({ announceSection: true, prefix: msg('branch_opened') });
         return;
       }
     }
@@ -1119,6 +1154,7 @@ export function createTurnController(ports) {
   }
 
   async function returnToReview(note, { about = null } = {}) {
+    if (revisit) { await advanceRevisit(); return; }
     const spokenNote = typeof note === 'string' ? note : note?.spoken ?? '';
     const screenNote = typeof note === 'string' ? note : note?.shown ?? spokenNote;
 
@@ -1153,8 +1189,67 @@ export function createTurnController(ports) {
 
   // -- finishing ---------------------------------------------------------------------
 
+  /** Key a buildTargets()/skippedTargets() entry by its field and location. */
+  const keyOf = t => `${t.loopId ?? ''}\u0000${t.loopIndex ?? 0}\u0000${t.id}`;
+
+  /**
+   * The skipped questions still blank, in schema order, as full correction
+   * targets. "Skipped" is the engine's exact rule (see skippedTargets()).
+   */
+  function skippedPassTargets() {
+    const want = new Set(engine.skippedTargets().map(keyOf));
+    return correct.buildTargets(engine.answers()).filter(t => want.has(keyOf(t)));
+  }
+
+  /**
+   * Offer each skipped question once, before Review. Returns false when there
+   * is nothing to revisit, so the caller can go straight to Review.
+   */
+  async function startSkippedPass() {
+    if (revisit) return false;
+    const targets = skippedPassTargets();
+    if (!targets.length) return false;
+    revisit = { targets, index: 0 };
+    await askRevisit(0);
+    return true;
+  }
+
+  /** Put one skipped question on screen and ask it, as a correction. */
+  async function askRevisit(i) {
+    clearCorrectionState();
+    revisit.index = i;
+    const t = revisit.targets[i];
+    const restore = engine.cursorSnapshot();
+    const q = engine.jumpTo(t.id, t.loopIndex ?? 0, t.loopId ?? null);
+    if (!q) return advanceRevisit();
+    correcting = { target: t, question: q, restore };
+    panel = 'interview';
+    const prefix = revisit.targets.length === 1
+      ? msg('skipped_pass_one')
+      : i === 0
+        ? msg('skipped_pass_many', { count: revisit.targets.length })
+        : msg('skipped_pass_next');
+    await askCurrent({ prefix });
+  }
+
+  /** Move to the next skipped question, or to Review after the last. */
+  async function advanceRevisit() {
+    if (revisit.index + 1 < revisit.targets.length) {
+      return askRevisit(revisit.index + 1);
+    }
+    revisit = null;
+    clearCorrectionState();
+    return goToReview();
+  }
+
   async function finishInterview() {
     if (await askNextWithheld()) return;
+    if (await startSkippedPass()) return;
+    await goToReview();
+  }
+
+  /** Show the review screen, with what is still blank, and offer downloads. */
+  async function goToReview() {
     saveSession();
     panel = 'review';
     audio.earcon?.('done');
@@ -1235,6 +1330,7 @@ export function createTurnController(ports) {
     store.clearState();
     store.forgetKey();
     withheld = [];
+    revisit = null;
     timers.clearTimeout(idleTimer);
     engine.reset();
     audio.releaseMic?.();
@@ -1389,6 +1485,7 @@ export function createTurnController(ports) {
     exportForms,
     clearEverything,
     finishInterview,
+    canBack: () => !!engine && engine.canBack(),
     snapshot,
     displayQuestion,
     readBackOpen,

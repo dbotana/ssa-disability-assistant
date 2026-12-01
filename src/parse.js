@@ -28,6 +28,24 @@ const NO = /^(n|no|nope|nah|negative|false|incorrect|wrong|that is wrong|thats w
 /** Filler that carries no meaning and appears at the head of spoken answers. */
 const LEAD_FILLER = /^(um|uh|er|well|so|okay|ok|like|i think|i would say|let me see|hmm)\b[\s,]*/i;
 
+/**
+ * What people say in front of a number: "it's", "my phone number is",
+ * "area code", "you can reach me at". English only, digit types only.
+ * "my social is" is not here on purpose (see the defer cases).
+ */
+const DIGIT_LEAD = new RegExp(
+  '^(?:' +
+    "(?:it|that|this)(?:['’]s|\\s+is)" +
+    '|(?:my|the|our|his|her|their)\\s+(?:[a-z]+\\s+){0,3}?(?:number|phone|code|zip|digits?)\\s+(?:is|was)' +
+    '|(?:the\\s+)?area\\s+code(?:\\s+is)?' +
+    '|you\\s+can\\s+reach\\s+me\\s+at' +
+    '|call\\s+me\\s+at' +
+  ')[\\s,:;]+');
+
+/** ", extension 12" / "ext. 12" / "x12" at the end of a phone number. */
+const PHONE_EXTENSION = /\s*[,;]?\s*\b(?:extension|ext)\b\.?.*$/i;
+const PHONE_X_EXTENSION = /(\d)\s*x\s*\d+\s*$/i;
+
 const DIGIT_WORDS = {
   zero: '0', oh: '0', o: '0', naught: '0', nought: '0',
   one: '1', two: '2', three: '3', four: '4', for: '4', five: '5',
@@ -384,14 +402,13 @@ function parseSensitiveDigits(raw, lang = 'en') {
 }
 
 function parsePhone(raw, lang = 'en') {
-  const digits = digitsFrom(raw, lang);
+  const s = lang === 'en'
+    ? String(raw).replace(PHONE_EXTENSION, '').replace(PHONE_X_EXTENSION, '$1')
+    : raw;
+  const digits = digitsFrom(s, lang);
   if (digits === null) return null;
-  // Only the two lengths normalize() accepts. Anything else is as likely to
-  // be a misheard answer to a different question as a phone number, and the
-  // model gets a chance to say so.
-  if (digits.length === 10) return { value: digits, confidence: 1 };
-  if (digits.length === 11 && digits.startsWith('1')) return { value: digits, confidence: 1 };
-  return null;
+  // normalize() enforces the length and asks for the area code.
+  return { value: digits, confidence: 1 };
 }
 
 /**
@@ -399,11 +416,16 @@ function parsePhone(raw, lang = 'en') {
  *
  * Accepts written digits, spoken digit words, and the separators people say
  * out loud ("dash", "and"), plus the commas and periods a transcriber drops
- * between spoken digit groups ("9, 8, 7, …"). Rejects any other word, and
+ * between spoken digit groups ("9, 8, 7, …"). A lead-in such as "it's" or
+ * "my phone number is" is removed first. Rejects any other word, and
  * rejects the multiplier forms that have two readings.
  */
 function digitsFrom(raw, lang = 'en') {
-  let s = clean(raw, lang)
+  let s = clean(raw, lang);
+  if (lang === 'en') {
+    for (let i = 0; i < 2; i++) s = s.replace(DIGIT_LEAD, '');
+  }
+  s = s
     .replace(/[.,!?]+/g, ' ')
     .replace(/[-–—()+]/g, ' ')
     .replace(/\bdash\b|\bhyphen\b|\band\b/g, ' ');
@@ -427,11 +449,12 @@ function digitsFrom(raw, lang = 'en') {
   return out || null;
 }
 
-/** A five or nine digit ZIP code, and nothing else. */
+/** A ZIP code, as whatever clean digits were said; normalize() checks the length. */
 function parseZip(raw, lang = 'en') {
   const digits = digitsFrom(raw, lang);
   if (digits === null) return null;
-  return digits.length === 5 || digits.length === 9 ? { value: digits, confidence: 1 } : null;
+  // normalize() enforces five or nine digits and says so.
+  return { value: digits, confidence: 1 };
 }
 
 // -- email -----------------------------------------------------------------

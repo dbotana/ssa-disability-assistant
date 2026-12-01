@@ -594,6 +594,36 @@
       }
     },
     {
+      "type": "ssn",
+      "input": "it's 123 45 6789",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "123456789",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "routing",
+      "input": "My routing number is 123 456 789",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "123456789",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "account",
+      "input": "My account number is 4321",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "4321",
+        "confidence": 1
+      }
+    },
+    {
       "type": "phone",
       "input": "5551234567",
       "optionsKey": null,
@@ -630,6 +660,96 @@
       "questionKey": null,
       "result": {
         "value": "5551234567",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "It's 207-555-0142.",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "My number is 207-555-0142.",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "The phone number is 207-555-0142.",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "Area code 207, 555-0142.",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "It's area code 207, 555-0142.",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "you can reach me at 555 123 4567",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "5551234567",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "207-555-0142, extension 12",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "207-555-0142 x12",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "phone",
+      "input": "555-0142",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "5550142",
         "confidence": 1
       }
     },
@@ -1704,6 +1824,36 @@
       }
     },
     {
+      "type": "zip",
+      "input": "My zip code is oh four one oh one",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "zip",
+      "input": "my zip is 04101",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
+    },
+    {
+      "type": "zip",
+      "input": "4101",
+      "optionsKey": null,
+      "questionKey": null,
+      "result": {
+        "value": "4101",
+        "confidence": 1
+      }
+    },
+    {
       "type": "email",
       "input": "Jane.Doe@Example.com",
       "optionsKey": null,
@@ -1888,13 +2038,6 @@
     {
       "type": "account",
       "input": "the one ending in 4321",
-      "optionsKey": null,
-      "questionKey": null,
-      "result": null
-    },
-    {
-      "type": "phone",
-      "input": "you can reach me at 555 123 4567",
       "optionsKey": null,
       "questionKey": null,
       "result": null
@@ -2239,13 +2382,6 @@
       "type": "choice",
       "input": "doesn't need supervision",
       "optionsKey": "eating_level",
-      "questionKey": null,
-      "result": null
-    },
-    {
-      "type": "zip",
-      "input": "4101",
-      "optionsKey": null,
       "questionKey": null,
       "result": null
     },
@@ -13817,7 +13953,10 @@
       "loopId": null,
       "type": "zip",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "helper_zip",
@@ -13831,7 +13970,10 @@
       "loopId": null,
       "type": "zip",
       "input": "(207) 555-0142",
-      "result": null
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
     },
     {
       "id": "helper_zip",
@@ -14009,7 +14151,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "helper_phone",
@@ -14159,7 +14304,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "helper_phone",
@@ -14201,7 +14349,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "helper_fax",
@@ -14351,7 +14502,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "helper_fax",
@@ -17108,7 +17262,10 @@
       "loopId": null,
       "type": "zip",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "home_zip",
@@ -17122,7 +17279,10 @@
       "loopId": null,
       "type": "zip",
       "input": "(207) 555-0142",
-      "result": null
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
     },
     {
       "id": "home_zip",
@@ -17768,7 +17928,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "applicant_phone",
@@ -17918,7 +18081,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "applicant_phone",
@@ -20798,7 +20964,10 @@
       "loopId": null,
       "type": "zip",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "guardian_zip",
@@ -20812,7 +20981,10 @@
       "loopId": null,
       "type": "zip",
       "input": "(207) 555-0142",
-      "result": null
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
     },
     {
       "id": "guardian_zip",
@@ -20990,7 +21162,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "guardian_phone",
@@ -21140,7 +21315,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "guardian_phone",
@@ -22907,7 +23085,10 @@
       "loopId": null,
       "type": "zip",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "ec_zip",
@@ -22921,7 +23102,10 @@
       "loopId": null,
       "type": "zip",
       "input": "(207) 555-0142",
-      "result": null
+      "result": {
+        "value": "2075550142",
+        "confidence": 1
+      }
     },
     {
       "id": "ec_zip",
@@ -23099,7 +23283,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "ec_phone",
@@ -23249,7 +23436,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "ec_phone",
@@ -26669,7 +26859,10 @@
       "loopId": "providers",
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "phone",
@@ -26819,7 +27012,10 @@
       "loopId": "providers",
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "phone",
@@ -30569,7 +30765,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "ref1_phone",
@@ -30719,7 +30918,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "ref1_phone",
@@ -31028,7 +31230,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "ref2_phone",
@@ -31178,7 +31383,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "ref2_phone",
@@ -41873,7 +42081,10 @@
       "loopId": null,
       "type": "phone",
       "input": "3.5",
-      "result": null
+      "result": {
+        "value": "35",
+        "confidence": 1
+      }
     },
     {
       "id": "landlord_phone",
@@ -42023,7 +42234,10 @@
       "loopId": null,
       "type": "phone",
       "input": "04101 ",
-      "result": null
+      "result": {
+        "value": "04101",
+        "confidence": 1
+      }
     },
     {
       "id": "landlord_phone",

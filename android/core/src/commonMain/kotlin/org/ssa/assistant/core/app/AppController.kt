@@ -71,6 +71,8 @@ class AppController(
                 yes = readbackOpen,
                 no = readbackOpen,
                 options = options,
+                back = live && turn.canBack(),
+                skip = live,
             ),
             exportList = formsOf(s["answers"]?.asObject()).toList(),
             runs = buildRuns(s, screen),

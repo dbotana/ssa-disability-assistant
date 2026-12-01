@@ -76,6 +76,11 @@ export const MESSAGES = {
     + 'You can change an answer, or download your forms as they are.',
   finish_missing_many: 'Your answers are ready. {count} required answers are still blank: {prompts} '
     + 'You can change an answer, or download your forms as they are.',
+  skipped_pass_one: 'You skipped one question. Here it is again.',
+  skipped_pass_many: 'You skipped {count} questions. Here is the first.',
+  skipped_pass_next: 'Here is the next one you skipped.',
+  skipped_pass_label: 'Skipped question {number} of {count}',
+  branch_opened: 'That change adds some questions. Here is the first.',
 
   // -- withheld after a resume or the idle lock -------------------------------
   cleared_idle: 'I cleared this while the page was not in use.',

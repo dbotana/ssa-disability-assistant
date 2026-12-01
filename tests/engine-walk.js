@@ -172,6 +172,95 @@ function eq(label, actual, expected) {
   eq('skipped value is null', e.answers().first_name, null);
 }
 
+// --- 8b. A changed branch answer prunes and re-opens its questions ---------
+{
+  // A resume with helper answers already recorded, then for_self changed to
+  // yes: the helper questions no longer apply and their stale answers go.
+  const e = createEngine(SECTIONS, {
+    answers: { forms: 'ds', for_self: false, helper_name: 'Stale Helper', helper_phone: '2075550100' }
+  });
+  e.setAnswer('for_self', true);
+  const a = e.answers();
+  check('a stale helper name is pruned', !('helper_name' in a), JSON.stringify(a.helper_name));
+  check('a stale helper phone is pruned', !('helper_phone' in a), JSON.stringify(a.helper_phone));
+  eq('the form choice survives pruning', a.forms, 'ds');
+}
+{
+  // Form gating is not a reason to prune: choosing a different form keeps the
+  // answers from the one no longer chosen, so choosing it again loses nothing.
+  const e = createEngine(SECTIONS, { answers: { forms: 'both', for_self: true, first_name: 'Ada' } });
+  e.setAnswer('forms', 'ssa');
+  eq('answers from an un-chosen form are kept', e.answers().for_self, true);
+}
+{
+  // A form-gated askIf is form gating too, not a changed branch answer.
+  // "both" -> "ds" must keep the Starter Kit's conditions and jobs.
+  const e = createEngine(SECTIONS, {
+    answers: {
+      forms: 'both', for_self: true,
+      conditions: [{ name: 'Asthma' }], jobs: [{ employer: 'Acme' }]
+    }
+  });
+  e.setAnswer('forms', 'ds');
+  const a = e.answers();
+  eq('conditions survive choosing one form', a.conditions, [{ name: 'Asthma' }]);
+  eq('jobs survive choosing one form', a.jobs, [{ employer: 'Acme' }]);
+}
+{
+  // "ds" -> "both" must keep the DS-only marital status and DS job history.
+  const e = createEngine(SECTIONS, {
+    answers: {
+      forms: 'ds', for_self: true,
+      marital_status: 'married', ds_jobs: [{ employer: 'Acme' }]
+    }
+  });
+  e.setAnswer('forms', 'both');
+  const a = e.answers();
+  eq('marital status survives adding the Starter Kit', a.marital_status, 'married');
+  eq('DS jobs survive adding the Starter Kit', a.ds_jobs, [{ employer: 'Acme' }]);
+}
+{
+  // for_self no -> yes -> no: the first gap moves back to the helper question.
+  const e = createEngine(SECTIONS, { answers: { forms: 'both', for_self: true } });
+  const before = e.firstGap();
+  e.setAnswer('for_self', false);
+  const after = e.firstGap();
+  check('changing for_self opens an earlier gap', after < before, `${after} !< ${before}`);
+  eq('the opened gap is the helper name', e.jumpTo('helper_name')?.id, 'helper_name');
+}
+
+// --- 8c. canBack(), skippedTargets() and back() over a skip ----------------
+{
+  const e = createEngine();
+  eq('nothing to go back to at the start', e.canBack(), false);
+  e.submit('ssa');
+  eq('a submitted answer leaves something behind', e.canBack(), true);
+  e.skip();
+  const targets = e.skippedTargets().map(t => ({ id: t.id, prompt: t.prompt }));
+  eq('the skipped question is offered', targets.map(t => t.id), ['first_name']);
+  e.back();
+  eq('back discards the skip', e.skippedTargets(), []);
+}
+
+// --- 8d. back() passes over history a change switched off ------------------
+{
+  const sections = [{
+    id: 's', title: 'S', questions: [
+      { id: 'a', prompt: 'A?', type: 'yesno' },
+      { id: 'b', prompt: 'B?', type: 'text', askIf: { eq: ['a', true] } },
+      { id: 'c', prompt: 'C?', type: 'text' }
+    ]
+  }];
+  const e = createEngine(sections);
+  e.submit(true);       // yes to a
+  e.submit('x');        // b, then on to c
+  eq('walked to c', e.current().id, 'c');
+  e.setAnswer('a', false);   // b is no longer asked; prune removes its answer
+  check('b was pruned', !('b' in e.answers()), JSON.stringify(e.answers()));
+  const prev = e.back();
+  eq('back skips the switched-off question', prev.id, 'a');
+}
+
 // --- 9. jumpTo() for the review pass --------------------------------------
 {
   const e = startEngine();

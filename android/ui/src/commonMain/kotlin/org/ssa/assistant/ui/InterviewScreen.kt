@@ -34,11 +34,13 @@ import org.ssa.assistant.core.app.UiState
 
 /**
  * Interview: the question, hint and status, the talk button, the text box,
- * yes and no while a read-back is open, one button per option, and progress.
+ * yes and no while a read-back is open, one button per option, Back and Skip,
+ * and progress.
  *
  * Answering is exactly the three lanes the reference has: voice
  * (`onTalkDown`/`onTalkUp`), typing (`submitTyped`) and tapping
- * (`submitOption`). The screen adds nothing to the state machine.
+ * (`submitOption`). Back and Skip are the existing `back` and `skip`
+ * commands. The screen adds nothing to the state machine.
  */
 @Composable
 internal fun InterviewScreen(
@@ -161,6 +163,27 @@ internal fun InterviewScreen(
                 modifier = Modifier.padding(start = 8.dp).described(label(i18n, "Send answer", lang)),
             ) {
                 ButtonLabel(label(i18n, "Send", lang))
+            }
+        }
+    }
+
+    if (state.controls.back || state.controls.skip) {
+        ButtonRow {
+            OutlinedButton(
+                onClick = { scope.launch { controller.runCommand("back") } },
+                enabled = state.controls.back,
+                modifier = Modifier.fillMaxWidth()
+                    .described(label(i18n, "Go back — return to the previous question", lang)),
+            ) {
+                ButtonLabel(label(i18n, "Go back (B)", lang))
+            }
+            OutlinedButton(
+                onClick = { scope.launch { controller.runCommand("skip") } },
+                enabled = state.controls.skip,
+                modifier = Modifier.fillMaxWidth()
+                    .described(label(i18n, "Skip this — leave it blank and move on", lang)),
+            ) {
+                ButtonLabel(label(i18n, "Skip (S)", lang))
             }
         }
     }

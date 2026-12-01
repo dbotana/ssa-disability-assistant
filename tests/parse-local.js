@@ -100,6 +100,27 @@ for (const s of ['de la Cruz', 'iPhone repair shop', 'Smith Jr.', 'Acme Tools, I
     r === null ? 'parser deferred' : 'normalize accepted a 4-digit SSN');
 }
 
+// A phone number without its area code is parsed, then re-asked for the area
+// code by name rather than with the generic "I did not catch that".
+{
+  const r = parseLocal(q('phone'), '555-0142');
+  check('seven-digit phone is parsed', r?.value === '5550142', JSON.stringify(r));
+  const n = normalize(r ?? { value: null, confidence: 0 }, q('phone'));
+  check('seven-digit phone is re-asked for the area code',
+    n.needsClarification === true && /ten digit phone number/.test(n.clarifyPrompt ?? ''),
+    JSON.stringify(n.clarifyPrompt));
+}
+{
+  const r = parseLocal(q('zip'), '4101');
+  const n = normalize(r ?? { value: null, confidence: 0 }, q('zip'));
+  check('four-digit zip is re-asked for five digits',
+    n.needsClarification === true && /five digits/.test(n.clarifyPrompt ?? ''),
+    JSON.stringify(n.clarifyPrompt));
+}
+// An extension is dropped: neither form has a field for one.
+check('a spoken extension is dropped',
+  parseLocal(q('phone'), '207-555-0142, extension 12')?.value === '2075550142');
+
 // -- dates that may lie ahead ----------------------------------------------------
 
 {
@@ -168,8 +189,13 @@ check('the schema has questions to test', allQuestions.length > 50,
       const r = parseLocal(question, probe);
       if (!r) continue;
       const n = normalize({ ...r }, question);
-      if (n.needsClarification && r.confidence >= 0.5 && question.type !== 'ssn'
-        && question.type !== 'routing' && question.type !== 'account') {
+      // SSN, routing, account, phone and zip parse whatever clean digits they
+      // are given and leave the length to normalize(), which names what it
+      // needs ("A zip code has five digits."). That is the intended exchange:
+      // the user hears a useful request instead of a generic re-ask.
+      const lengthOwnedByNormalize = ['ssn', 'routing', 'account', 'phone', 'zip'];
+      if (n.needsClarification && r.confidence >= 0.5
+        && !lengthOwnedByNormalize.includes(question.type)) {
         bad.push(`${question.id} (${question.type}) ${JSON.stringify(probe)} -> ${JSON.stringify(r.value)}`);
       }
     }
