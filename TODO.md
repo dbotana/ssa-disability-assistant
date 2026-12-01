@@ -1647,7 +1647,8 @@ reference phone". Debug build, after the AGP 9.1 move.
         scroll container sees them, so a drift neither ends the hold nor scrolls the button
         away. The hold ends only when the finger lifts or the gesture is torn down.
         `TalkHoldUiTest` presses, moves twice past touch slop and asserts the button still says
-        "Listening…". It passed on ssa35; the S22 was not attached.
+        "Listening…". It passed on ssa35, and on the Galaxy S22 on 2026-12-01 (see "S22 run"
+        below).
   - [x] **A Talk press that `core` ignores looks like recording.** `onTalkDown` returns at once
         while `introducing` or `busy` (still transcribing or speaking an error), but
         `InterviewScreen` has already set `recording = true`. The button turns to its "listening"
@@ -1950,7 +1951,7 @@ a message, looking up a doctor's address) and come back to where they were.
       its fix) and on the iPhone 18 Pro simulator. On ssa35 the two
       halves were also run separately through `am instrument`, with `am kill` and `am force-stop`
       between them (`pidof` printed nothing), and both reported `OK (1 test)`: a real process
-      death. The same halves on the Galaxy S22 are still owed, because it was not attached.
+      death. The same halves passed on the Galaxy S22 on 2026-12-01 (see "S22 run" below).
 
 **Open after this pass (2026-11-30):**
 
@@ -1966,11 +1967,19 @@ a message, looking up a doctor's address) and come back to where they were.
 - [ ] **The web does not background itself.** `src/turn.js` has `onBackground`/`onForeground` and
       the turn scenarios exercise them, but `src/main.js` never calls them on `visibilitychange`.
       That is a separate, small change; nothing in the web app currently reacts to a hidden tab.
-- [ ] **Run the S22 halves once the phone is attached.** `adb devices` listed only
-      `emulator-5554`, so `ANDROID_SERIAL=R3CW50LGK6D` runs, the kill-and-relaunch `am instrument`
-      pair, and the `dumpsys window windows` `fl=` spot check are still owed on the phone. On
-      ssa35 the pair and the Setup `fl=` check both ran (see the run record); the interview
-      `fl=KEEP_SCREEN_ON` case is asserted by `ResumeAfterRelaunchUiTest`.
+- [x] **Run the S22 halves once the phone is attached.** **Done, 2026-12-01** (see "S22 run"
+      below): every test passed on the phone, the kill-and-relaunch pair passed across a real
+      process death, both `fl=` spot checks are right, and `svc power stayon false` is applied.
+- [ ] **Make the connected suite pass in one go on a phone with a short screen timeout.** On the
+      S22 (30 s timeout, `stayon` off), `ResumeAfterRelaunchUiTest.a1` ends by moving the
+      activity to `CREATED`. That drops `FLAG_KEEP_SCREEN_ON` after more than 30 s without a
+      touch, so the phone sleeps and locks at once, and the next test's activity (a2, then
+      `TalkHoldUiTest`) never comes up: "No compose hierarchies found". This is not an app bug.
+      A real user's Home press is itself user activity. But it means the one-command suite needs
+      a phone that is woken between tests. Possible fixes: have each UI test wake the screen
+      and dismiss the keyguard in `@Before` (`setTurnScreenOn`/`setShowWhenLocked` on the test's
+      activity, or `UiDevice.wakeUp()`), or record that phones run these tests through
+      `am instrument` with a wake between classes, as on 2026-12-01.
 - [ ] **Run the full connected suite on ssa35 twice in a row after Revision 1.** The review asked
       for two consecutive 7/7 runs to show that the TTS threading fix (below) ended the flake. Only
       one partial run happened: the owner stopped it at 4/7 completed, 0 failed. Command, from
@@ -2066,7 +2075,8 @@ these fixes were made by hand in the same working tree.
   `date_of_birth` come back equal to the golden state's.
 - **`src/turn.js` `onBackground` called `audio.releaseMic()` unguarded.** It is now
   `audio.releaseMic?.()`, as in `clearEverything`. No transcript changes.
-- **The Galaxy S22 checks are still owed:** `adb devices -l` again listed only `emulator-5554`.
+- **The Galaxy S22 checks were still owed at this point:** `adb devices -l` again listed only
+  `emulator-5554`. They were done on 2026-12-01 (see "S22 run" below).
 
 ```sh
 for f in tests/*.js; do node "$f"; done      # 27 of 28 pass; tests/audio-manifest.js fails only
@@ -2087,3 +2097,52 @@ ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Ps
 Not run in this revision: the second connected run, the S22 block, `:core:iosSimulatorArm64Test`
 and the two `xcodebuild` suites. The fix touched no iOS code; `DeviceKeySessionTest` is in
 `commonTest`, so it also runs under `:core:iosSimulatorArm64Test`, which was not rerun.
+
+**S22 run (2026-12-01):** the Galaxy S22 (`R3CW50LGK6D`, SM-S901U1, Android 14) was attached.
+This was the run's phone block, on the Revision 1 code. Commands from `android/`, with
+`adb` = `~/Library/Android/sdk/platform-tools/adb -s R3CW50LGK6D`:
+
+```sh
+adb shell svc power stayon false               # exit 0; the earlier `stayon usb` is undone
+adb shell settings get system screen_off_timeout   # 30000 (30 s), left unchanged
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+ANDROID_SERIAL=R3CW50LGK6D TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   run 1: 7 tests, 4 failed. AppModelsTest x2 and PdfSpikeReleaseTest passed; all four UI tests
+#   failed with "Setup did not appear" / "No compose hierarchies found". The phone had slept
+#   during build and install (dumpsys power: mWakefulness=Dozing, isKeyguardShowing=true).
+#   Woke it and reran once, as the plan says:
+#   run 2: 7 tests, 2 failed, BUILD FAILED in 5m 13s. Passed: AppModelsTest x2,
+#   InterviewUiTest (137.9 s), PdfSpikeReleaseTest, ResumeAfterRelaunchUiTest.a1 (143.6 s).
+#   InterviewUiTest and a1 ran far past the 30 s timeout, held by FLAG_KEEP_SCREEN_ON.
+#   Failed: a2 and TalkHoldUiTest, "No compose hierarchies found". dumpsys power then showed
+#   mWakefulness=Dozing, mLastSleepReason=timeout: the phone slept the moment a1 left the
+#   interview (see the open item above).
+ANDROID_SERIAL=R3CW50LGK6D TZ=UTC ./gradlew :app:installDebug -Pssa.appTestBuildType=debug            # exit 0
+ANDROID_SERIAL=R3CW50LGK6D TZ=UTC ./gradlew :app:installDebugAndroidTest -Pssa.appTestBuildType=debug  # exit 0
+adb shell pm list instrumentation              # org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   wake + dismiss-keyguard before each am instrument below (isKeyguardShowing=false each time)
+adb shell am instrument -w -e class 'org.ssa.assistant.app.ResumeAfterRelaunchUiTest#a1_leaveMidInterview' org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   OK (1 test)
+adb shell am kill org.ssa.assistant.app        # exit 0
+adb shell am force-stop org.ssa.assistant.app  # exit 0
+adb shell pidof org.ssa.assistant.app          # prints nothing, exit 1: no process
+adb shell run-as org.ssa.assistant.app cat no_backup/ssa-prep.state.v3
+#   keys only: v 3, kdf {"name":"device"}, savedAt, iv (16 chars), data (664 chars): encrypted
+adb shell am instrument -w -e class 'org.ssa.assistant.app.ResumeAfterRelaunchUiTest#a2_resumeAfterRelaunch' org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   OK (1 test): Resume, no "nothing is being saved" warning, back at the date of birth
+adb shell am instrument -w -e class 'org.ssa.assistant.app.TalkHoldUiTest' org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   OK (1 test)
+adb shell am start -n org.ssa.assistant.app/.MainActivity
+adb shell dumpsys window windows               # Setup: fl=81812100, no KEEP_SCREEN_ON (0x80)
+adb shell input tap 540 1906                   # Resume (bounds from `uiautomator dump`)
+adb shell dumpsys window windows               # resumed interview: fl=81812180, KEEP_SCREEN_ON set
+adb shell dumpsys power                        # after 45 s untouched: mWakefulness=Awake,
+#                                                isKeyguardShowing=false (timeout is 30 s)
+adb uninstall org.ssa.assistant.app.test       # Success
+adb shell pm clear org.ssa.assistant.app       # Success: the synthetic test session is gone
+```
+
+So on the phone every one of the seven tests has passed: five in connected run 2, and a2 and
+`TalkHoldUiTest` through `am instrument`. The app is left installed with no data, and the
+phone keeps its own 30 s timeout with `stayon` off.

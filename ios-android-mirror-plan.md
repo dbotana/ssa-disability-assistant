@@ -5691,14 +5691,38 @@ free-usage limit (HTTP 429), so the review's revision plan was carried out by ha
   owner at 4/7 completed, 0 failed. That is not a pass, and the second run the review asked for
   was not started. `:core:iosSimulatorArm64Test` and the two `xcodebuild` suites were not rerun;
   no iOS code changed.
-- **The Galaxy S22 (`R3CW50LGK6D`) is still not attached** (`adb devices -l`: `emulator-5554`
-  only). Still owed on it: the phone runs, the kill-and-relaunch `am instrument` pair, the
-  `dumpsys window windows` `fl=` spot check, and `svc power stayon false`.
+- **The Galaxy S22 (`R3CW50LGK6D`) was still not attached** (`adb devices -l`: `emulator-5554`
+  only). It was tested the next day; see below.
 - **Two minor gaps from the hand review, recorded in TODO.md:**
   - The Save and quit dialog claims the answers are saved even when `saveAndQuit()` returns
     false (no PIN and no device key).
   - Hands-free listening is not restarted after a background shorter than 5 s. Neither app can
     reach this yet.
+
+**Galaxy S22 run (2026-12-01).** The phone (`R3CW50LGK6D`, SM-S901U1, Android 14) ran the
+plan's phone block on the Revision 1 code. The full commands and outputs are in TODO.md ("S22 run
+(2026-12-01)").
+- `svc power stayon false` is applied. The phone's own timeout is 30 s, left unchanged.
+- **Connected suite.**
+  - Run 1 failed all four UI tests because the phone slept and locked during build and install.
+  - Run 2 (woken first) passed `AppModelsTest` ×2, `InterviewUiTest` (137.9 s),
+    `PdfSpikeReleaseTest` and `ResumeAfterRelaunchUiTest.a1` (143.6 s). The two long tests ran
+    far past the 30 s timeout on `FLAG_KEEP_SCREEN_ON` alone.
+  - `a2` and `TalkHoldUiTest` failed with "No compose hierarchies found": the phone slept
+    (`mLastSleepReason=timeout`) as soon as `a1` moved the activity to `CREATED`, because more
+    than 30 s had passed without a touch.
+  - This is a test-ordering problem on a real phone, not an app bug, and is an open item in
+    TODO.md.
+- **Kill-and-relaunch through `am instrument`,** waking the phone before each part:
+  - `a1` → `OK (1 test)`;
+  - `am kill` and `am force-stop`; `pidof` printed nothing;
+  - the saved file was a `kdf: {name: "device"}` envelope with encrypted data;
+  - `a2` → `OK (1 test)`;
+  - `TalkHoldUiTest` → `OK (1 test)`.
+- **Window flags.** Setup `fl=81812100`, with no `KEEP_SCREEN_ON`. A resumed interview
+  `fl=81812180`, with `KEEP_SCREEN_ON`, stayed `Awake` through 45 s untouched.
+- **Cleanup.** The test APK is uninstalled, and the app's data cleared with `pm clear`. The app
+  stays installed.
 
 ## Remaining work to reach X8 (ordered)
 
