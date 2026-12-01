@@ -21,6 +21,8 @@ export const MESSAGES = {
   // -- start-up notices -------------------------------------------------------
   no_pin_warning: 'You did not set a PIN, so nothing is being saved. '
     + 'If you close this page, your answers will be lost.',
+  device_key_note: 'No PIN is set. Your answers are saved on this phone, '
+    + 'encrypted with a key that only this phone has.',
   withheld_warning: 'For your security, your Social Security and bank numbers were not saved when you '
     + 'stopped last time. I will ask for them again before your forms are ready.',
   stt_unavailable: 'Voice answers in this language need a speech model that is not installed on this computer. You can type your answers.',

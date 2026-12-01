@@ -1,0 +1,45 @@
+# Leaving the app mid-interview saves and goes silent. Coming back after a
+# while says where the user is and asks the question again; coming straight
+# back says nothing. The idle lock keeps running while the app is away and
+# its notice is given on return.
+scenario: leaving the app and coming back says where you are and asks again
+steps:
+  - start:
+      mode: text
+      confirm: false
+  - type: starter kit
+  - type: Ada
+  - expect:
+      question: "legal last name"
+  - background: true
+  - foreground: true
+  - expect:
+      unspoken: "."
+      question: "legal last name"
+  - background: true
+  - advance: 1
+  - foreground: true
+  - expect:
+      spoken: "You are (in section|at the start)"
+      spokenOnce: "legal last name"
+  - type: Lovelace
+  - type: March 14th 1979
+  - type: yes
+  - type: Bangor
+  - type: Maine
+  - type: United States
+  - type: 987-65-4321
+  - type: yes
+  - expect:
+      answers:
+        ssn: "987654321"
+  - background: true
+  - advance: 16
+  - expect:
+      unspoken: "."
+      answers:
+        ssn: null
+      withheld: [ssn]
+  - foreground: true
+  - expect:
+      spoken: "I cleared your Social Security"

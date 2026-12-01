@@ -50,7 +50,7 @@ import { planVersions, versionAddendum } from '../../src/versions.js';
 import { exportFileName } from '../../src/export-name.js';
 import {
   KDF_ITERATIONS, STORE_VERSION, MAX_AGE_MS, MIN_PIN_LENGTH, sessionPayload, sessionEnvelope, isExpired,
-  openedSession, repairWithheldList, mergeWithheld, deriveSessionKey, toB64
+  openedSession, repairWithheldList, mergeWithheld, deriveSessionKey, toB64, deviceEnvelope, DEVICE_KDF_NAME
 } from '../../src/store.js';
 import { fitTextBox } from '../../src/plan.js';
 import { layoutAddendum } from '../../src/addendum.js';
@@ -1109,6 +1109,10 @@ async function goldenStore() {
   write('store', {
     constants: { version: STORE_VERSION, kdfIterations: KDF_ITERATIONS, maxAgeMs: MAX_AGE_MS, minPinLength: MIN_PIN_LENGTH },
     payloads, expiry, opened, repair, merge,
+    // The envelope a phone writes without a PIN: same shape, no salt or
+    // iterations, so the Kotlin port writes and reads the same bytes.
+    deviceKdfName: DEVICE_KDF_NAME,
+    deviceEnvelope: deviceEnvelope({ savedAt, iv: toB64(ivBytes), data: toB64(data) }),
     vector: {
       pin: pinTyped, pinNfc: pin.normalize('NFC'), wrongPin: 'Cafe-2468', iterations: KDF_ITERATIONS,
       salt: toB64(saltBytes), iv: toB64(ivBytes), key: toB64(rawKey),

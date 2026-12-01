@@ -34,6 +34,51 @@
       }
     },
     {
+      "scenario": "leaving the app and coming back says where you are and asks again",
+      "spoken": [
+        "Typing mode. I will ask a question, you type the answer and press Enter. The hold to talk button is still there whenever you would rather speak. You can type skip, back, or repeat at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "What is your legal last name?",
+        "You are in section 2 of 20, Basic information about you. About 3 percent done.",
+        "What is your legal last name?",
+        "What is your date of birth? Say the month, the day, and then the year.",
+        "I have March 14, 1979. Is that correct? Type yes or no.",
+        "What city were you born in?",
+        "What state or province were you born in?",
+        "What country were you born in?",
+        "Next I need your Social Security number. It is saved only on this device, and it is never sent to Social Security. You can say skip to leave it blank, or type it instead of saying it.",
+        "What is your Social Security number?",
+        "I have 9 8 7, 6 5, 4 3 2 1. Is that correct? Type yes or no.",
+        "Section 3 of 20.",
+        "Your medical conditions.",
+        "What is the medical condition that limits your ability to work? If you have more than one, we will take them one at a time.",
+        "For your security, I cleared your Social Security and bank numbers from this page after 15 minutes without activity. I will ask for them again before your forms are ready.",
+        "You are in section 3 of 20, Your medical conditions. About 11 percent done.",
+        "Section 3 of 20.",
+        "Your medical conditions.",
+        "What is the medical condition that limits your ability to work? If you have more than one, we will take them one at a time."
+      ],
+      "announced": [
+        "I have March 14, 1979. Is that correct? Type yes or no.",
+        "I have 9 8 7, 6 5, 4 3 2 1. Is that correct? Type yes or no.",
+        "For your security, I cleared your Social Security and bank numbers from this page after 15 minutes without activity. I will ask for them again before your forms are ready."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "date_of_birth": "1979-03-14",
+        "birth_city": "Bangor",
+        "birth_state": "Maine",
+        "birth_country": "United States",
+        "ssn": null
+      }
+    },
+    {
       "scenario": "a changed yes or no drops and re-asks its questions",
       "spoken": [
         "Typing mode. I will ask a question, you type the answer and press Enter. The hold to talk button is still there whenever you would rather speak. You can type skip, back, or repeat at any time.",
@@ -342,7 +387,7 @@
     {
       "scenario": "deleting a marriage after a resume keeps the withheld numbers on the right spouse",
       "spoken": [
-        "Typing mode. I will ask a question, you type the answer and press Enter. The hold to talk button is still there whenever you would rather speak. You can type skip, back, or repeat at any time.",
+        "You are in section 6 of 20, Your medications. About 32 percent done.",
         "For your security, your Social Security and bank numbers were not saved when you stopped last time. I will ask for them again before your forms are ready.",
         "Section 6 of 20.",
         "Your medications.",
@@ -482,9 +527,23 @@
       }
     },
     {
+      "scenario": "a resumed session says where you are instead of the intro",
+      "spoken": [
+        "You are in section 2 of 20, Basic information about you. About 3 percent done.",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal last name?"
+      ],
+      "announced": [],
+      "answers": {
+        "forms": "ssa",
+        "first_name": "Ada"
+      }
+    },
+    {
       "scenario": "a resumed session asks again for the numbers it did not save",
       "spoken": [
-        "Typing mode. I will ask a question, you type the answer and press Enter. The hold to talk button is still there whenever you would rather speak. You can type skip, back, or repeat at any time.",
+        "You are in section 14 of 32, People who know about your condition. About 59 percent done.",
         "For your security, your Social Security and bank numbers were not saved when you stopped last time. I will ask for them again before your forms are ready.",
         "Section 14 of 32.",
         "People who know about your condition.",
@@ -916,6 +975,26 @@
         "birth_state": "Maine",
         "birth_country": "United States",
         "ssn": "987654321"
+      }
+    },
+    {
+      "scenario": "a capture over 30 seconds asks for shorter parts",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "That was too long for me to catch. Please say it in shorter parts.",
+        "What is your legal last name?"
+      ],
+      "announced": [
+        "That was too long for me to catch. Please say it in shorter parts."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "first_name": "Ada"
       }
     },
     {

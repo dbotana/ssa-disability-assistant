@@ -2,6 +2,8 @@ package org.ssa.assistant.app
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -35,18 +37,25 @@ class AndroidSpeech(context: Context) : TurnController.SpeechPort {
     private val waiting = ConcurrentHashMap<String, CancellableContinuation<Unit>>()
     private var next = 0
     private val tts: TextToSpeech
+    private val main = Handler(Looper.getMainLooper())
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
             ready.complete(status == TextToSpeech.SUCCESS && configure())
         }
+        // The engine reports progress on one of its binder threads. Resuming the
+        // waiting `speak` there runs the core code after it, and whatever it
+        // changes on screen, off the main thread: a coroutine context that does
+        // not dispatch (the Compose test rule's) carries on in the thread that
+        // resumed it, and the Recomposer then refuses the snapshot change from a
+        // second thread. So every completion is handed to the main thread first.
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) = finish(utteranceId)
+            override fun onDone(utteranceId: String?) = finishOnMain(utteranceId)
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) = finish(utteranceId)
-            override fun onError(utteranceId: String?, errorCode: Int) = finish(utteranceId)
-            override fun onStop(utteranceId: String?, interrupted: Boolean) = finish(utteranceId)
+            override fun onError(utteranceId: String?) = finishOnMain(utteranceId)
+            override fun onError(utteranceId: String?, errorCode: Int) = finishOnMain(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = finishOnMain(utteranceId)
         })
     }
 
@@ -82,6 +91,12 @@ class AndroidSpeech(context: Context) : TurnController.SpeechPort {
         tts.shutdown()
     }
 
+    private fun finishOnMain(id: String?) {
+        main.post { finish(id) }
+    }
+
+    // Called directly only from the caller's own thread: `speak`'s failure path
+    // and `cancel`.
     private fun finish(id: String?) {
         val cont = waiting.remove(id ?: return) ?: return
         if (cont.isActive) cont.resume(Unit)

@@ -9,6 +9,7 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +52,12 @@ internal fun InterviewScreen(
 ) {
     val lang = state.runs["questionText"]?.firstOrNull()?.lang ?: state.languages.screen
     var recording by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
+
+    // A capture core ended or never began (backgrounded, refused while busy)
+    // must not look like recording.
+    LaunchedEffect(state) { if (recording && !controller.isRecording()) recording = false }
 
     Body(runsText(state.runs["sectionLabel"], state.sectionLabel), lang)
     Body(
@@ -76,10 +82,16 @@ internal fun InterviewScreen(
             recording = recording,
             enabled = !state.voiceDisabled,
             onDown = {
-                recording = true
-                scope.launch { controller.onTalkDown() }
+                pressed = true
+                scope.launch {
+                    val began = controller.onTalkDown()
+                    if (!began) return@launch
+                    // Released before core answered: stop the capture it began.
+                    if (pressed) recording = true else controller.onTalkUp()
+                }
             },
             onUp = {
+                pressed = false
                 if (recording) {
                     recording = false
                     scope.launch { controller.onTalkUp() }

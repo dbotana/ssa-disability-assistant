@@ -71,6 +71,7 @@ export const REASK = {
 // instead, and says so in main.js the same way a missing microphone does.
 export const ERRORS = {
   empty: 'I did not hear anything. Please try again, or say skip.',
+  too_long: 'That was too long for me to catch. Please say it in shorter parts.',
   unknown: 'Something went wrong. Please try that answer again.'
 };
 

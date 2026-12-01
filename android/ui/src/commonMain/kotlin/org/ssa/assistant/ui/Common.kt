@@ -1,7 +1,8 @@
 package org.ssa.assistant.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -136,9 +138,11 @@ internal fun ButtonRow(content: @Composable () -> Unit) {
 /**
  * The talk control.
  *
- * A sighted user holds it down: `pointerInput` starts recording on press and
- * stops when the finger lifts, even if the gesture is cancelled. Under
- * VoiceOver, press-and-hold is impossible, so the node also carries an
+ * A sighted user holds it down: the press ends only when the finger lifts or
+ * the gesture is torn down, never because the finger drifted. The button reads
+ * raw pointer events and consumes its own pointer's moves, so the scrolling
+ * screen neither steals the hold nor scrolls the button away under the finger.
+ * Under VoiceOver, press-and-hold is impossible, so the node also carries an
  * `onClick` semantics action: a VoiceOver double-tap activates it, which
  * starts recording, and a second double-tap stops it. Both routes go to
  * `AppController.onTalkDown`/`onTalkUp`; the toggle never records while speech
@@ -176,15 +180,23 @@ internal fun TalkButton(
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                detectTapGestures(
-                    onPress = {
-                        onDown()
-                        // A cancelled gesture still ends the capture: leaving
-                        // the button stuck on would leave the microphone open.
-                        tryAwaitRelease()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    onDown()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val mine = event.changes.firstOrNull { it.id == down.id } ?: break
+                            // Consumed here, before the scroll container sees
+                            // it: a drift neither steals the hold nor scrolls
+                            // the button away.
+                            mine.consume()
+                            if (!mine.pressed) break
+                        }
+                    } finally {
                         onUp()
                     }
-                )
+                }
             },
         contentAlignment = Alignment.Center,
     ) {

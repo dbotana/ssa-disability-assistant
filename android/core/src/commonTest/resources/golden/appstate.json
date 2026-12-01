@@ -94,6 +94,105 @@
       }
     },
     {
+      "scenario": "leaving the app and coming back says where you are and asks again",
+      "uiState": {
+        "panel": "interview",
+        "sectionLabel": "Section 3 of 20 — Your medical conditions",
+        "questionText": "What is the medical condition that limits your ability to work? If you have more than one, we will take them one at a time.",
+        "hintText": "If you have cancer, please include the stage and type.",
+        "statusText": "",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "11% done",
+        "reviewIntro": "",
+        "answers": {
+          "forms": "ssa",
+          "first_name": "Ada",
+          "last_name": "Lovelace",
+          "date_of_birth": "1979-03-14",
+          "birth_city": "Bangor",
+          "birth_state": "Maine",
+          "birth_country": "United States",
+          "ssn": null
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "text",
+        "focus": null,
+        "section": {
+          "section": "conditions",
+          "sectionTitle": "Your medical conditions",
+          "sectionNumber": 3,
+          "sectionCount": 20,
+          "answered": 8,
+          "remaining": 63,
+          "total": 71,
+          "percent": 11,
+          "rawPercent": 11,
+          "secondsRemaining": null
+        },
+        "missing": "What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": true,
+          "text": true,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": true,
+          "skip": true
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "What is the medical condition that limits your ability to work? If you have more than one, we will take them one at a time.",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "If you have cancer, please include the stage and type.",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Section 3 of 20 — Your medical conditions",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "11% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
       "scenario": "a changed yes or no drops and re-asks its questions",
       "uiState": {
         "panel": "interview",
@@ -1261,6 +1360,99 @@
       }
     },
     {
+      "scenario": "a resumed session says where you are instead of the intro",
+      "uiState": {
+        "panel": "interview",
+        "sectionLabel": "Section 2 of 20 — Basic information about you",
+        "questionText": "What is your legal last name?",
+        "hintText": "",
+        "statusText": "",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "3% done",
+        "reviewIntro": "",
+        "answers": {
+          "forms": "ssa",
+          "first_name": "Ada"
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "text",
+        "focus": null,
+        "section": {
+          "section": "identity",
+          "sectionTitle": "Basic information about you",
+          "sectionNumber": 2,
+          "sectionCount": 20,
+          "answered": 2,
+          "remaining": 69,
+          "total": 71,
+          "percent": 3,
+          "rawPercent": 3,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": true,
+          "text": true,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": true
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "What is your legal last name?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Section 2 of 20 — Basic information about you",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "3% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
       "scenario": "a resumed session asks again for the numbers it did not save",
       "uiState": {
         "panel": "interview",
@@ -1948,6 +2140,99 @@
           "progressText": [
             {
               "text": "11% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "a capture over 30 seconds asks for shorter parts",
+      "uiState": {
+        "panel": "interview",
+        "sectionLabel": "Section 2 of 20 — Basic information about you",
+        "questionText": "What is your legal last name?",
+        "hintText": "",
+        "statusText": "Recorded: Ada",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "3% done",
+        "reviewIntro": "",
+        "answers": {
+          "forms": "ssa",
+          "first_name": "Ada"
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": null,
+        "section": {
+          "section": "identity",
+          "sectionTitle": "Basic information about you",
+          "sectionNumber": 2,
+          "sectionCount": 20,
+          "answered": 2,
+          "remaining": 69,
+          "total": 71,
+          "percent": 3,
+          "rawPercent": 3,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": true,
+          "text": true,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": true,
+          "skip": true
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "What is your legal last name?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: Ada",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Section 2 of 20 — Basic information about you",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "3% done",
               "lang": "en"
             }
           ]

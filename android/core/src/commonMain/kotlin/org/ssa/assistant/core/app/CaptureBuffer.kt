@@ -103,7 +103,10 @@ class BufferedStt(
     override suspend fun transcribe(blob: TurnController.Blob): String = try {
         buffer.transcribe(transcriber)
     } catch (e: CaptureException) {
-        throw TurnController.SttError(if (e.kind == "empty") "empty" else "unknown")
+        // The two kinds CaptureBuffer raises. "too_long" gets its own spoken
+        // line ("say it in shorter parts"), not the generic "something went
+        // wrong".
+        throw TurnController.SttError(if (e.kind == "empty") "empty" else "too_long")
     } catch (e: Exception) {
         // A model-load failure, an out-of-memory from ONNX Runtime, anything
         // else the adapter throws.

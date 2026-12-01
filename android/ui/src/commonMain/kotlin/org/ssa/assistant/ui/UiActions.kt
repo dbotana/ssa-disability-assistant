@@ -14,6 +14,18 @@ interface UiActions {
     /** Incremented by the shell after every `onState` snapshot, so the screen redraws. */
     val stateRevision: State<Int>
 
+    /** Bumped by the shell for every system Back press or escape gesture; UiRoot decides what it means (BackPolicy). */
+    val backRequests: State<Int>
+
+    /** Keep the screen awake (true) or let it sleep (false). */
+    fun keepAwake(on: Boolean)
+
+    /** "pin" or "device" for the saved session, or null when there is none. */
+    fun savedSessionProtection(): String?
+
+    /** Whether this install can keep a session without a PIN under a device key. */
+    fun deviceKeyAvailable(): Boolean
+
     /** The last export run's finished files. */
     val exported: State<List<ExportJob.Ready>>
 

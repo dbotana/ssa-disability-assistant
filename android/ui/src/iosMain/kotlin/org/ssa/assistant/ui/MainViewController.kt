@@ -93,6 +93,12 @@ class ShellApp(services: IosServices) {
     fun magicTap() = bridge.toggleTalk()
 
     fun escape() = bridge.escape()
+
+    /** The app went to the background: save, close the microphone, go quiet. */
+    fun background() = bridge.background()
+
+    /** The app is back: say where the user is when they were away a while. */
+    fun foreground() = bridge.foreground()
 }
 
 private class SessionFailure(val message: String)
@@ -112,6 +118,7 @@ private class IosBridge(private val services: IosServices) : UiActions {
     private val timers = IosTimers()
 
     private val revision = mutableStateOf(0)
+    private val backs = mutableStateOf(0)
     private val exportedState = mutableStateOf<List<ExportJob.Ready>>(emptyList())
     private val failedState = mutableStateOf<List<ExportJob.Failed>>(emptyList())
 
@@ -120,8 +127,15 @@ private class IosBridge(private val services: IosServices) : UiActions {
     }
 
     override val stateRevision: State<Int> get() = revision
+    override val backRequests: State<Int> get() = backs
     override val exported: State<List<ExportJob.Ready>> get() = exportedState
     override val exportFailed: State<List<ExportJob.Failed>> get() = failedState
+
+    override fun keepAwake(on: Boolean) = services.setKeepAwake(on)
+
+    override fun savedSessionProtection(): String? = store.savedProtection()
+
+    override fun deviceKeyAvailable(): Boolean = store.deviceKeySupported()
 
     private fun clockMs(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
@@ -215,6 +229,7 @@ private class IosBridge(private val services: IosServices) : UiActions {
     override fun eraseEverything() {
         store.clearState()
         store.forgetKey()
+        store.forgetDeviceKey()
         revision.value = revision.value + 1
     }
 
@@ -231,13 +246,23 @@ private class IosBridge(private val services: IosServices) : UiActions {
         }
     }
 
-    /** The escape gesture: close a read-back, or go back one question. */
+    /** The escape gesture: the same step the system Back means on Android (BackPolicy). */
     fun escape() {
-        if (!controller.isStarted()) return
-        scope.launch {
-            if (controller.state().readbackOpen) controller.rejectReadBack()
-            else controller.runCommand("back")
-        }
+        if (controller.isStarted()) requestBack()
+    }
+
+    fun requestBack() {
+        backs.value = backs.value + 1
+    }
+
+    /** The app went to the background: save, close the microphone, go quiet. */
+    fun background() {
+        scope.launch { controller.onBackground() }
+    }
+
+    /** The app is back: say where the user is when they were away a while. */
+    fun foreground() {
+        scope.launch { controller.onForeground() }
     }
 
     // -- Whisper ------------------------------------------------------------------

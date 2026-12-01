@@ -33,6 +33,7 @@ class TurnHarness(val schema: Schema, val scope: CoroutineScope) {
     var savedWrote = 0
     val withheld = mutableListOf<String>()
     var nextTranscript = ""
+    var nextSttError: String? = null
 
     val snapshots = mutableListOf<Json.Obj>()
     val exports = mutableListOf<List<String>>()
@@ -82,8 +83,14 @@ class TurnHarness(val schema: Schema, val scope: CoroutineScope) {
             override fun earcon(name: String) {}
         }
         override val stt: TurnController.SttPort = object : TurnController.SttPort {
-            override suspend fun transcribe(blob: TurnController.Blob): String =
-                blob.text ?: nextTranscript ?: ""
+            override suspend fun transcribe(blob: TurnController.Blob): String {
+                val kind = nextSttError
+                if (kind != null) {
+                    nextSttError = null
+                    throw TurnController.SttError(kind)
+                }
+                return blob.text ?: nextTranscript ?: ""
+            }
         }
         override val timers: TurnController.TimersPort = object : TurnController.TimersPort {
             override fun setTimeout(fn: suspend () -> Unit, ms: Long): String {

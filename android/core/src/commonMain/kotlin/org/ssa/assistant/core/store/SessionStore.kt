@@ -23,8 +23,9 @@ import org.ssa.assistant.core.turn.TurnController
  *   1. Social Security and bank numbers are never written, encrypted or not
  *      (Sensitive.redact). A save records only that one was given (withheld).
  *   2. Everything else is written only encrypted, with a key derived from the
- *      user's PIN: PBKDF2-SHA256 at 600,000 iterations, then AES-256-GCM. No
- *      PIN, no saving.
+ *      user's PIN (PBKDF2-SHA256 at 600,000 iterations) or, on a phone without
+ *      a PIN, with a device key that never leaves the phone's keystore, then
+ *      AES-256-GCM.
  *   3. A session not touched for 7 days is deleted the next time it is looked
  *      for.
  *
@@ -56,6 +57,23 @@ interface Crypto {
      * boundary (Run 4).
      */
     fun decrypt(key: SessionKey, iv: ByteArray, ciphertext: ByteArray): ByteArray?
+
+    /**
+     * Whether this platform can keep a key in its keystore (Android Keystore,
+     * iOS Keychain) instead of deriving one from a PIN. The defaults keep the
+     * JVM test fakes unchanged; the iOS Swift implementation must override
+     * them, because Objective-C protocols have no default bodies.
+     */
+    fun deviceKeyAvailable(): Boolean = false
+
+    /** AES-256-GCM under the platform's device key, or null if there is none. */
+    fun encryptWithDeviceKey(iv: ByteArray, plaintext: ByteArray): ByteArray? = null
+
+    /** The inverse of [encryptWithDeviceKey], or null for a wrong key or changed bytes. */
+    fun decryptWithDeviceKey(iv: ByteArray, ciphertext: ByteArray): ByteArray? = null
+
+    /** Delete the device key. Never called by an ordinary erase, which keeps the key. */
+    fun forgetDeviceKey() {}
 }
 
 /** A derived key. Opaque: the platform keeps the key material and never hands it back. */
@@ -90,6 +108,8 @@ object StoreFormat {
     const val MIN_PIN_LENGTH = 4
     const val SALT_BYTES = 16
     const val IV_BYTES = 12
+    /** The kdf name of an envelope encrypted under the phone's own key, not a PIN. */
+    const val DEVICE_KDF_NAME = "device"
 
     private fun num(v: Json?): Double? = (v as? Json.Num)?.value
 
@@ -134,6 +154,16 @@ object StoreFormat {
                 k["iterations"] = Json.Num(iterations.toDouble())
                 k["salt"] = Json.Str(salt)
             }
+            o["iv"] = Json.Str(iv)
+            o["data"] = Json.Str(data)
+        }
+
+    /** The envelope a phone writes without a PIN: same shape, but the kdf names a device key. */
+    fun deviceEnvelope(savedAt: Double, iv: String, data: String): Json.Obj =
+        Json.Obj().also { o ->
+            o["v"] = Json.Num(STORE_VERSION.toDouble())
+            o["savedAt"] = Json.Num(savedAt)
+            o["kdf"] = Json.Obj().also { k -> k["name"] = Json.Str(DEVICE_KDF_NAME) }
             o["iv"] = Json.Str(iv)
             o["data"] = Json.Str(data)
         }
@@ -195,6 +225,8 @@ class SessionStore(
     private var key: SessionKey? = null
     private var salt: ByteArray? = null
     private var iterations = StoreFormat.KDF_ITERATIONS
+    /** How this session is kept on disk: "none", "pin" or "device". */
+    private var protectionKind = "none"
     // Withheld by the session this one resumed, or dropped from memory by the
     // idle lock (markWithheld): withheld in every later save.
     private var carried: List<Json.Obj> = emptyList()
@@ -210,17 +242,36 @@ class SessionStore(
         key = crypto.deriveKey(pin, s, StoreFormat.KDF_ITERATIONS)
         salt = s
         iterations = StoreFormat.KDF_ITERATIONS
+        protectionKind = "pin"
     }
+
+    /** Protect a new session's saves with the phone's own key, without a PIN. */
+    fun useDeviceKey() {
+        if (!deviceKeySupported()) {
+            throw StoreException("This phone cannot keep a protected session.", "unsupported")
+        }
+        key = null
+        salt = null
+        protectionKind = "device"
+    }
+
+    fun deviceKeySupported(): Boolean = crypto.deviceKeyAvailable()
+
+    override fun protection(): String = protectionKind
 
     override fun forgetKey() {
         key = null
         salt = null
+        protectionKind = "none"
         carried = emptyList()
         translations = emptyList()
         inputLangs = emptyList()
     }
 
-    override fun isPersisting(): Boolean = key != null
+    /** Forget the device key itself. An ordinary erase keeps it. */
+    fun forgetDeviceKey() = crypto.forgetDeviceKey()
+
+    override fun isPersisting(): Boolean = protectionKind != "none"
 
     override fun markWithheld(fields: List<Json.Obj>) {
         carried = StoreFormat.mergeWithheld(carried, fields)
@@ -242,12 +293,21 @@ class SessionStore(
 
     /** saveState() in store.js; [replace] drops what a resumed session carried. */
     fun save(state: Json.Obj, replace: Boolean = false): Boolean {
-        val k = key ?: return false
-        val s = salt ?: return false
+        if (protectionKind == "none") return false
         if (replace) forgetCarried()
         val savedAt = clock()
         val payload = StoreFormat.sessionPayload(schema, state, savedAt, carried, translations, inputLangs)
         val iv = crypto.randomBytes(StoreFormat.IV_BYTES)
+        if (protectionKind == "device") {
+            val data = crypto.encryptWithDeviceKey(iv, payload.writeJson().encodeToByteArray()) ?: return false
+            files.write(
+                StoreFormat.STATE_FILE,
+                StoreFormat.deviceEnvelope(savedAt, StoreFormat.toB64(iv), StoreFormat.toB64(data)).writeJson(),
+            )
+            return true
+        }
+        val k = key ?: return false
+        val s = salt ?: return false
         val data = crypto.encrypt(k, iv, payload.writeJson().encodeToByteArray())
         files.write(
             StoreFormat.STATE_FILE,
@@ -286,11 +346,21 @@ class SessionStore(
         return savedAt ?: 0.0
     }
 
+    /** How the saved session is protected: "device" or "pin", or null when there is none. */
+    fun savedProtection(): String? {
+        savedSessionInfo() ?: return null
+        val kdf = envelope()?.get("kdf")?.asObject()
+        return if (kdf?.get("name")?.asString() == StoreFormat.DEVICE_KDF_NAME) "device" else "pin"
+    }
+
     /** unlock() in store.js. On success the same key protects every later save. */
     fun unlock(pin: String): OpenedSession {
         val enc = envelope()
         val data = enc?.get("data")?.asString() ?: throw StoreException("There is no saved session.", "none")
         val kdf = enc["kdf"]?.asObject() ?: throw StoreException("There is no saved session.", "none")
+        if (kdf["name"]?.asString() == StoreFormat.DEVICE_KDF_NAME) {
+            throw StoreException("This saved session was encrypted by a phone app, and cannot be opened here.", "unsupported")
+        }
         val saltBytes = StoreFormat.fromB64(kdf["salt"]?.asString() ?: "")
         val rounds = ((kdf["iterations"] as? Json.Num)?.value ?: StoreFormat.KDF_ITERATIONS.toDouble()).toInt()
         val candidate = crypto.deriveKey(pin, saltBytes, rounds)
@@ -300,6 +370,26 @@ class SessionStore(
         key = candidate
         salt = saltBytes
         iterations = rounds
+        protectionKind = "pin"
+        val opened = StoreFormat.openedSession(schema, parsed, enc["savedAt"])
+        carried = opened.withheld
+        translations = opened.translations
+        inputLangs = opened.inputLangs
+        return opened
+    }
+
+    /** Open a session saved under the phone's own key. The PIN plays no part. */
+    fun unlockWithDeviceKey(): OpenedSession {
+        val enc = envelope()
+        val data = enc?.get("data")?.asString() ?: throw StoreException("There is no saved session.", "none")
+        val kdf = enc["kdf"]?.asObject() ?: throw StoreException("There is no saved session.", "none")
+        if (kdf["name"]?.asString() != StoreFormat.DEVICE_KDF_NAME) {
+            throw StoreException("This saved session needs a PIN.", "pin")
+        }
+        val plain = crypto.decryptWithDeviceKey(StoreFormat.fromB64(enc["iv"]?.asString() ?: ""), StoreFormat.fromB64(data))
+            ?: throw StoreException("Your saved answers could not be opened.", "none")
+        val parsed = JsonParser.parse(plain.decodeToString()).asObject() ?: Json.Obj()
+        protectionKind = "device"
         val opened = StoreFormat.openedSession(schema, parsed, enc["savedAt"])
         carried = opened.withheld
         translations = opened.translations

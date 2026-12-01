@@ -74,6 +74,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
         fun markWithheld(fields: List<Json.Obj>)
         fun sensitiveAnswers(state: Json.Obj): List<Json.Obj>
         fun isPersisting(): Boolean
+        /** How the session is kept: "pin", "device" (the phone's own key) or "none". */
+        fun protection(): String = if (isPersisting()) "pin" else "none"
         fun clearState()
         fun forgetKey()
         /** After a loop item is deleted: the same repair for the carried withheld list. */
@@ -116,6 +118,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
         const val DIGIT_SILENCE_MS = 3000
         const val DIGIT_MAX_CAPTURE_MS = 60000
         const val IDLE_LOCK_MS = 15 * 60 * 1000L
+        /** Coming back sooner than this says nothing: a brief step away is not a resume. */
+        const val BACKGROUND_READ_MS = 5_000L
 
         // What a transcriber tends to emit when handed silence or room tone.
         private val FILLER_TRANSCRIPTS = setOf(
@@ -237,6 +241,15 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     private val isSensitive = { q: Question? -> sensitiveTypes.contains(q?.type) }
 
+    // -- background --------------------------------------------------------------
+    //
+    // The app being away is turn behaviour, not a screen detail: nothing may be
+    // spoken while the phone is in a pocket, the microphone must close, and the
+    // session is saved. The shell calls onBackground()/onForeground().
+    private var backgrounded = false
+    private var backgroundedAt = 0L
+    private var pendingNotice: String? = null
+
     // -- small helpers -----------------------------------------------------------
 
     /** The question whatever is on screen right now is about. */
@@ -288,6 +301,15 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     private fun saveSession(): Boolean =
         ports.store.saveState(engine!!.getState(correcting?.restore))
+
+    /** Every fixed spoken line goes through here, so a backgrounded app is silent. */
+    private suspend fun speakOut(text: String, interrupt: Boolean, lang: String = outputLang()) {
+        if (backgrounded) return
+        ports.speech.speak(text, interrupt, lang)
+    }
+
+    /** How the session is kept on disk: "pin", "device" (a phone's own key) or "none". */
+    private fun protection(): String = ports.store.protection()
 
     private fun touchActivity() {
         ports.timers.clearTimeout(idleTimer)
@@ -374,7 +396,28 @@ class TurnController(private val ports: Ports, schema: Schema) {
         lastSegments = segments.filter { it.isNotEmpty() }.toMutableList()
         lastSpoken = lastSegments.joinToString(" ")
         for ((i, text) in lastSegments.withIndex()) {
-            ports.speech.speak(text, interrupt = i == 0, lang = outputLang())
+            speakOut(text, interrupt = i == 0, lang = outputLang())
+        }
+    }
+
+    /** Where the user is, as the "where am I" command says it. */
+    private fun whereLine(): String {
+        val p = engine!!.progress()
+        val left = ports.formatTimeRemaining(p.secondsRemaining, outputLang())
+        val where = if (p.sectionCount != null)
+            msg(
+                "where_section",
+                mapOf(
+                    "number" to p.sectionNumber,
+                    "count" to p.sectionCount,
+                    "title" to out(p.sectionTitle),
+                ),
+            )
+        else msg("where_start")
+        return if (left != null) {
+            msg("where_done_left", mapOf("where" to where, "percent" to p.percent, "time" to left))
+        } else {
+            msg("where_done", mapOf("where" to where, "percent" to p.percent))
         }
     }
 
@@ -478,18 +521,21 @@ class TurnController(private val ports: Ports, schema: Schema) {
             if (sttMissing) {
                 val unavailable = msg("stt_unavailable")
                 ports.announce(unavailable, true)
-                ports.speech.speak(unavailable, interrupt = false, lang = outputLang())
+                speakOut(unavailable, interrupt = false, lang = outputLang())
             }
-            ports.speech.speak(out(introFor(mode)), interrupt = true, lang = outputLang())
-            if (!ports.store.isPersisting()) {
-                val noPin = msg("no_pin_warning")
+            // A resumed session hears where it is instead of the long intro: the
+            // user does not need the tour again, and it is a minute of speech.
+            speakOut(if (opts.saved != null) whereLine() else out(introFor(mode)), interrupt = true, lang = outputLang())
+            val kind = protection()
+            if (kind != "pin") {
+                val noPin = msg(if (kind == "device") "device_key_note" else "no_pin_warning")
                 ports.announce(noPin, true)
-                ports.speech.speak(noPin, interrupt = false, lang = outputLang())
+                speakOut(noPin, interrupt = false, lang = outputLang())
             }
             if (withheld.isNotEmpty()) {
                 val message = msg("withheld_warning")
                 ports.announce(message, true)
-                ports.speech.speak(message, interrupt = false, lang = outputLang())
+                speakOut(message, interrupt = false, lang = outputLang())
             }
             touchActivity()
             if (first != null) awaitSpeakSegments(first)
@@ -505,16 +551,18 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     // -- input: voice ----------------------------------------------------------------
 
-    suspend fun onTalkDown() {
-        if (introducing || busy || voiceDisabled || ports.audio.isRecording()) return
+    suspend fun onTalkDown(): Boolean {
+        if (introducing || busy || voiceDisabled || backgrounded || ports.audio.isRecording()) return false
         lastInputWasText = false
         statusText = msg("listening", emptyMap(), "screen")
         emit()
         try {
             ports.audio.startRecording(Json.Obj())
+            return true
         } catch (e: Exception) {
             ports.announce(msg("microphone_unavailable"), true)
             disableVoice()
+            return false
         }
     }
 
@@ -525,7 +573,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
     }
 
     private suspend fun listenHandsFree() {
-        if (introducing || busy || voiceDisabled || mode != "handsfree") return
+        if (introducing || busy || voiceDisabled || backgrounded || mode != "handsfree") return
         statusText = msg("listening", emptyMap(), "screen")
         emit()
         // Nobody reads out nine digits without breathing. Digit fields get a
@@ -726,7 +774,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         val q = engine!!.current()
         val hint = if (q?.hint != null) " ${out(q.hint)}" else ""
         ports.announce(message + hint, true)
-        ports.speech.speak(message + hint, interrupt = false, lang = outputLang())
+        speakOut(message + hint, interrupt = false, lang = outputLang())
         resumeListening()
     }
 
@@ -877,6 +925,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 if (mode == "handsfree") queueListen()
             }
             "back" -> {
+                panel = "interview"
                 engine!!.back()
                 saveSession()
                 if (adding != null && !stillAdding()) { finishAddition(); return }
@@ -889,25 +938,9 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 askCurrent()
             }
             "where" -> {
-                val p = engine!!.progress()
-                val left = ports.formatTimeRemaining(p.secondsRemaining, outputLang())
-                val where = if (p.sectionCount != null)
-                    msg(
-                        "where_section",
-                        mapOf(
-                            "number" to p.sectionNumber,
-                            "count" to p.sectionCount,
-                            "title" to out(p.sectionTitle),
-                        ),
-                    )
-                else msg("where_start")
-                val message = if (left != null) {
-                    msg("where_done_left", mapOf("where" to where, "percent" to p.percent, "time" to left))
-                } else {
-                    msg("where_done", mapOf("where" to where, "percent" to p.percent))
-                }
+                val message = whereLine()
                 ports.announce(message, true)
-                ports.speech.speak(message, interrupt = false, lang = outputLang())
+                speakOut(message, interrupt = false, lang = outputLang())
                 if (mode == "handsfree") queueListen()
             }
             "readback" -> {
@@ -916,33 +949,46 @@ class TurnController(private val ports: Ports, schema: Schema) {
             }
             "correct" -> askWhichField()
             "save_quit" -> {
-                if (saveSession()) {
-                    ports.store.flush()
-                    ports.speech.speak(out(ports.say.text("SAVED")), interrupt = false, lang = outputLang())
-                    statusText = msg("saved_ok", emptyMap(), "screen")
-                    emit()
-                } else {
-                    val message = msg("nothing_saved")
-                    statusText = msg("nothing_saved", emptyMap(), "screen")
-                    ports.announce(message, true)
-                    ports.speech.speak(message, interrupt = false, lang = outputLang())
-                }
+                saveAndQuit()
             }
             "restart" -> {
                 engine!!.reset()
                 ports.store.clearState()
                 withheld = mutableListOf()
                 revisit = null
-                ports.speech.speak(out(ports.say.text("STARTING_OVER")), interrupt = false, lang = outputLang())
+                speakOut(out(ports.say.text("STARTING_OVER")), interrupt = false, lang = outputLang())
                 askCurrent(announceSection = true)
             }
             "clear_data" -> clearEverything()
             "finish" -> awaitFinishInterview()
             "help" -> {
-                ports.speech.speak(out(ports.say.text("HELP")), interrupt = false, lang = outputLang())
+                speakOut(out(ports.say.text("HELP")), interrupt = false, lang = outputLang())
                 if (mode == "handsfree") queueListen()
             }
         }
+    }
+
+    /**
+     * Save and leave. Called by the `save_quit` command and straight from the
+     * UI's Save and quit dialog, which is what lets it work during the intro:
+     * runCommand() takes no input until the first question has been asked.
+     * Returns whether anything was saved.
+     */
+    suspend fun saveAndQuit(): Boolean {
+        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        if (introducing || busy) ports.speech.cancel()
+        if (saveSession()) {
+            ports.store.flush()
+            speakOut(out(ports.say.text("SAVED")), interrupt = false, lang = outputLang())
+            statusText = msg(if (protection() == "device") "device_key_note" else "saved_ok", emptyMap(), "screen")
+            emit()
+            return true
+        }
+        val message = msg("nothing_saved")
+        statusText = msg("nothing_saved", emptyMap(), "screen")
+        ports.announce(message, true)
+        speakOut(message, interrupt = false, lang = outputLang())
+        return false
     }
 
     // -- correction flow --------------------------------------------------------
@@ -972,7 +1018,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         hintTextContent = msg("which_answer_hint", emptyMap(), "screen")
         lastSpoken = message
         ports.announce(message, false)
-        ports.speech.speak(message, interrupt = false, lang = outputLang())
+        speakOut(message, interrupt = false, lang = outputLang())
         emit()
         resumeListening()
     }
@@ -1275,7 +1321,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
             saveSession()
             if (next != null) {
                 clearCorrectionState()
-                ports.speech.speak(
+                speakOut(
                     out(ports.say.text("FORMS_CHANGED")),
                     interrupt = false,
                     lang = outputLang(),
@@ -1342,14 +1388,14 @@ class TurnController(private val ports: Ports, schema: Schema) {
         val message = msg("review_note", mapOf("note" to spokenNote, "tail" to tail))
         reviewIntro = msg("review_note", mapOf("note" to screenNote, "tail" to shownTail), "screen")
         ports.announce(message, true)
-        ports.speech.speak(message, interrupt = false, lang = outputLang())
+        speakOut(message, interrupt = false, lang = outputLang())
         emit(focus = "fix")
     }
 
     private suspend fun sayAndListen(message: String) {
         lastSpoken = message
         ports.announce(message, true)
-        ports.speech.speak(message, interrupt = false, lang = outputLang())
+        speakOut(message, interrupt = false, lang = outputLang())
         resumeListening()
     }
 
@@ -1523,10 +1569,59 @@ class TurnController(private val ports: Ports, schema: Schema) {
         ports.audio.releaseMic()
         val message = msg("erased_everything")
         ports.announce(message, true)
-        ports.speech.speak(message, interrupt = false, lang = outputLang())
+        speakOut(message, interrupt = false, lang = outputLang())
         statusText = msg("erased_everything", emptyMap(), "screen")
         panel = "setup"
         emit()
+    }
+
+    // -- background and foreground ------------------------------------------------
+
+    /**
+     * The app is going away (Home, the screen timing out, another app). Nothing
+     * more is spoken while it is away, the microphone closes, and the session is
+     * written: process death from here loses no answer.
+     */
+    suspend fun onBackground() {
+        if (engine == null) return
+        backgrounded = true
+        backgroundedAt = ports.clock()
+        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        ports.audio.releaseMic()
+        ports.speech.cancel()
+        saveSession()
+        ports.store.flush()
+        emit()
+    }
+
+    /**
+     * The app is back. A brief step away says nothing; a longer one says where
+     * the user is and repeats what was last asked, provided the interview is
+     * idle (not introducing, not busy, on the interview panel). The idle lock's
+     * notice, if it fired while the app was away, is spoken first.
+     */
+    suspend fun onForeground() {
+        if (!backgrounded) return
+        backgrounded = false
+        val notice = pendingNotice
+        pendingNotice = null
+        if (engine == null) return
+        touchActivity()
+        emit()
+        if (introducing || busy) return
+        if (panel != "interview") {
+            if (notice != null) {
+                ports.announce(notice, true)
+                speakOut(notice, interrupt = false, lang = outputLang())
+            }
+            return
+        }
+        if (ports.clock() - backgroundedAt < BACKGROUND_READ_MS) return
+        val again = if (lastSegments.isNotEmpty()) lastSegments.toList() else listOf(lastSpoken)
+        if (notice != null) speakOut(notice, interrupt = false, lang = outputLang())
+        speakOut(whereLine(), interrupt = false, lang = outputLang())
+        awaitSpeakSegments(again)
+        resumeListening()
     }
 
     // -- errors --------------------------------------------------------------------
@@ -1538,7 +1633,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         val message = out(source)
         statusText = screen(source)
         ports.announce(message, true)
-        ports.speech.speak(message, interrupt = false, lang = outputLang())
+        speakOut(message, interrupt = false, lang = outputLang())
         if (mode == "handsfree") queueListen()
     }
 
@@ -1578,11 +1673,12 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
         val minutes = jsRound(IDLE_LOCK_MS / 60000.0)
         val message = msg("idle_cleared", mapOf("minutes" to minutes))
+        if (backgrounded) pendingNotice = message
 
         if (panel == "review") {
             reviewIntro = msg("idle_cleared", mapOf("minutes" to minutes), "screen")
             ports.announce(message, true)
-            ports.speech.speak(message, interrupt = false, lang = outputLang())
+            speakOut(message, interrupt = false, lang = outputLang())
             emit()
             return
         }
@@ -1596,7 +1692,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
             return
         }
         ports.announce(message, true)
-        ports.speech.speak(message, interrupt = false, lang = outputLang())
+        speakOut(message, interrupt = false, lang = outputLang())
         // The last snapshot the screen holds carries the answers, numbers
         // included; replace it, or the cleared number lives on in the UI's copy.
         emit()

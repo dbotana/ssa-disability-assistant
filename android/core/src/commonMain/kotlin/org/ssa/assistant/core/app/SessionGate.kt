@@ -15,9 +15,10 @@ class SessionException(message: String, val kind: String) : Exception(message)
  * part of `start()` around it in `src/main.js` (lines 256–360).
  *
  * The web has a legacy unencrypted path and an imported session; a phone has
- * neither, so "resume" means exactly one thing: there is an encrypted file,
- * and its PIN opens it. It returns the session the interview continues, or
- * throws; it never touches a UI.
+ * neither, so "resume" means exactly one thing: there is a saved file. Its PIN
+ * opens it, or, for a session started without one, the phone's own device key
+ * does. It returns the session the interview continues, or throws; it never
+ * touches a UI.
  *
  * `SessionStore.usePin` and `unlock` derive the key synchronously (PBKDF2 at
  * 600,000 rounds). The shell calls [open] off the main thread for that reason
@@ -62,6 +63,17 @@ class SessionGate(
         } else if (resume) {
             val info = store.savedSessionInfo()
             if (info != null) {
+                // A file without a PIN is encrypted under the phone's own key; a
+                // PIN typed for it is ignored, because the file decides.
+                if (store.savedProtection() == StoreFormat.DEVICE_KDF_NAME) {
+                    onProgress(i18n.message("opening_saved", emptyMap(), lang))
+                    val opened = try {
+                        store.unlockWithDeviceKey()
+                    } catch (e: StoreException) {
+                        throw SessionException(i18n.message("session_open_failed", emptyMap(), lang), "none")
+                    }
+                    return Opened(TurnController.SavedSession(opened.state, opened.withheld))
+                }
                 if (pin.isEmpty()) {
                     throw SessionException(i18n.message("saved_protected", emptyMap(), lang), "pin")
                 }
@@ -77,6 +89,8 @@ class SessionGate(
         if (pin.isNotEmpty()) {
             onProgress(i18n.message("protecting_answers", emptyMap(), lang))
             store.usePin(pin)
+        } else if (store.deviceKeySupported()) {
+            store.useDeviceKey()
         }
         return Opened(saved)
     }

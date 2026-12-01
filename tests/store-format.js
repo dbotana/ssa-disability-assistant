@@ -15,7 +15,8 @@ const check = (name, cond, detail = '') => {
 
 const {
   KDF_ITERATIONS, STORE_VERSION, MAX_AGE_MS, sessionPayload, sessionEnvelope, isExpired, openedSession,
-  repairWithheldList, mergeWithheld, deriveSessionKey, toB64, fromB64
+  repairWithheldList, mergeWithheld, deriveSessionKey, toB64, fromB64,
+  DEVICE_KDF_NAME, deviceEnvelope
 } = await import('../src/store.js');
 
 // -- repair ----------------------------------------------------------------------
@@ -54,6 +55,14 @@ const list = [
   const e = sessionEnvelope({ savedAt: 5, salt: 'c2FsdA==', iv: 'aXY=', data: 'ZGF0YQ==' });
   check('the envelope is v3, PBKDF2-SHA256 at 600,000 iterations',
     e.v === STORE_VERSION && STORE_VERSION === 3 && e.kdf.name === 'PBKDF2-SHA256' && e.kdf.iterations === KDF_ITERATIONS && KDF_ITERATIONS === 600000);
+
+  const d = deviceEnvelope({ savedAt: 1, iv: 'aXY=', data: 'ZGF0YQ==' });
+  check('a device envelope is v3 with a device kdf',
+    d.v === 3 && d.kdf.name === DEVICE_KDF_NAME && DEVICE_KDF_NAME === 'device', JSON.stringify(d));
+  check('a device envelope has no salt or iterations',
+    !('salt' in d.kdf) && !('iterations' in d.kdf), JSON.stringify(d.kdf));
+  check('a device envelope keeps its iv and data verbatim',
+    d.iv === 'aXY=' && d.data === 'ZGF0YQ==' && d.savedAt === 1, JSON.stringify(d));
   check('7 days exactly is not expired', !isExpired(0, MAX_AGE_MS));
   check('a moment after 7 days is expired', isExpired(0, MAX_AGE_MS + 1));
 
@@ -116,6 +125,28 @@ const list = [
   try { reopened = await store.unlock(pin); } catch (err) { check('the re-saved session opens', false, String(err)); }
   check('the re-saved session opens with the same PIN', reopened?.state?.answers?.first_name === 'Grace',
     JSON.stringify(reopened?.state));
+  store.forgetKey();
+  delete globalThis.localStorage;
+}
+
+// -- a device envelope is refused, not guessed at --------------------------------------
+// A file written by a phone app without a PIN is encrypted under that phone's
+// own key. The web has no such key, so it says so rather than reporting a
+// wrong PIN.
+{
+  const disk = new Map();
+  globalThis.localStorage = {
+    getItem: k => (disk.has(k) ? disk.get(k) : null),
+    setItem: (k, v) => { disk.set(k, String(v)); },
+    removeItem: k => { disk.delete(k); }
+  };
+  const store = await import('../src/store.js');
+  disk.set('ssa-prep.state.v3', JSON.stringify(deviceEnvelope({
+    savedAt: Date.now(), iv: toB64(new Uint8Array(12)), data: toB64(new Uint8Array(32))
+  })));
+  let kind = null;
+  try { await store.unlock('2468'); } catch (err) { kind = err.kind; }
+  check('a device envelope is refused as unsupported', kind === 'unsupported', String(kind));
   store.forgetKey();
   delete globalThis.localStorage;
 }

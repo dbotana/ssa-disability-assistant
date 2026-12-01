@@ -33,6 +33,12 @@ export const MIN_PIN_LENGTH = 4;
 export const KDF_ITERATIONS = 600000;
 /** The envelope's format version (`v`). */
 export const STORE_VERSION = 3;
+/**
+ * The kdf name of an envelope encrypted under a phone's own key (Android
+ * Keystore, iOS Keychain) instead of a PIN. The web never writes one and
+ * refuses to open one; the format is defined here so all three agree.
+ */
+export const DEVICE_KDF_NAME = 'device';
 
 export class StoreError extends Error {
   constructor(message, kind) {
@@ -128,6 +134,20 @@ export function sessionEnvelope({ savedAt, salt, iv, data, iterations = KDF_ITER
     iv,
     data
   };
+}
+
+/**
+ * The envelope a phone writes without a PIN: the same shape as
+ * [sessionEnvelope], but the kdf names a device key (no salt, no iterations).
+ * The web never writes one (see [protection]) and [unlock] refuses one.
+ */
+export function deviceEnvelope({ savedAt, iv, data }) {
+  return { v: STORE_VERSION, savedAt, kdf: { name: DEVICE_KDF_NAME }, iv, data };
+}
+
+/** How this session is kept here: "pin" under a derived key, or "none" (nothing saved). The web has no device key. */
+export function protection() {
+  return key ? 'pin' : 'none';
 }
 
 /** Has a session saved at `savedAt` expired by `now`? (Rule 3.) */
@@ -364,6 +384,9 @@ export function savedSessionInfo(now = Date.now()) {
 export async function unlock(pin) {
   const enc = readJson(STATE_KEY);
   if (!enc?.data) throw new StoreError('There is no saved session.', 'none');
+  if (enc.kdf?.name === DEVICE_KDF_NAME) {
+    throw new StoreError('This saved session was encrypted by a phone app, and cannot be opened here.', 'unsupported');
+  }
   if (!canEncrypt()) throw new StoreError('This browser cannot open saved answers.', 'unsupported');
   const saltBytes = fromB64(enc.kdf.salt);
   // The iterations the session was written with, so a format that raises

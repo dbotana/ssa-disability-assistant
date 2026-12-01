@@ -45,7 +45,7 @@ class InterviewUiTest {
 
     @Test
     fun typedInterviewThenOneExport() {
-        // Setup, with no PIN: nothing is saved.
+        // Setup, with no PIN: the session is kept under the device key.
         val start = hasContentDescription("Start")
         waitFor(start, 20_000, "Setup")
         compose.onNodeWithContentDescription("Start").performClick()
@@ -100,5 +100,13 @@ class InterviewUiTest {
         waitFor(exportForm, 10_000, "the export button")
         compose.onNode(exportForm).performScrollTo().performClick()
         waitFor(hasContentDescription("Save or share", substring = true), 60_000, "the exported file")
+
+        // The system Back closes the export screen first, then returns to the
+        // interview: one screen per press, as on every other app.
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        val review = hasContentDescription("Export my forms")
+        waitFor(review, 30_000, "Review after Back")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor(hasContentDescription("Go back — return to the previous question"), 30_000, "the interview after Back")
     }
 }

@@ -16,7 +16,7 @@ final class InterviewUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        // Setup, with no PIN: nothing is saved, and the screen says so.
+        // Setup, with no PIN: the session is kept under the device key.
         let startButton = app.buttons["Start"]
         XCTAssertTrue(startButton.waitForExistence(timeout: 20), "Setup did not appear")
 
@@ -38,7 +38,7 @@ final class InterviewUITests: XCTestCase {
         // export list has one entry.
         // The interview screen, with the first question on it, comes up as
         // soon as Start runs. Its controls appear once the intro, the no-PIN
-        // warning and the question have been spoken aloud (src/turn.js
+        // note and the question have been spoken aloud (src/turn.js
         // `start`, the snapshot's `starting`), so allow for the speech there.
         let firstQuestion = app.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH %@", "Which form are we filling out today")).firstMatch
@@ -141,5 +141,57 @@ final class InterviewUITests: XCTestCase {
 
         // The audit runs last, so it sees every screen reached above.
         try app.performAccessibilityAudit()
+    }
+
+    /// Backgrounding keeps the place, and a real termination resumes it: the
+    /// session without a PIN is saved under the device key after every answer.
+    func testAnswersSurviveTermination() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 20), "Setup did not appear")
+        app.buttons["Start"].tap()
+
+        let kit = app.buttons["Adult Disability Starter Kit"]
+        XCTAssertTrue(kit.waitForExistence(timeout: 120), "the form question did not appear")
+        kit.tap()
+
+        let named = NSPredicate(format: "label BEGINSWITH %@", "Your answer")
+        let textView = app.textViews.matching(named).firstMatch
+        let textField = app.textFields.matching(named).firstMatch
+        XCTAssertTrue(
+            textView.waitForExistence(timeout: 30) || textField.waitForExistence(timeout: 30),
+            "the answer field is not on screen"
+        )
+        let answerField = textView.exists ? textView : textField
+        let send = app.buttons["Send answer"]
+        let yes = app.buttons["Yes"]
+        for answer in ["Ada", "Lovelace"] {
+            XCTAssertTrue(answerField.waitForExistence(timeout: 10), "the answer field is gone")
+            answerField.tap()
+            answerField.typeText(answer)
+            send.tap()
+            if yes.waitForExistence(timeout: 20) {
+                yes.tap()
+                XCTAssertTrue(yes.waitForNonExistence(timeout: 20), "the read-back did not close")
+            }
+        }
+
+        let dateOfBirth = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "What is your date of birth")).firstMatch
+        XCTAssertTrue(dateOfBirth.waitForExistence(timeout: 30), "the date of birth question did not appear")
+
+        // Home and back: nothing is lost, and the same question is on screen.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(dateOfBirth.waitForExistence(timeout: 20), "the place was lost in the background")
+
+        // A real termination, then Resume from Setup.
+        app.terminate()
+        app.launch()
+        let resume = app.buttons["Resume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 20), "Setup does not offer Resume after a relaunch")
+        resume.tap()
+        XCTAssertTrue(dateOfBirth.waitForExistence(timeout: 120), "Resume did not return to the date of birth question")
     }
 }

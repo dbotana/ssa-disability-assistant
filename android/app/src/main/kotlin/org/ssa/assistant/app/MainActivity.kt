@@ -3,6 +3,7 @@ package org.ssa.assistant.app
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,7 +14,8 @@ import org.ssa.assistant.ui.UiRoot
  * The single activity. It hosts the shared Compose Multiplatform screens
  * (`:ui`'s [UiRoot]: Setup, Interview, Review, Export) over [ShellViewModel],
  * and does only what needs an activity: the microphone permission, the Save
- * dialog, and accessibility announcements ([ShellHost]).
+ * dialog, accessibility announcements ([ShellHost]), the system Back callback,
+ * and the screen-on flag while an interview is open.
  *
  * Privacy: FLAG_SECURE, and no screenshot in Recents.
  */
@@ -45,6 +47,13 @@ class MainActivity : ComponentActivity() {
         override fun announce(text: String) {
             window?.decorView?.announceForAccessibility(text)
         }
+        override fun setKeepScreenOn(on: Boolean) {
+            if (on) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,9 +65,35 @@ class MainActivity : ComponentActivity() {
             setRecentsScreenshotEnabled(false)
         }
         shell.host = host
+        // Back reaches the dispatcher on targetSdk 35 without opting into the
+        // predictive-back animation. Setup's Back is the system's own.
+        val back = onBackPressedDispatcher.addCallback(this) { shell.requestBack() }
         setContent {
-            UiRoot(shell.controller, shell)
+            UiRoot(
+                shell.controller, shell,
+                onExit = {
+                    // Setup's Back is the system's own: on Android 12+ that moves
+                    // the task back.
+                    back.isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    back.isEnabled = true
+                },
+                onQuit = { finish() },
+            )
         }
+    }
+
+    // `onStop` also fires for the SAF Save picker and other full-screen
+    // activities. `onForeground` re-reads only after BACKGROUND_READ_MS, so a
+    // brief trip to the picker says nothing.
+    override fun onStart() {
+        super.onStart()
+        shell.appForegrounded()
+    }
+
+    override fun onStop() {
+        shell.appBackgrounded()
+        super.onStop()
     }
 
     override fun onDestroy() {

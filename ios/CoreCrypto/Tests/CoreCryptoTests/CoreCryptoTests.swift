@@ -139,8 +139,27 @@ final class CoreCryptoTests: XCTestCase {
         XCTAssertEqual(b.count, 32)
         XCTAssertNotEqual(a, b)
     }
-}
 
+    /// The device key: a session without a PIN is sealed under it, and only
+    /// that key opens the bytes. Skipped where the package test host has no
+    /// Keychain; SsaAssistantTests covers it on the simulator and a phone.
+    func testDeviceKeyRoundTrip() throws {
+        let crypto = CoreCrypto()
+        guard crypto.deviceKeyAvailable() else {
+            throw XCTSkip("no Keychain in the package test host; covered by SsaAssistantTests")
+        }
+        let iv = KotlinByteArray(Data(repeating: 7, count: 12))
+        let plain = KotlinByteArray(Data((0 ..< 100).map { UInt8($0) }))
+        let sealed = try XCTUnwrap(crypto.encryptWithDeviceKey(iv: iv, plaintext: plain))
+        let opened = try XCTUnwrap(crypto.decryptWithDeviceKey(iv: iv, ciphertext: sealed))
+        XCTAssertEqual(data(opened), data(plain))
+
+        // A forgotten key is a new key: it must not open the old ciphertext.
+        crypto.forgetDeviceKey()
+        XCTAssertNil(CoreCrypto().decryptWithDeviceKey(iv: iv, ciphertext: sealed))
+        CoreCrypto().forgetDeviceKey()
+    }
+}
 /// `FileStore` over a dictionary: the XCTest has no app sandbox to write to.
 private final class MemoryFiles: NSObject, FileStore {
     private var files: [String: String] = [:]

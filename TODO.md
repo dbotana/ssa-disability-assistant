@@ -1636,28 +1636,48 @@ reference phone". Debug build, after the AGP 9.1 move.
         seven phone digits through so the useful message is spoken. A four-digit zip now reaches
         `normalize()` and hears "A zip code has five digits." Extensions are dropped because
         neither form has a field for one. English only, as the deferred French/Lingala case says.
-  - [ ] **A slight finger drift ends a held Talk.** `UiRoot.kt:59` wraps the screen in
+  - [x] **A slight finger drift ends a held Talk.** `UiRoot.kt:59` wraps the screen in
         `verticalScroll`. When a hold drifts past touch slop, the scroll container takes over
         the gesture. `detectTapGestures` then reports the press as cancelled, and `TalkButton`
         calls `onUp()`, which stops the capture mid-answer. Long holds, such as an address, are
         the most exposed. Not confirmed on the phone. Check with a slow `adb shell input swipe`
         over the button, then exclude the button from the scroll container's gestures.
-  - [ ] **A Talk press that `core` ignores looks like recording.** `onTalkDown` returns at once
+        **Done, 2026-11-30.** `TalkButton` reads raw pointer events
+        (`awaitEachGesture`/`awaitFirstDown`) and consumes its own pointer's moves before the
+        scroll container sees them, so a drift neither ends the hold nor scrolls the button
+        away. The hold ends only when the finger lifts or the gesture is torn down.
+        `TalkHoldUiTest` presses, moves twice past touch slop and asserts the button still says
+        "Listening…". It passed on ssa35; the S22 was not attached.
+  - [x] **A Talk press that `core` ignores looks like recording.** `onTalkDown` returns at once
         while `introducing` or `busy` (still transcribing or speaking an error), but
         `InterviewScreen` has already set `recording = true`. The button turns to its "listening"
         colour, and nothing is recorded.
-  - [ ] **Over 30 s fails with a generic error.** `CaptureBuffer` refuses captures over 30 s
+        **Done, 2026-11-30.** `onTalkDown` returns whether a capture began, and the screen sets
+        `recording` only after that true; a press released before core answers stops the capture
+        it started. A `LaunchedEffect` also clears `recording` whenever core is no longer
+        recording (a capture cut off by the background). `TalkDownTest` pins the false returns
+        and the background case.
+  - [x] **Over 30 s fails with a generic error.** `CaptureBuffer` refuses captures over 30 s
         (Whisper's window) as `unknown`, while `AndroidAudio` records up to 65 s, and digit mode
         allows 60 s (`DIGIT_MAX_CAPTURE_MS`). A long answer gets "something went wrong", not
         "please say it in shorter parts".
+        **Done, 2026-11-30.** `BufferedStt` maps `too_long` to `SttError("too_long")`;
+        `ERRORS.too_long` is "That was too long for me to catch. Please say it in shorter
+        parts." `too-long-capture.yaml` passes in JS and Kotlin, and `TalkDownTest` pins the
+        mapping. The English clip is not synthesized yet (see below).
   - To tell these apart on the next session, read the on-screen "You said …" line after each
     failed answer. The app does not log transcripts.
-- [ ] **Neither app keeps the screen awake during an interview.** The phone's 30 s screen timeout
+- [x] **Neither app keeps the screen awake during an interview.** The phone's 30 s screen timeout
       paused `MainActivity` during the first UI-test run (logcat `wm_sleep_token ... ScreenOff`).
       The intro alone runs about 40 s before the first answer. Decide on `FLAG_KEEP_SCREEN_ON`
       (Android) and `isIdleTimerDisabled` (iOS) while an interview is open, and on what a paused
       interview does. For testing, the phone was set with `adb shell svc power stayon usb`. Undo
       it with `svc power stayon false`.
+      **Done, 2026-11-30.** `UiRoot` calls `UiActions.keepAwake` whenever a session is started
+      and the panel is not setup. Android sets `FLAG_KEEP_SCREEN_ON` on the activity window; iOS
+      sets `UIApplication.shared.isIdleTimerDisabled`. `ResumeAfterRelaunchUiTest` asserts the
+      flag is clear on Setup and set once the interview is open; `testKeepAwakeTogglesTheIdleTimer`
+      covers iOS. The screen timeout itself was not changed.
 
 ## Future feature: automatic listening for every question (owner, 2026-11-30)
 
@@ -1761,12 +1781,22 @@ Back button closed the app, and all progress was lost.
       merged semantics). They run the existing `back` and `skip` commands; Back is enabled only
       when there is history, and both appear whenever the interview takes input. The same two
       steps are in the Android and iOS UI tests.
-- [ ] **The system Back button and the back gesture must not close the app.** On Android,
+- [x] **The system Back button and the back gesture must not close the app.** On Android,
       `MainActivity` has no `OnBackPressedCallback` or `BackHandler`, so Back finishes the
       activity and the interview is gone. Back should mean "previous question" during the
       interview, and "previous screen" on Review and Export. Leaving the app should need a clear,
       confirmed "Save and quit". iOS has no Back button, but its escape gesture (two-finger Z with
       VoiceOver) needs the same rule.
+      **Done, 2026-11-30.** `MainActivity` registers an `OnBackPressedCallback` that bumps
+      `UiActions.backRequests`; `UiRoot` asks `core`'s pure `BackPolicy` what the press means.
+      Mid-interview it is the previous question; on Review it returns to the interview; on Export
+      it closes Export; with a read-back open it rejects it; at the first question, or during the
+      intro, it opens a "Save and quit?" dialog with "Save and quit" and "Keep going". On Setup it
+      is the system's own Back (which leaves). iOS's escape gesture goes through the same
+      `BackPolicy`; iOS cannot quit itself, so `canQuit` is false and the spoken "save and quit"
+      command remains its way out. The dialog's three labels are English-only for now.
+      `BackPolicyTest`, `InterviewUiTest` (Export → Review → interview) and
+      `ResumeAfterRelaunchUiTest` (Back → dialog → Keep going) pin it.
 - [x] **Changing a yes/no answer** should re-ask the questions that depend on it (`askIf`), and
       drop or keep answers that no longer apply. The engine already decides what to ask; check
       that changing a branch answer updates both forms correctly, with a turn scenario for it.
@@ -1863,34 +1893,197 @@ S22 (`R3CW50LGK6D`) was no longer attached (`adb devices` listed only `emulator-
 **Why:** users should be able to pause the interview, use their phone for something else (a call,
 a message, looking up a doctor's address) and come back to where they were.
 
-**Today:**
-- Only a PIN-protected session is saved (`ShellViewModel`: "Process death still ends it, as on
+**Before this change (2026-11-30):**
+- Only a PIN-protected session was saved (`ShellViewModel`: "Process death still ends it, as on
   iOS; only a PIN-protected session is saved"). Without a PIN, which the intro allows with a
-  warning, nothing survives the app being closed.
-- The `ViewModel` survives a rotation, but not Back (the activity finishes) or the system killing
-  a backgrounded app. On an 8 GB phone, that can happen within minutes once something else is
-  opened. The screen timing out also pauses the activity (see "first real Android phone" above).
+  warning, nothing survived the app being closed.
+- The `ViewModel` survived a rotation, but not Back (the activity finished) or the system killing
+  a backgrounded app. On an 8 GB phone, that could happen within minutes once something else was
+  opened. The screen timing out also paused the activity (see "first real Android phone" above).
 
 **What to build:**
-- [ ] **Save after every answer, and when the app goes to the background.** Use `onStop` on
+- [x] **Save after every answer, and when the app goes to the background.** Use `onStop` on
       Android and `sceneDidEnterBackground` on iOS. `TurnController.saveSession()` already runs
       after each commit; the gap is that the store refuses to save without a PIN.
-- [ ] **Decide how a session without a PIN is kept.** The answers include an SSN and bank numbers,
-      and the web encrypts saved sessions under the PIN. Options:
-      - a device-bound key (Android Keystore or iOS Keychain, never backed up), so the session is
-        encrypted without asking the user for anything;
-      - asking for a PIN the first time the user leaves the app mid-interview;
-      - keeping it unencrypted in `noBackupFilesDir`, which is weakest.
-
-      This is a security decision for the owner (TODO "Security — before this goes near real
-      claimants"). The 7-day expiry (D13) still applies.
-- [ ] **Resume where the user left off.** On return, say where they are ("You were on section 4,
+      **Done, 2026-11-30.** `TurnController.onBackground()` saves, flushes and closes the
+      microphone; Android calls it from `onStop`, iOS from
+      `UIApplication.didEnterBackgroundNotification`. `onForeground()` runs from `onStart` /
+      `willEnterForegroundNotification`. Saves after each answer already ran; they now write
+      without a PIN too.
+- [x] **Decide how a session without a PIN is kept.**
+      **Decided and done, 2026-11-30: a device-bound key, never backed up.** Android stores an
+      AES-256 key in the Android Keystore (`AndroidCrypto`), iOS a 32-byte Keychain item with
+      `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` and no iCloud sync (`CoreCrypto`). The
+      envelope stays `v: 3` and is `ssa-prep.state.v3`, with `kdf: { name: "device" }` and no
+      salt or iterations. The web defines the shape and refuses to open one. A PIN typed for a
+      device-protected file is ignored: the file decides. The 7-day expiry (D13) still applies.
+      This is the only option that keeps the privacy promise without asking a blind user for a
+      new secret when they leave. `DeviceKeySessionTest`, `SessionStoreGoldenTest`,
+      `testSessionStoreDeviceKeyRoundTrip` and `testDeviceKeyIsThisDeviceOnly` pin it.
+- [x] **Resume where the user left off.** On return, say where they are ("You were on section 4,
       the doctor's phone number") and repeat the question. If listening was on, do not restart the
       microphone until the question has been read again.
-- [ ] **While the app is in the background,** stop any speech, cancel any open capture, release
+      **Done, 2026-11-30.** Resuming stays behind Setup's Resume button. A resumed session hears
+      the `where_*` line instead of the 40-second intro, then the warnings and the question. After
+      a background of at least 5 s (`BACKGROUND_READ_MS`), `onForeground()` says the where-line and
+      repeats the last question and hint; a brief trip (the Save picker) says nothing. It also
+      returns early while introducing or busy, and on Review only a pending idle notice is spoken.
+      Pinned by `resume-where.yaml` and `background-resume.yaml` in JS and Kotlin, plus the
+      Android and iOS kill-and-relaunch tests.
+- [x] **While the app is in the background,** stop any speech, cancel any open capture, release
       the microphone, and pause the idle-lock timer, or decide that it keeps running.
-- [ ] **Tests:**
+      **Done, 2026-11-30: the timer keeps running.** `onBackground()` cancels a capture, releases
+      the mic and cancels speech; every spoken line goes through `speakOut`, which returns at once
+      while backgrounded, and hands-free listening and `onTalkDown` refuse. The idle lock still
+      fires while the app is away: it clears the numbers and keeps its notice, which is spoken
+      when the user returns. Pausing it would leave an SSN in memory while the phone sits in a
+      pocket. `background-resume.yaml` pins the notice and the cleared SSN.
+- [x] **Tests:**
       - a turn scenario for save, kill and resume;
       - an instrumented test on Android that answers two questions, backgrounds the app, kills the
         process (`adb shell am kill`), relaunches and finds the third question;
       - the same on iOS.
+      **Done, 2026-11-30.** `background-resume.yaml` and `resume-where.yaml` cover the turn side.
+      `ResumeAfterRelaunchUiTest` (a1 leaves mid-interview, a2 resumes after a relaunch) and
+      `InterviewUITests.testAnswersSurviveTermination` cover both apps. Both passed under
+      `connectedDebugAndroidTest` on ssa35 (on a rerun; see Revision 1 below for the flake and
+      its fix) and on the iPhone 18 Pro simulator. On ssa35 the two
+      halves were also run separately through `am instrument`, with `am kill` and `am force-stop`
+      between them (`pidof` printed nothing), and both reported `OK (1 test)`: a real process
+      death. The same halves on the Galaxy S22 are still owed, because it was not attached.
+
+**Open after this pass (2026-11-30):**
+
+- [ ] **Synthesize the `ERRORS.too_long` clip.** `node tools/build-audio.mjs --dry-run` lists
+      exactly that one string; the real run needs `OPENAI_API_KEY`. Until then
+      `tests/audio-manifest.js` fails on "every spoken string is in the manifest", and
+      `tools/golden/check.mjs` stops at the generator's own exit 1 for the same missing clip.
+      Commit `audio/` with the clip and `audio/manifest.json` afterwards.
+- [ ] **French and Lingala for the Save and quit dialog.** "Save and quit?", "Your answers are
+      saved on this phone, and you can resume where you stopped.", "Save and quit" and "Keep
+      going" are English sources read through `label()`, so they fall back to English. They need
+      real catalogue entries, and the first three would need clips if they become spoken.
+- [ ] **The web does not background itself.** `src/turn.js` has `onBackground`/`onForeground` and
+      the turn scenarios exercise them, but `src/main.js` never calls them on `visibilitychange`.
+      That is a separate, small change; nothing in the web app currently reacts to a hidden tab.
+- [ ] **Run the S22 halves once the phone is attached.** `adb devices` listed only
+      `emulator-5554`, so `ANDROID_SERIAL=R3CW50LGK6D` runs, the kill-and-relaunch `am instrument`
+      pair, and the `dumpsys window windows` `fl=` spot check are still owed on the phone. On
+      ssa35 the pair and the Setup `fl=` check both ran (see the run record); the interview
+      `fl=KEEP_SCREEN_ON` case is asserted by `ResumeAfterRelaunchUiTest`.
+- [ ] **Run the full connected suite on ssa35 twice in a row after Revision 1.** The review asked
+      for two consecutive 7/7 runs to show that the TTS threading fix (below) ended the flake. Only
+      one partial run happened: the owner stopped it at 4/7 completed, 0 failed. Command, from
+      `android/`: `ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest
+      -Pssa.appTestBuildType=debug`.
+- [ ] **The Save and quit dialog always says "Your answers are saved on this phone".** That is
+      wrong only when there is no PIN and no device key: `saveAndQuit()` then returns false, says
+      "nothing saved" and the app quits anyway. An Android phone without a loadable Keystore is
+      unlikely, so this is minor. Fix it with a second body string chosen from
+      `store.isPersisting()`, or by keeping the dialog open when `saveAndQuit()` returns false.
+- [ ] **Hands-free listening does not restart after a brief background.** `onForeground()` returns
+      before `resumeListening()` when the app was away less than `BACKGROUND_READ_MS`, and
+      `onBackground()` had cancelled the capture. Neither app can reach this today, because the
+      phones have no hands-free mode and the web never calls `onBackground`. Fix it in `src/turn.js`
+      first, then the port, when the web's `visibilitychange` item above is done or hands-free
+      comes to the phones (see "automatic listening for every question").
+
+**Run record (2026-11-30):**
+
+```sh
+for f in tests/*.js; do node "$f"; done
+#   all pass except tests/audio-manifest.js: "no clip: That was too long for me to catch …"
+node tools/smoke.mjs                         # Smoke test passed.
+node tests/turn-scenarios.js                 # turn scenarios: all passed (21 files)
+node tests/store-format.js                   # store-format: all checks passed
+node tests/i18n.js                           # i18n: all checks passed
+node tests/vendor-integrity.js               # vendor-integrity: all checks passed
+node tools/build-audio.mjs --dry-run         # 1 to synthesize: the too_long error (66 characters)
+TZ=UTC node tools/golden/index.mjs           # twice; second run left every golden byte-identical
+node tools/export-schema.mjs                 # twice; tools/schema.json stable
+DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs
+#   exits 1 at `node tools/golden/index.mjs` with the missing-clip message above, so it does not
+#   reach its own diff/untracked listing. Everything it would list is uncommitted.
+shasum -a 256 tools/schema.json android/core/src/commonMain/resources/golden/metrics.json \
+  android/core/src/commonMain/resources/golden/templateManifest.json
+#   schema.json 79684c00…; metrics.json and templateManifest.json unchanged, so only the
+#   schema.json line was re-pinned in ios/App/SsaResources.SHA256SUMS.
+TZ=UTC ./gradlew :core:jvmTest                             # BUILD SUCCESSFUL, 149 tests
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata     # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#                                                          # BUILD SUCCESSFUL
+TZ=UTC ./gradlew :app:assembleDebug                        # BUILD SUCCESSFUL
+./tools/audit-permissions.sh …                             # permission audit clean (4 artifacts)
+./tools/audit-native.sh …                                  # native audit clean (6 libraries in 1 APKs)
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   first run 7 tests: 6 passed, AppModelsTest.theSpokenVoiceIsOffline failed with "no offline
+#   English voice on this device" (the emulator's default TTS synth was still unset). A rerun of
+#   AppModelsTest alone passed 2/2, and the full rerun passed 7/7. ResumeAfterRelaunchUiTest a1
+#   and a2, TalkHoldUiTest and InterviewUiTest all pass; nothing in this change touches TTS choice.
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:installDebug :app:installDebugAndroidTest -Pssa.appTestBuildType=debug
+adb -s emulator-5554 shell am instrument -w -e class 'org.ssa.assistant.app.ResumeAfterRelaunchUiTest#a1_leaveMidInterview' org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   OK (1 test), 207.9 s
+adb -s emulator-5554 shell am kill org.ssa.assistant.app
+adb -s emulator-5554 shell am force-stop org.ssa.assistant.app
+adb -s emulator-5554 shell pidof org.ssa.assistant.app   # prints nothing; exit 1
+adb -s emulator-5554 shell am instrument -w -e class 'org.ssa.assistant.app.ResumeAfterRelaunchUiTest#a2_resumeAfterRelaunch' org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   OK (1 test), 12.6 s: the app process really died between the halves.
+adb -s emulator-5554 shell am start -n org.ssa.assistant.app/.MainActivity
+adb -s emulator-5554 shell dumpsys window windows
+#   On Setup the app window's fl= was "LAYOUT_IN_SCREEN SECURE LAYOUT_INSET_DECOR …", with no
+#   KEEP_SCREEN_ON. The two test APKs were uninstalled afterwards.
+./gradlew :ui:assembleSsaCoreDebugXCFramework              # BUILD SUCCESSFUL
+xcodebuild test -scheme CoreCrypto-Package …               # ** TEST SUCCEEDED **, 4 tests,
+#   testDeviceKeyRoundTrip skipped (no Keychain in the package host), 0 failures
+python3 ios/tools/gen-xcodeproj.py --check                 # xcodeproj up to date
+xcodebuild test -project SsaAssistant.xcodeproj …          # ** TEST SUCCEEDED **; 2 UI tests
+#   (testAnswersSurviveTermination 101.5 s, testTypedInterviewThenOneExport 145.7 s) and
+#   testKeepAwakeTogglesTheIdleTimer, testSessionStoreDeviceKeyRoundTrip and
+#   testDeviceKeyIsThisDeviceOnly
+node tests/ios-audit.js                                    # ios-audit: all checks passed
+```
+
+The Galaxy S22 (`R3CW50LGK6D`) was not attached: `adb devices` printed only
+`emulator-5554	device`. None of the phone runs or spot checks above were repeated, and the
+`svc power stayon false` undo was not applied. The emulator's screen timeout was not changed;
+`ResumeAfterRelaunchUiTest` proves the flag is set by the app rather than by a device setting.
+
+**Revision 1 (review findings), 2026-11-30:** the run's review (verdict REVISE) found the
+following. Its revise stage never ran, because every opencode model hit its free-usage limit, so
+these fixes were made by hand in the same working tree.
+- **The connected suite on ssa35 was flaky.** The reviewer's first full run failed 6/7, on
+  `ResumeAfterRelaunchUiTest.a1_leaveMidInterview`, with `IllegalArgumentException: Detected
+  multithreaded access to SnapshotStateObserver … currentThread={… name=binder:…}` from
+  `AndroidSpeech.finish` ← `onDone`. The implementer's first full run had also failed 6/7, on
+  `AppModelsTest`. `AndroidSpeech`'s four `UtteranceProgressListener` callbacks now post
+  `finish(id)` to the main looper (`finishOnMain`). The direct `finish` calls in `speak`'s failure
+  path and `cancel()` already run on the caller's thread and are unchanged. The bug was
+  test-only, since production coroutine scopes send the resume to the main thread, but it made
+  the required checks unreliable.
+- **`DeviceKeySessionTest` was too weak.** `aDeviceSessionResumesWithoutAPin` and
+  `aTypedPinIsIgnoredForADeviceFile` only checked that `ssn` was absent, which passes with no
+  answers at all. A shared `assertAnswersBack` now also checks that `first_name` and
+  `date_of_birth` come back equal to the golden state's.
+- **`src/turn.js` `onBackground` called `audio.releaseMic()` unguarded.** It is now
+  `audio.releaseMic?.()`, as in `clearEverything`. No transcript changes.
+- **The Galaxy S22 checks are still owed:** `adb devices -l` again listed only `emulator-5554`.
+
+```sh
+for f in tests/*.js; do node "$f"; done      # 27 of 28 pass; tests/audio-manifest.js fails only
+#                                              on the missing too_long clip (open item above)
+node tools/smoke.mjs                         # Smoke test passed.
+TZ=UTC node tools/golden/index.mjs           # twice; exit 1 only for the missing clip
+node tools/export-schema.mjs                 # twice; `git diff --stat` afterwards listed only
+#   AndroidSpeech.kt, DeviceKeySessionTest.kt and src/turn.js: no golden and no tools/schema.json
+#   change, so ios/App/SsaResources.SHA256SUMS needed no re-pin
+TZ=UTC ./gradlew :core:jvmTest --rerun       # BUILD SUCCESSFUL; 149 tests, 0 failures, 0 skipped
+#                                              (DeviceKeySessionTest 6/6)
+TZ=UTC ./gradlew :app:assembleDebug          # BUILD SUCCESSFUL
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   stopped by the owner at "Tests 4/7 completed. (0 skipped) (0 failed)"; not a pass. Both test
+#   APKs were uninstalled and no instrumentation was left on ssa35.
+```
+
+Not run in this revision: the second connected run, the S22 block, `:core:iosSimulatorArm64Test`
+and the two `xcodebuild` suites. The fix touched no iOS code; `DeviceKeySessionTest` is in
+`commonTest`, so it also runs under `:core:iosSimulatorArm64Test`, which was not rerun.

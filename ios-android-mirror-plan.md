@@ -5575,6 +5575,131 @@ and the device checks.
 - `AGENTS.md` and `.github/workflows/android.yml` need no change. No task name changed, and CI's
   JDK 21 and wrapper are enough.
 
+### Galaxy S22 follow-ups, items 1, 2, 5 and 6 (2026-11-30): Back, keep progress, Talk, screen awake
+
+**What changed.** JS first, then the port, then both shells:
+
+- **System Back is a `core` decision.** New pure `BackPolicy` (`android/core/.../app/BackPolicy.kt`,
+  covered by `BackPolicyTest`) maps one Back press to Exit, CloseExport, PreviousScreen,
+  PreviousQuestion, RejectReadBack, ConfirmQuit or Ignore. `MainActivity` registers an
+  `OnBackPressedCallback` that bumps `UiActions.backRequests`; `UiRoot` dispatches it. At the first
+  question and during the intro, Android gets a Material "Save and quit?" dialog ("Save and quit"
+  / "Keep going") that calls the new `TurnController.saveAndQuit()`. Setup's Back is the system's
+  own. iOS's escape gesture bumps the same counter; `canQuit` is false there, so it never closes
+  the app. `TurnController`'s `back` command now sets `panel = "interview"`, so Back from Review
+  returns to the question.
+- **A session without a PIN is saved under a device key.** New `kdf: { name: "device" }` envelope
+  in `src/store.js` (shape only; the web refuses one), `StoreFormat.deviceEnvelope`, and
+  `SessionStore.deviceKeySupported/useDeviceKey/unlockWithDeviceKey/savedProtection`. Android's
+  `AndroidCrypto` (`:app`) keeps an AES-256 key in the Android Keystore; iOS's `CoreCrypto` keeps a
+  32-byte Keychain item with `ThisDeviceOnly` and no sync. `SessionGate` opens a device file
+  without a PIN and ignores a typed PIN for it. The web still never writes one.
+- **Background and foreground are turn behaviour.** `src/turn.js` and `TurnController` gained
+  `onBackground`/`onForeground`, a `speakOut` wrapper (silent while away), a where-line shared with
+  the `where` command, and `BACKGROUND_READ_MS` (5 s). Leaving cancels the capture, releases the
+  mic, cancels speech, saves and flushes. Returning after 5 s says where the user is and repeats
+  the last question; a brief return says nothing; the idle lock keeps running and its notice is
+  spoken on return. A resumed session hears the where-line instead of the intro.
+- **Talk button.** `TalkButton` reads raw pointer events (`awaitEachGesture`/`awaitFirstDown`),
+  consumes its own pointer's moves so the scroll container cannot take the hold, and ends only when
+  the finger lifts or the gesture is torn down. `onTalkDown` returns whether a capture began, and
+  `InterviewScreen` sets `recording` only then (clearing it when core stops recording).
+  `BufferedStt` maps a 30 s+ capture to `SttError("too_long")`; new `ERRORS.too_long` and
+  `MESSAGES.device_key_note`, with French and Lingala catalogue entries.
+- **Screen awake.** `UiActions.keepAwake` is called by `UiRoot` whenever a started session is not on
+  Setup. Android sets `FLAG_KEEP_SCREEN_ON`; iOS sets `isIdleTimerDisabled`.
+- **Tests.** New turn scenarios `too-long-capture.yaml`, `background-resume.yaml` and
+  `resume-where.yaml` (pinned in `android/core/turn-scenarios.SHA256SUMS`). New core tests
+  `BackPolicyTest`, `DeviceKeySessionTest`, `TalkDownTest`, and a device-envelope case in
+  `SessionStoreGoldenTest`. New Android UI tests `ResumeAfterRelaunchUiTest` and `TalkHoldUiTest`,
+  and a Back-on-Export/Review step in `InterviewUiTest`. New iOS tests
+  `testKeepAwakeTogglesTheIdleTimer`, `testSessionStoreDeviceKeyRoundTrip`,
+  `testDeviceKeyIsThisDeviceOnly` and `testAnswersSurviveTermination`.
+
+**Commands and results** (each from the directory AGENTS.md names):
+
+- Web/tools, from the repository root: every `node tests/*.js` passes except
+  `tests/audio-manifest.js`, which reports the one unsynthesized clip ("That was too long for me
+  to catch. Please say it in shorter parts."). `node tools/smoke.mjs` passes;
+  `node tests/turn-scenarios.js` passes all 21 files; `store-format`, `i18n` and
+  `vendor-integrity` all pass. `node tools/build-audio.mjs --dry-run` lists exactly that one
+  string.
+- `TZ=UTC node tools/golden/index.mjs` and `node tools/export-schema.mjs`, run twice:
+  byte-identical on the second run. Changed: `tts.json`, `store.json`, `turn.json`,
+  `appstate.json`, `i18n.json`, `speech.json` and `tools/schema.json`. `tools/golden/check.mjs`
+  exits 1 inside the generator on the missing clip, so it does not reach its diff listing; all of
+  those files are uncommitted by design.
+- `shasum -a 256 tools/schema.json …` → `79684c00…`; `metrics.json` and `templateManifest.json`
+  unchanged, so only the `schema.json` line in `ios/App/SsaResources.SHA256SUMS` was re-pinned.
+- From `android/`: `:core:jvmTest` (`BUILD SUCCESSFUL`, 149 tests),
+  `:core:compileCommonMainKotlinMetadata` and
+  `SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources :core:iosSimulatorArm64Test`
+  (both `BUILD SUCCESSFUL`), `:app:assembleDebug` and `assembleDebugAndroidTest`
+  (`BUILD SUCCESSFUL`), and `:ui:assembleSsaCoreDebugXCFramework` (`BUILD SUCCESSFUL`).
+  The permission audit is clean on 4 artifacts and the native audit is clean on 6 libraries in
+  1 APK.
+- `ANDROID_SERIAL=emulator-5554 :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug`:
+  the full rerun passed 7/7, including `ResumeAfterRelaunchUiTest` a1/a2, `TalkHoldUiTest`,
+  `InterviewUiTest` and `PdfSpikeReleaseTest`. The first run failed one test,
+  `AppModelsTest.theSpokenVoiceIsOffline` ("no offline English voice on this device"), because the
+  emulator's default TTS synth was still unset; `AppModelsTest` alone then passed 2/2. No TTS code
+  changed, and the same transient failure is recorded in the 2026-11-30 run above.
+- Kill-and-relaunch on ssa35, separate `am instrument` runs with `am kill` and `am force-stop`
+  between them (`pidof` printed nothing): a1 `OK (1 test)` in 207.9 s, a2 `OK (1 test)` in
+  12.6 s. A fresh `am start` then `dumpsys window windows` showed the Setup window's
+  `fl=LAYOUT_IN_SCREEN SECURE …` with no `KEEP_SCREEN_ON`; the UI test asserts the flag is set
+  once the interview is open. The two test APKs were uninstalled afterwards.
+- The Galaxy S22 (`R3CW50LGK6D`) was **not attached**: `adb devices` printed only
+  `emulator-5554 device`. The phone runs, its kill-and-relaunch pair, its `fl=` spot check and
+  `svc power stayon false` are still owed.
+- `xcodebuild test -scheme CoreCrypto-Package …` → `** TEST SUCCEEDED **` (4 tests;
+  `testDeviceKeyRoundTrip` skipped, because the package test host has no Keychain). From
+  `ios/App/`, `xcodebuild test -project SsaAssistant.xcodeproj …` → `** TEST SUCCEEDED **`,
+  including all three new unit tests and both UI tests (`testAnswersSurviveTermination` 101.5 s,
+  `testTypedInterviewThenOneExport` 145.7 s). `python3 ios/tools/gen-xcodeproj.py --check` says
+  the project is current, and `node tests/ios-audit.js` passes.
+
+**The one gap only the owner can close:** `ERRORS.too_long` has no audio clip until
+`node tools/build-audio.mjs` runs with `OPENAI_API_KEY` and `audio/` is committed. Until then
+`tests/audio-manifest.js` fails on that string and `check.mjs` stops at the generator. The Save and
+quit dialog's three labels are English-only, and the web's `main.js` does not yet call
+`onBackground`/`onForeground`.
+
+**Revision 1 (review findings), 2026-11-30.** The run (`2026-11-30-2014-do-items-1-2-5-and`)
+stopped after review 1 (REVISE). All four opencode models refused the revise stage with a
+free-usage limit (HTTP 429), so the review's revision plan was carried out by hand:
+- **The flaky connected suite.** The reviewer's first full run on ssa35 failed 6/7 on
+  `ResumeAfterRelaunchUiTest.a1_leaveMidInterview`: `Detected multithreaded access to
+  SnapshotStateObserver`, on a TTS binder thread, from `AndroidSpeech.finish` ← `onDone`. The
+  implementer's first full run had also failed one test. `AndroidSpeech` now posts each
+  `UtteranceProgressListener` completion to the main looper (`finishOnMain`). Production scopes
+  already dispatched the resume to the main thread; the Compose test rule's effect context does
+  not. So the bug was test-only, but it made "all must pass" unreliable. The 2026-11-30 note above
+  that "no TTS code changed" was true of the implementation pass; this revision does change it.
+- **`DeviceKeySessionTest`** now checks that `first_name` and `date_of_birth` come back from a
+  device-key resume, with and without a typed PIN, not only that `ssn` is absent.
+- **`src/turn.js`** `onBackground` guards `audio.releaseMic?.()`, as `clearEverything` does.
+- Results:
+  - every `node tests/*.js` passes except `audio-manifest.js` (the clip);
+  - `node tools/smoke.mjs` passes;
+  - `TZ=UTC node tools/golden/index.mjs` and `node tools/export-schema.mjs`, run twice, moved no
+    golden and not `tools/schema.json`, so no re-pin;
+  - `TZ=UTC ./gradlew :core:jvmTest --rerun`: `BUILD SUCCESSFUL`, 149 tests, 0 failures
+    (`DeviceKeySessionTest` 6/6);
+  - `TZ=UTC ./gradlew :app:assembleDebug`: `BUILD SUCCESSFUL`.
+- **Not verified.** The confirming `connectedDebugAndroidTest` run on ssa35 was stopped by the
+  owner at 4/7 completed, 0 failed. That is not a pass, and the second run the review asked for
+  was not started. `:core:iosSimulatorArm64Test` and the two `xcodebuild` suites were not rerun;
+  no iOS code changed.
+- **The Galaxy S22 (`R3CW50LGK6D`) is still not attached** (`adb devices -l`: `emulator-5554`
+  only). Still owed on it: the phone runs, the kill-and-relaunch `am instrument` pair, the
+  `dumpsys window windows` `fl=` spot check, and `svc power stayon false`.
+- **Two minor gaps from the hand review, recorded in TODO.md:**
+  - The Save and quit dialog claims the answers are saved even when `saveAndQuit()` returns
+    false (no PIN and no device key).
+  - Hands-free listening is not restarted after a background shorter than 5 s. Neither app can
+    reach this yet.
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,

@@ -62,7 +62,7 @@ class CaptureBufferTest {
         val tooLong = assertFailsWith<TurnController.SttError> {
             BufferedStt(buffer, Scripted("x")).transcribe(TurnController.Blob(1, null))
         }
-        assertEquals("unknown", tooLong.kind)
+        assertEquals("too_long", tooLong.kind)
 
         val failing = object : Transcriber {
             override suspend fun transcribe(samples: FloatArray, lang: String): String =

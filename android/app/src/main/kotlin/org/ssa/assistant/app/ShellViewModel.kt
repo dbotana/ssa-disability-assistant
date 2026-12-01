@@ -29,7 +29,6 @@ import org.ssa.assistant.core.model.Transcriber
 import org.ssa.assistant.core.pdf.FormVersions
 import org.ssa.assistant.core.schema.Schema
 import org.ssa.assistant.core.schema.SchemaLoader
-import org.ssa.assistant.core.store.JvmCrypto
 import org.ssa.assistant.core.store.SessionStore
 import org.ssa.assistant.core.turn.TurnController
 import org.ssa.assistant.pdf.PdfBoxPdfReadPort
@@ -38,13 +37,15 @@ import org.ssa.assistant.ui.UiActions
 
 /**
  * What only the activity can do: ask for the microphone, show the Save
- * dialog, and post an announcement on its window. Attached in `onCreate`,
- * detached in `onDestroy`; the [ShellViewModel] outlives both.
+ * dialog, post an announcement on its window, and hold the screen awake.
+ * Attached in `onCreate`, detached in `onDestroy`; the [ShellViewModel]
+ * outlives both.
  */
 interface ShellHost {
     fun requestMicrophone()
     fun saveDocument(fileName: String)
     fun announce(text: String)
+    fun setKeepScreenOn(on: Boolean)
 }
 
 /**
@@ -56,8 +57,9 @@ interface ShellHost {
  * on every state change.
  *
  * A [androidx.lifecycle.ViewModel], so a rotation or a theme change does not
- * restart the interview. Process death still ends it, as on iOS; only a
- * PIN-protected session is saved.
+ * restart the interview. Every answer is saved, under the user's PIN or else
+ * the Keystore device key, and going to the background saves too, so process
+ * death loses nothing. Resume stays behind Setup's Resume button.
  */
 class ShellViewModel(application: Application) : AndroidViewModel(application), UiActions {
 
@@ -77,7 +79,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
         requestPermission = { askForMicrophone() },
     )
     private val files = NoBackupFileStore(application.noBackupFilesDir)
-    private val store = SessionStore(schema, JvmCrypto(), files) { clockMs() / 1000.0 }
+    private val store = SessionStore(schema, AndroidCrypto(), files) { clockMs() / 1000.0 }
     private val gate = SessionGate(schema, store, i18n)
     private val transcriber: Transcriber = LazyTranscriber { WhisperAssets.transcriber(app) }
     private val stt = BufferedStt(buffer, transcriber)
@@ -85,6 +87,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
     private val templates = TemplateLoader(application)
 
     private val revision = mutableStateOf(0)
+    private val backs = mutableStateOf(0)
     private val exportedState = mutableStateOf<List<ExportJob.Ready>>(emptyList())
     private val failedState = mutableStateOf<List<ExportJob.Failed>>(emptyList())
 
@@ -95,8 +98,22 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
     private var pendingSave: ExportJob.Ready? = null
 
     override val stateRevision: State<Int> get() = revision
+    override val backRequests: State<Int> get() = backs
     override val exported: State<List<ExportJob.Ready>> get() = exportedState
     override val exportFailed: State<List<ExportJob.Failed>> get() = failedState
+
+    /** Called by the activity's Back callback; UiRoot decides what the press means. */
+    fun requestBack() {
+        backs.value = backs.value + 1
+    }
+
+    override fun keepAwake(on: Boolean) {
+        host?.setKeepScreenOn(on)
+    }
+
+    override fun savedSessionProtection(): String? = store.savedProtection()
+
+    override fun deviceKeyAvailable(): Boolean = store.deviceKeySupported()
 
     private fun clockMs(): Long = System.currentTimeMillis()
 
@@ -211,6 +228,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
     override fun eraseEverything() {
         store.clearState()
         store.forgetKey()
+        store.forgetDeviceKey()
         exportedState.value = emptyList()
         failedState.value = emptyList()
         pendingSave = null
@@ -218,6 +236,19 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     override fun savedSessionAt(): Double? = store.savedSessionInfo()
+
+    /** `onStop`: save, close the microphone and go quiet. Also fired by the Save picker. */
+    fun appBackgrounded() {
+        scope.launch { controller.onBackground() }
+    }
+
+    /**
+     * `onStart`: say where the user is when they were away a while. `onForeground`
+     * itself ignores a brief return, so the Save picker's round trip says nothing.
+     */
+    fun appForegrounded() {
+        scope.launch { controller.onForeground() }
+    }
 
     /**
      * Before the system's microphone dialog, which is in the phone's language,

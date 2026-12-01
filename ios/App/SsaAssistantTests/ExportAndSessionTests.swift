@@ -1,6 +1,8 @@
 import CoreCrypto
+import Security
 import SsaCore
 import SsaPdf
+import UIKit
 import XCTest
 @testable import SsaAssistant
 
@@ -116,5 +118,74 @@ final class ExportAndSessionTests: XCTestCase {
         let stored = try XCTUnwrap(JsonKt.asObject(try XCTUnwrap(opened.state.get(key: "answers"))))
         XCTAssertEqual(JsonKt.asString(try XCTUnwrap(stored.get(key: "first_name"))), "Ada")
         files.delete(name: StoreFormat.shared.STATE_FILE)
+    }
+
+    /// The screen stays awake while an interview is open, and goes back to the
+    /// phone's own timeout afterwards.
+    func testKeepAwakeTogglesTheIdleTimer() throws {
+        let services = try AppServices(resources: resources)
+        services.setKeepAwake(on: true)
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        services.setKeepAwake(on: false)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+    }
+
+    /// A session started without a PIN is saved under the device key, not in
+    /// plain text, and a second store opens it without a PIN.
+    func testSessionStoreDeviceKeyRoundTrip() throws {
+        let schema = try schema()
+        let files = try FilesAdapter()
+        files.delete(name: StoreFormat.shared.STATE_FILE)
+
+        let store = SessionStore(
+            schema: schema,
+            crypto: CoreCrypto(),
+            files: files,
+            clock: { KotlinDouble(double: 1_800_000_000.0) }
+        )
+        XCTAssertTrue(store.deviceKeySupported(), "the Keychain is available in the app")
+        store.useDeviceKey()
+        XCTAssertTrue(store.saveState(state: try answers(#"{"answers":{"first_name":"Ada"}}"#)))
+
+        let saved = try XCTUnwrap(files.read(name: StoreFormat.shared.STATE_FILE))
+        XCTAssertFalse(saved.contains("Ada"), "answers are inside the ciphertext")
+        XCTAssertTrue(saved.contains(#""name":"device""#), "a device envelope names its kdf")
+
+        let again = SessionStore(
+            schema: schema,
+            crypto: CoreCrypto(),
+            files: files,
+            clock: { KotlinDouble(double: 1_800_000_000.0) }
+        )
+        XCTAssertEqual(again.savedProtection(), "device")
+        let opened = again.unlockWithDeviceKey()
+        let stored = try XCTUnwrap(JsonKt.asObject(try XCTUnwrap(opened.state.get(key: "answers"))))
+        XCTAssertEqual(JsonKt.asString(try XCTUnwrap(stored.get(key: "first_name"))), "Ada")
+        files.delete(name: StoreFormat.shared.STATE_FILE)
+    }
+
+    /// The device key is the phone's own: readable only when unlocked, and
+    /// never in iCloud Keychain or a backup.
+    func testDeviceKeyIsThisDeviceOnly() throws {
+        XCTAssertTrue(CoreCrypto().deviceKeyAvailable())
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: CoreCrypto.deviceKeyService,
+            kSecAttrAccount as String: CoreCrypto.deviceKeyAccount,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, &item), errSecSuccess)
+        let attributes = try XCTUnwrap(item as? [String: Any])
+        XCTAssertEqual(
+            attributes[kSecAttrAccessible as String] as? String,
+            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
+        )
+        XCTAssertTrue(
+            attributes[kSecAttrSynchronizable as String] == nil
+                || (attributes[kSecAttrSynchronizable as String] as? Bool) == false,
+            "the device key never syncs"
+        )
     }
 }

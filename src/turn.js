@@ -29,6 +29,8 @@ export const QUIET_PEAK = 0.05;
 export const DIGIT_SILENCE_MS = 3000;
 export const DIGIT_MAX_CAPTURE_MS = 60000;
 export const IDLE_LOCK_MS = 15 * 60 * 1000;
+/** Coming back sooner than this says nothing: a brief step away is not a resume. */
+export const BACKGROUND_READ_MS = 5000;
 
 // What a transcriber tends to emit when handed silence or room tone. Rejected
 // only when the microphone also stayed near the noise floor for the whole
@@ -94,6 +96,18 @@ export function createTurnController(ports) {
   // too. The three disagree on units: milliseconds here, seconds for the
   // engine, a Date for the parser.
   const parseNow = () => new Date(clock());
+
+  // -- background ------------------------------------------------------------
+  //
+  // The app being away is turn behaviour, not a screen detail: nothing may be
+  // spoken while the phone is in a pocket, the microphone must close, and the
+  // session is saved. The shell calls onBackground()/onForeground().
+  let backgrounded = false;
+  let backgroundedAt = 0;
+  let pendingNotice = null;
+
+  /** Every fixed spoken line goes through here, so a backgrounded app is silent. */
+  const speakOut = (text, opts) => (backgrounded ? Promise.resolve() : speech.speak(text, opts));
 
   // -- languages ---------------------------------------------------------------
   //
@@ -221,6 +235,9 @@ export function createTurnController(ports) {
     return store.saveState(engine.getState({ returnTo: correcting?.restore }), {});
   }
 
+  /** How the session is kept on disk: "pin", "device" (a phone's own key) or "none". */
+  const protection = () => store.protection?.() ?? (store.isPersisting() ? 'pin' : 'none');
+
   function touchActivity() {
     timers.clearTimeout(idleTimer);
     idleTimer = timers.setTimeout(() => { lockSensitive().catch(() => {}); }, IDLE_LOCK_MS);
@@ -297,7 +314,7 @@ export function createTurnController(ports) {
     lastSegments = segments.filter(Boolean);
     lastSpoken = lastSegments.join(' ');
     for (const [i, text] of lastSegments.entries()) {
-      await speech.speak(text, { interrupt: i === 0, lang: outputLang() });
+      await speakOut(text, { interrupt: i === 0, lang: outputLang() });
     }
   }
 
@@ -307,6 +324,18 @@ export function createTurnController(ports) {
     return left
       ? msg('progress_line', { percent: p.percent, time: left }, 'screen')
       : msg('progress_only', { percent: p.percent }, 'screen');
+  }
+
+  /** Where the user is, as the "where am I" command says it. */
+  function whereLine() {
+    const p = engine.progress();
+    const left = formatTimeRemaining(p.secondsRemaining, outputLang());
+    const where = p.sectionCount
+      ? msg('where_section', { number: p.sectionNumber, count: p.sectionCount, title: out(p.sectionTitle) })
+      : msg('where_start');
+    return left
+      ? msg('where_done_left', { where, percent: p.percent, time: left })
+      : msg('where_done', { where, percent: p.percent });
   }
 
   function resumeListening() {
@@ -379,18 +408,21 @@ export function createTurnController(ports) {
       if (sttMissing) {
         const unavailable = msg('stt_unavailable');
         announce(unavailable, true);
-        await speech.speak(unavailable, { lang: outputLang() });
+        await speakOut(unavailable, { lang: outputLang() });
       }
-      await speech.speak(out(introFor(mode)), { lang: outputLang() });
-      if (!store.isPersisting()) {
-        const noPin = msg('no_pin_warning');
+      // A resumed session hears where it is instead of the long intro: the
+      // user does not need the tour again, and it is a minute of speech.
+      await speakOut(saved ? whereLine() : out(introFor(mode)), { lang: outputLang() });
+      const kind = protection();
+      if (kind !== 'pin') {
+        const noPin = msg(kind === 'device' ? 'device_key_note' : 'no_pin_warning');
         announce(noPin, true);
-        await speech.speak(noPin, { lang: outputLang() });
+        await speakOut(noPin, { lang: outputLang() });
       }
       if (withheld.length) {
         const msgText = msg('withheld_warning');
         announce(msgText, true);
-        await speech.speak(msgText, { lang: outputLang() });
+        await speakOut(msgText, { lang: outputLang() });
       }
       touchActivity();
       if (first) await speakSegments(first);
@@ -409,15 +441,17 @@ export function createTurnController(ports) {
   // -- input: voice ----------------------------------------------------------------
 
   async function onTalkDown() {
-    if (introducing || busy || voiceDisabled || audio.isRecording()) return;
+    if (introducing || busy || voiceDisabled || backgrounded || audio.isRecording()) return false;
     lastInputWasText = false;
     statusText = msg('listening', {}, 'screen');
     emit({});
     try {
       await audio.startRecording({});
+      return true;
     } catch {
       announce(msg('microphone_unavailable'), true);
       disableVoice();
+      return false;
     }
   }
 
@@ -428,7 +462,7 @@ export function createTurnController(ports) {
   }
 
   async function listenHandsFree() {
-    if (introducing || busy || voiceDisabled || mode !== 'handsfree') return;
+    if (introducing || busy || voiceDisabled || backgrounded || mode !== 'handsfree') return;
     statusText = msg('listening', {}, 'screen');
     emit({});
     // Nobody reads out nine digits without breathing. Digit fields get a
@@ -626,7 +660,7 @@ export function createTurnController(ports) {
     const q = engine.current();
     const hint = q?.hint ? ` ${out(q.hint)}` : '';
     announce(message + hint, true);
-    await speech.speak(message + hint, { lang: outputLang() });
+    await speakOut(message + hint, { lang: outputLang() });
     resumeListening();
   }
 
@@ -770,6 +804,7 @@ export function createTurnController(ports) {
         if (mode === 'handsfree') queueListen();
         return;
       case 'back':
+        panel = 'interview';
         engine.back();
         saveSession();
         if (adding && !stillAdding()) { await finishAddition(); return; }
@@ -782,16 +817,9 @@ export function createTurnController(ports) {
         await askCurrent();
         return;
       case 'where': {
-        const p = engine.progress();
-        const left = formatTimeRemaining(p.secondsRemaining, outputLang());
-        const where = p.sectionCount
-          ? msg('where_section', { number: p.sectionNumber, count: p.sectionCount, title: out(p.sectionTitle) })
-          : msg('where_start');
-        const message = left
-          ? msg('where_done_left', { where, percent: p.percent, time: left })
-          : msg('where_done', { where, percent: p.percent });
+        const message = whereLine();
         announce(message, true);
-        await speech.speak(message, { lang: outputLang() });
+        await speakOut(message, { lang: outputLang() });
         if (mode === 'handsfree') queueListen();
         return;
       }
@@ -803,25 +831,14 @@ export function createTurnController(ports) {
         await askWhichField();
         return;
       case 'save_quit':
-        if (saveSession()) {
-          await store.flush();
-          const saved = out(say.SAVED);
-          await speech.speak(saved, { lang: outputLang() });
-          statusText = msg('saved_ok', {}, 'screen');
-          emit({});
-        } else {
-          const nothing = msg('nothing_saved');
-          statusText = msg('nothing_saved', {}, 'screen');
-          announce(nothing, true);
-          await speech.speak(nothing, { lang: outputLang() });
-        }
+        await saveAndQuit();
         return;
       case 'restart':
         engine.reset();
         store.clearState();
         withheld = [];
         revisit = null;
-        await speech.speak(out(say.STARTING_OVER), { lang: outputLang() });
+        await speakOut(out(say.STARTING_OVER), { lang: outputLang() });
         await askCurrent({ announceSection: true });
         return;
       case 'clear_data':
@@ -832,9 +849,32 @@ export function createTurnController(ports) {
         return;
       case 'help':
       default:
-        await speech.speak(out(say.HELP), { lang: outputLang() });
+        await speakOut(out(say.HELP), { lang: outputLang() });
         if (mode === 'handsfree') queueListen();
     }
+  }
+
+  /**
+   * Save and leave. Called by the `save_quit` command and straight from the
+   * UI's Save and quit dialog, which is what lets it work during the intro:
+   * runCommand() takes no input until the first question has been asked.
+   * Returns whether anything was saved.
+   */
+  async function saveAndQuit() {
+    if (audio.isRecording()) audio.cancelRecording();
+    if (introducing || busy) speech.cancel();
+    if (saveSession()) {
+      await store.flush();
+      await speakOut(out(say.SAVED), { lang: outputLang() });
+      statusText = msg(protection() === 'device' ? 'device_key_note' : 'saved_ok', {}, 'screen');
+      emit({});
+      return true;
+    }
+    const nothing = msg('nothing_saved');
+    statusText = msg('nothing_saved', {}, 'screen');
+    announce(nothing, true);
+    await speakOut(nothing, { lang: outputLang() });
+    return false;
   }
 
   // -- correction flow --------------------------------------------------------
@@ -865,7 +905,7 @@ export function createTurnController(ports) {
     hintTextContent = msg('which_answer_hint', {}, 'screen');
     lastSpoken = message;
     announce(message);
-    await speech.speak(message, { lang: outputLang() });
+    await speakOut(message, { lang: outputLang() });
     emit({});
     resumeListening();
   }
@@ -1120,7 +1160,7 @@ export function createTurnController(ports) {
       saveSession();
       if (next) {
         clearCorrectionState();
-        speech.speak(out(say.FORMS_CHANGED), { lang: outputLang() });
+        speakOut(out(say.FORMS_CHANGED), { lang: outputLang() });
         askCurrent({ announceSection: true });
         return;
       }
@@ -1176,14 +1216,14 @@ export function createTurnController(ports) {
     const message = msg('review_note', { note: spokenNote, tail });
     reviewIntro = msg('review_note', { note: screenNote, tail: shownTail }, 'screen');
     announce(message, true);
-    await speech.speak(message, { lang: outputLang() });
+    await speakOut(message, { lang: outputLang() });
     emit({ focus: 'fix' });
   }
 
   async function sayAndListen(message) {
     lastSpoken = message;
     announce(message, true);
-    await speech.speak(message, { lang: outputLang() });
+    await speakOut(message, { lang: outputLang() });
     resumeListening();
   }
 
@@ -1336,10 +1376,56 @@ export function createTurnController(ports) {
     audio.releaseMic?.();
     const message = msg('erased_everything');
     announce(message, true);
-    speech.speak(message, { lang: outputLang() });
+    speakOut(message, { lang: outputLang() });
     statusText = msg('erased_everything', {}, 'screen');
     panel = 'setup';
     emit({});
+  }
+
+  // -- background and foreground ------------------------------------------------
+
+  /**
+   * The app is going away (Home, the screen timing out, another app). Nothing
+   * more is spoken while it is away, the microphone closes, and the session is
+   * written: process death from here loses no answer.
+   */
+  async function onBackground() {
+    if (!engine) return;
+    backgrounded = true;
+    backgroundedAt = clock();
+    if (audio.isRecording()) audio.cancelRecording();
+    audio.releaseMic?.();
+    speech.cancel();
+    saveSession();
+    await store.flush();
+    emit({});
+  }
+
+  /**
+   * The app is back. A brief step away says nothing; a longer one says where
+   * the user is and repeats what was last asked, provided the interview is
+   * idle (not introducing, not busy, on the interview panel). The idle lock's
+   * notice, if it fired while the app was away, is spoken first.
+   */
+  async function onForeground() {
+    if (!backgrounded) return;
+    backgrounded = false;
+    const notice = pendingNotice;
+    pendingNotice = null;
+    if (!engine) return;
+    touchActivity();
+    emit({});
+    if (introducing || busy) return;
+    if (panel !== 'interview') {
+      if (notice) { announce(notice, true); await speakOut(notice, { lang: outputLang() }); }
+      return;
+    }
+    if (clock() - backgroundedAt < BACKGROUND_READ_MS) return;
+    const again = lastSegments.length ? lastSegments.slice() : [lastSpoken];
+    if (notice) await speakOut(notice, { lang: outputLang() });
+    await speakOut(whereLine(), { lang: outputLang() });
+    await speakSegments(again);
+    resumeListening();
   }
 
   // -- errors --------------------------------------------------------------------
@@ -1350,7 +1436,7 @@ export function createTurnController(ports) {
     const message = out(say.ERRORS[kind] ?? say.ERRORS.unknown);
     statusText = screen(say.ERRORS[kind] ?? say.ERRORS.unknown);
     announce(message, true);
-    await speech.speak(message, { lang: outputLang() });
+    await speakOut(message, { lang: outputLang() });
     if (mode === 'handsfree') queueListen();
   }
 
@@ -1381,11 +1467,12 @@ export function createTurnController(ports) {
     statusText = '';
 
     const message = msg('idle_cleared', { minutes: Math.round(IDLE_LOCK_MS / 60000) });
+    if (backgrounded) pendingNotice = message;
 
     if (panel === 'review') {
       reviewIntro = msg('idle_cleared', { minutes: Math.round(IDLE_LOCK_MS / 60000) }, 'screen');
       announce(message, true);
-      await speech.speak(message, { lang: outputLang() });
+      await speakOut(message, { lang: outputLang() });
       emit({});
       return;
     }
@@ -1399,7 +1486,7 @@ export function createTurnController(ports) {
       return;
     }
     announce(message, true);
-    await speech.speak(message, { lang: outputLang() });
+    await speakOut(message, { lang: outputLang() });
     // The last snapshot the screen holds carries the answers, numbers
     // included; replace it, or the cleared number lives on in the UI's copy.
     emit({});
@@ -1479,6 +1566,9 @@ export function createTurnController(ports) {
     acceptReadBack,
     rejectReadBack,
     runCommand,
+    saveAndQuit,
+    onBackground,
+    onForeground,
     onKey,
     askWhichField,
     startReview,

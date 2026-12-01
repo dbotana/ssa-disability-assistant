@@ -228,6 +228,9 @@ class TurnGoldenTest {
             val press = step["press"]
             val command = step["command"]
             val startReview = step["start-review"]
+            val sttError = step["stt-error"]
+            val background = step["background"]
+            val foreground = step["foreground"]
             val expect = step["expect"]
 
             when {
@@ -260,6 +263,12 @@ class TurnGoldenTest {
                 press != null -> turn.onKey(press.toString(), typing = false)
                 command != null -> turn.runCommand(command.toString())
                 startReview != null -> turn.startReview()
+                sttError != null -> {
+                    harness.nextSttError = sttError.toString()
+                    turn.sendAudio(TurnController.Blob(1000, null))
+                }
+                background != null -> turn.onBackground()
+                foreground != null -> turn.onForeground()
                 expect != null -> expectStep(harness, expect)
                 step["finish"] != null -> turn.finishInterview()
             }

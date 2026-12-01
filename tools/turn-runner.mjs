@@ -27,6 +27,9 @@
 //   quiet:  true|false                   fake mic hears speech or not
 //   command: <name>                      run a command directly
 //   advance: <minutes>                   move the clock, firing due timers
+//   stt-error: <kind>                    the next transcription fails with that kind
+//   background: true                     the app goes to the background
+//   foreground: true                     the app comes back
 //   expect:
 //     question:  regex on the text on screen
 //     hint:      regex on the hint
@@ -191,8 +194,12 @@ function harness(factory = createTurnController) {
   };
 
   let nextTranscript = '';
+  let nextSttError = null;
   const stt = {
-    transcribe: async blob => (blob?.text ?? nextTranscript ?? '')
+    transcribe: async blob => {
+      if (nextSttError) { const kind = nextSttError; nextSttError = null; throw Object.assign(new Error(kind), { kind }); }
+      return blob?.text ?? nextTranscript ?? '';
+    }
   };
 
   const state = { snapshots: [], exports: [] };
@@ -255,7 +262,8 @@ function harness(factory = createTurnController) {
   return {
     turn, spoken, announced, record, state, audio, answers, advance,
     setTranscript: t => { nextTranscript = t; },
-    setQuiet: q => { hadSpeech = !q; peak = q ? 0.004 : 0.5; }
+    setQuiet: q => { hadSpeech = !q; peak = q ? 0.004 : 0.5; },
+    failNext: kind => { nextSttError = kind; }
   };
 }
 
@@ -328,6 +336,13 @@ async function runController(name, steps, factory, { app = false } = {}) {
       else await controller.submitTyped(String(step.option));
     } else if (step.advance != null) {
       await h.advance(Number(step.advance) * 60 * 1000);
+    } else if (step['stt-error'] != null) {
+      h.failNext(String(step['stt-error']));
+      await controller.sendAudio({ size: 1000, text: null });
+    } else if (step.background) {
+      await controller.onBackground();
+    } else if (step.foreground) {
+      await controller.onForeground();
     } else if (step.type != null) {
       await controller.submitTyped(String(step.type));
     } else if (step.say != null) {

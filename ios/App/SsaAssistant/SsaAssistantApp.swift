@@ -46,6 +46,12 @@ struct SsaAssistantApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 shell.covered = false
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                shell.background()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+                shell.foreground()
+            }
         }
     }
 }
@@ -96,12 +102,23 @@ final class Shell: ObservableObject {
         return true
     }
 
-    /// The escape gesture goes back one question, or closes a read-back.
+    /// The escape gesture goes back one step, as the system Back does on
+    /// Android (BackPolicy: one question, one screen, or ignore at the first).
     @discardableResult
     func escape() -> Bool {
         guard let app, app.isStarted() else { return false }
         app.escape()
         return true
+    }
+
+    /// The app went to the background: save, close the microphone, go quiet.
+    func background() {
+        app?.background()
+    }
+
+    /// The app is back: say where the user is when they were away a while.
+    func foreground() {
+        app?.foreground()
     }
 }
 

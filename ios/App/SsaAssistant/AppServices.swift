@@ -54,6 +54,13 @@ final class AppServices: NSObject, IosServices {
     func resourcePath(name: String) -> String? {
         resources.path(name)
     }
+
+    /// Keep the screen awake while an interview is open: the phone's own screen
+    /// timeout paused the activity during the first phone UI run on Android, and
+    /// this is the iOS equivalent.
+    func setKeepAwake(on: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = on
+    }
 }
 
 // -- pinned resources -------------------------------------------------------------

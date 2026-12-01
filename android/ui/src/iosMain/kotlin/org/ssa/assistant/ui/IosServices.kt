@@ -61,6 +61,12 @@ interface IosServices {
      * `"models/whisper-base.en/tokenizer.json"`.
      */
     fun resourcePath(name: String): String?
+
+    /**
+     * Keep the screen awake while an interview is open: true disables the idle
+     * timer, false restores it.
+     */
+    fun setKeepAwake(on: Boolean)
 }
 
 /** `AVSpeechSynthesizer` behind a callback: `done` runs when speech has finished. */

@@ -109,12 +109,15 @@ class AppController(
     }
 
     suspend fun submitTyped(text: String?) = turn.submitTyped(text)
-    suspend fun onTalkDown() = turn.onTalkDown()
+    suspend fun onTalkDown(): Boolean = turn.onTalkDown()
     suspend fun onTalkUp() = turn.onTalkUp()
     suspend fun sendAudio(blob: TurnController.Blob) = turn.sendAudio(blob)
     suspend fun acceptReadBack() = turn.acceptReadBack()
     suspend fun rejectReadBack() = turn.rejectReadBack()
     suspend fun runCommand(cmd: String) = turn.runCommand(cmd)
+    suspend fun saveAndQuit(): Boolean = turn.saveAndQuit()
+    suspend fun onBackground() = turn.onBackground()
+    suspend fun onForeground() = turn.onForeground()
     suspend fun onKey(code: String, typing: Boolean = false) = turn.onKey(code, typing)
     suspend fun askWhichField() = turn.askWhichField()
     suspend fun startReview() = turn.startReview()
@@ -123,4 +126,5 @@ class AppController(
     suspend fun finishInterview() = turn.finishInterview()
     fun touch() = turn.touch()
     fun disableVoice() = turn.disableVoice()
+    fun isRecording(): Boolean = turn.isRecording()
 }

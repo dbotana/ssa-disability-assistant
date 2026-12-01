@@ -1,0 +1,14 @@
+# A session resumed after the app was killed says where the user is instead
+# of the long intro, then asks the next unanswered question.
+scenario: a resumed session says where you are instead of the intro
+steps:
+  - start:
+      mode: text
+      resume:
+        answers:
+          forms: ssa
+          first_name: Ada
+  - expect:
+      spoken: "You are (in section|at the start)"
+      unspoken: "Typing mode"
+      question: "legal last name"

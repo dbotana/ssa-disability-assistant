@@ -14,7 +14,7 @@ class PhrasesTest {
 
     @Test
     fun phrasesComeFromTheExportInAllPhrasesOrder() {
-        assertEquals(29, phrases.allPhrases().size)
+        assertEquals(30, phrases.allPhrases().size)
         assertEquals("Go ahead. Say your answer again, or type it instead.", phrases.text("ANSWER_AGAIN"))
         assertEquals(setOf("text", "handsfree", "voice"), phrases.intro.keys)
     }

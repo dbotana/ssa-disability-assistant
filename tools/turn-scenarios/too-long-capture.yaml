@@ -1,0 +1,19 @@
+# Whisper on the phones takes 30 seconds; a longer capture is refused before
+# it reaches the model. The user hears what to do, not "something went wrong",
+# and the same question is asked again.
+scenario: a capture over 30 seconds asks for shorter parts
+steps:
+  - start:
+      mode: voice
+      confirm: false
+  - say: starter kit
+  - expect:
+      question: "legal first name"
+  - stt-error: too_long
+  - expect:
+      spoken: "Please say it in shorter parts"
+      unspoken: "Something went wrong"
+      question: "legal first name"
+  - say: Ada
+  - expect:
+      question: "legal last name"

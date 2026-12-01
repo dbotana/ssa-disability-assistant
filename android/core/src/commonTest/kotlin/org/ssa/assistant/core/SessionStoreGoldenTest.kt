@@ -80,6 +80,18 @@ class SessionStoreGoldenTest {
     }
 
     @Test
+    fun theDeviceEnvelopeIsWrittenAsInJs() {
+        val e = golden["deviceEnvelope"]!!.asObject()!!
+        val actual = StoreFormat.deviceEnvelope(
+            num(e["savedAt"])!!,
+            e["iv"]!!.asString()!!,
+            e["data"]!!.asString()!!,
+        )
+        assertEquals(golden["deviceKdfName"]!!.asString(), StoreFormat.DEVICE_KDF_NAME)
+        Golden.assertTree("store", "deviceEnvelope", actual, e)
+    }
+
+    @Test
     fun theWithheldRepairMatches() {
         val cases = objs(golden["repair"])
         assertTrue(cases.any { it["what"]!!.asString() == "deleting the middle marriage" })

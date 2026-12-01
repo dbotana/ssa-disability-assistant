@@ -199,6 +199,9 @@ class AppControllerGoldenTest {
             val press = step["press"]
             val command = step["command"]
             val startReview = step["start-review"]
+            val sttError = step["stt-error"]
+            val background = step["background"]
+            val foreground = step["foreground"]
             val expect = step["expect"]
 
             when {
@@ -231,6 +234,12 @@ class AppControllerGoldenTest {
                 press != null -> app.onKey(press.toString(), typing = false)
                 command != null -> app.runCommand(command.toString())
                 startReview != null -> app.startReview()
+                sttError != null -> {
+                    harness.nextSttError = sttError.toString()
+                    app.sendAudio(TurnController.Blob(1000, null))
+                }
+                background != null -> app.onBackground()
+                foreground != null -> app.onForeground()
                 expect != null -> expectStep(harness, expect)
                 step["finish"] != null -> app.finishInterview()
             }

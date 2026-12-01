@@ -33,9 +33,10 @@ import org.ssa.assistant.core.turn.TurnController
 /**
  * Setup: the optional PIN, the two switches, and Start or Resume.
  *
- * Skipping the PIN says so, in the catalogue's words: nothing is saved.
- * Resume is offered only when a saved session exists; whether its PIN is
- * needed is [SessionGate](core)'s decision, not the screen's.
+ * Without a PIN the session is kept under the phone's own key where the phone
+ * has one, and the screen says so in the catalogue's words. Resume is offered
+ * only when a saved session exists; whether its PIN is needed is
+ * [SessionGate](core)'s decision, not the screen's.
  *
  * It takes the screen language rather than a `UiState`: it is drawn before a
  * session starts, when there is no state to read.
@@ -53,6 +54,8 @@ internal fun SetupScreen(
     var showNumbers by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val savedAt = remember(actions.stateRevision.value) { actions.savedSessionAt() }
+    val protection = remember(actions.stateRevision.value) { actions.savedSessionProtection() }
+    val deviceKey = remember { actions.deviceKeyAvailable() }
 
     Heading(label(i18n, "Disability Forms Assistant", lang), lang)
 
@@ -67,7 +70,8 @@ internal fun SetupScreen(
 
     if (savedAt != null) {
         val whenText = i18n.formatDate(CivilDate.ofEpochMillis(savedAt.toLong()).iso(), lang)
-        Body(message(i18n, "saved_session_from", lang, mapOf("when" to whenText)) + message(i18n, "saved_locked", lang), lang)
+        val locked = if (protection == "pin") message(i18n, "saved_locked", lang) else ""
+        Body(message(i18n, "saved_session_from", lang, mapOf("when" to whenText)) + locked, lang)
     }
 
     Gap()
@@ -110,7 +114,7 @@ internal fun SetupScreen(
     )
 
     if (pin.isEmpty()) {
-        Body(message(i18n, "no_pin_warning", lang), lang)
+        Body(message(i18n, if (deviceKey) "device_key_note" else "no_pin_warning", lang), lang)
     }
 
     if (status.isNotEmpty()) {
