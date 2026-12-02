@@ -30,6 +30,8 @@ class TurnHarness(val schema: Schema, val scope: CoroutineScope) {
     var hadSpeech = true
     var durationMs = 1000
     var recording = false
+    var lastCapture: org.ssa.assistant.core.turn.CaptureOptions? = null
+    var pendingAutoStop: (suspend () -> Unit)? = null
     var savedWrote = 0
     val withheld = mutableListOf<String>()
     var nextTranscript = ""
@@ -69,12 +71,17 @@ class TurnHarness(val schema: Schema, val scope: CoroutineScope) {
             override fun cancel() {}
         }
         override val audio: TurnController.AudioPort = object : TurnController.AudioPort {
-            override suspend fun startRecording(options: Json.Obj) { recording = true }
+            override suspend fun startRecording(options: org.ssa.assistant.core.turn.CaptureOptions) {
+                recording = true
+                lastCapture = options
+                pendingAutoStop = options.onAutoStop
+            }
             override suspend fun stopRecording(): TurnController.Blob {
                 recording = false
+                pendingAutoStop = null
                 return TurnController.Blob(1000, null)
             }
-            override fun cancelRecording() { recording = false }
+            override fun cancelRecording() { recording = false; pendingAutoStop = null }
             override fun isRecording(): Boolean = recording
             override fun lastCaptureDurationMs(): Int = durationMs
             override fun lastCaptureHadSpeech(): Boolean = hadSpeech
@@ -149,6 +156,16 @@ class TurnHarness(val schema: Schema, val scope: CoroutineScope) {
 
     /** Set the transcript for the current step. */
     fun setTranscript(t: String) { nextTranscript = t }
+
+    /** End the open hands-free capture on silence, hearing [transcript]. */
+    suspend fun autoStop(transcript: String) {
+        var tries = 0
+        while (!(recording && pendingAutoStop != null) && tries < 10) { delay(50); tries++ }
+        val fire = if (recording) pendingAutoStop else null
+        check(fire != null) { "auto-stop: no hands-free capture was open" }
+        setTranscript(transcript)
+        fire()
+    }
 
     /** Set quiet mode for the hands-free path. */
     fun setQuiet(q: Boolean) {

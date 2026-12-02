@@ -4,11 +4,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,6 +51,11 @@ class TalkHoldUiTest {
             .grantRuntimePermission("org.ssa.assistant.app", android.Manifest.permission.RECORD_AUDIO)
 
         waitFor(hasContentDescription("Start"), 20_000, "Setup")
+        // Hands-free off: this test drives the Talk button, not the microphone.
+        val handsFree = hasContentDescription("Listen automatically after each question")
+        compose.onNode(handsFree).performScrollTo().assertIsOn()
+        compose.onNode(handsFree).performClick()
+        compose.onNode(handsFree).assertIsOff()
         compose.onNodeWithContentDescription("Start").performClick()
 
         val kit = hasContentDescription("Adult Disability Starter Kit")

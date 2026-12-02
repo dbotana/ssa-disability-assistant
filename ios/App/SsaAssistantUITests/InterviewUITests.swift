@@ -26,11 +26,19 @@ final class InterviewUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields[pinName].exists || app.textFields[pinName].exists
                       || app.textViews[pinName].exists, "the PIN field is not named by its description alone")
         XCTAssertFalse(app.staticTexts["PIN (optional)"].exists, "the PIN heading is read as well as the field")
-        for setting in ["Read each answer back before it is kept",
+        for setting in ["Listen automatically after each question",
+                        "Read each answer back before it is kept",
                         "Show Social Security and bank numbers as I type them"] {
             XCTAssertTrue(app.switches[setting].exists, "no switch named \(setting)")
             XCTAssertFalse(app.staticTexts[setting].exists, "\(setting) is read twice")
         }
+        // Hands-free is on by default; this test types. Compose for iOS exports
+        // the toggle as a Switch with the `selected` trait and an empty value,
+        // so `isSelected` is the state.
+        let handsFree = app.switches["Listen automatically after each question"]
+        XCTAssertTrue(handsFree.isSelected, "hands-free is not on by default")
+        handsFree.tap()
+        XCTAssertFalse(handsFree.isSelected)
         startButton.tap()
 
         // The first question is `forms`, a choice; tapping an option answers
@@ -150,6 +158,11 @@ final class InterviewUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 20), "Setup did not appear")
+        // Hands-free off: this test types and backgrounds.
+        let handsFree = app.switches["Listen automatically after each question"]
+        XCTAssertTrue(handsFree.isSelected, "hands-free is not on by default")
+        handsFree.tap()
+        XCTAssertFalse(handsFree.isSelected)
         app.buttons["Start"].tap()
 
         let kit = app.buttons["Adult Disability Starter Kit"]
@@ -191,6 +204,11 @@ final class InterviewUITests: XCTestCase {
         app.launch()
         let resume = app.buttons["Resume"]
         XCTAssertTrue(resume.waitForExistence(timeout: 20), "Setup does not offer Resume after a relaunch")
+        // The switch is back on after a relaunch; this test types.
+        let handsFreeAgain = app.switches["Listen automatically after each question"]
+        XCTAssertTrue(handsFreeAgain.isSelected, "hands-free is not on by default after a relaunch")
+        handsFreeAgain.tap()
+        XCTAssertFalse(handsFreeAgain.isSelected)
         resume.tap()
         XCTAssertTrue(dateOfBirth.waitForExistence(timeout: 120), "Resume did not return to the date of birth question")
     }

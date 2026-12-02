@@ -1,0 +1,27 @@
+# Hands-free and a trip away from the app: the microphone closes in the
+# background. Coming straight back listens again without a word; coming back
+# after a while says where the user is, asks again, then listens.
+scenario: hands-free brief background
+steps:
+  - start:
+      mode: handsfree
+      confirm: false
+  - wait: 200
+  - expect:
+      question: "Which form"
+      recording: true
+  - background: true
+  - expect:
+      recording: false
+  - foreground: true
+  - wait: 200
+  - expect:
+      unspoken: "."
+      recording: true
+  - background: true
+  - advance: 1
+  - foreground: true
+  - wait: 200
+  - expect:
+      spoken: "You are (in section|at the start)"
+      recording: true

@@ -1,0 +1,57 @@
+# Hands-free on a digit field, for a slow digit speaker: the capture asks for
+# a 3 s silence window so a pause between digit groups does not end it, and no
+# capture runs past Whisper's 30 s. A capture that still ends after the first
+# group is refused, and the app listens again with the same window. The SSN's
+# read-back is a yes or no, so it gets the ordinary window.
+scenario: hands-free digit window
+steps:
+  - start:
+      mode: handsfree
+      confirm: false
+  - auto-stop: starter kit
+  - auto-stop: Ada
+  - auto-stop: Lovelace
+  # Date of birth confirms itself whatever the read-back setting.
+  - auto-stop: March 14th 1979
+  - auto-stop: "yes"
+  - auto-stop: Bangor
+  - auto-stop: Maine
+  - auto-stop: United States
+  - expect:
+      question: "Social Security number"
+  - wait: 200
+  - expect:
+      recording: true
+      capture:
+        autoStop: true
+        silenceMs: 3000
+        maxMs: 30000
+
+  - auto-stop: five five five
+  - expect:
+      readback: closed
+      spoken: "not sure I heard that correctly"
+      answers:
+        ssn: null
+  - wait: 200
+  - expect:
+      recording: true
+      capture:
+        silenceMs: 3000
+        maxMs: 30000
+
+  - auto-stop: 987-65-4321
+  - expect:
+      readback: open
+      question: "I heard 9 8 7, 6 5, 4 3 2 1"
+  - wait: 200
+  - expect:
+      recording: true
+      capture:
+        silenceMs: 1200
+        maxMs: 30000
+  - auto-stop: "yes it is"
+  - expect:
+      readback: closed
+      answers:
+        ssn: "987654321"

@@ -30,6 +30,11 @@
 //   stt-error: <kind>                    the next transcription fails with that kind
 //   background: true                     the app goes to the background
 //   foreground: true                     the app comes back
+//   auto-stop: <transcript>             the open hands-free capture ends on silence and
+//                                       hears <transcript> (fails if none opens in 500 ms)
+//   typing: true                        the answer field gets focus or a key
+//   typing-end: true                    the empty answer field is left
+//   wait: <ms>                          real time passes (the 60 ms listen timer)
 //   expect:
 //     question:  regex on the text on screen
 //     hint:      regex on the hint
@@ -43,6 +48,8 @@
 //     answers:   map of expected engine answers (null: blank)
 //     withheld:  [ids] the sensitive answers store.markWithheld() was told of
 //     missing:   [..] required answers still blank (by prompt substring)
+//     recording: true|false             a capture is open
+//     capture:   { autoStop, silenceMs, maxMs }  what the last capture asked for
 //   finish                              assert the interview can be finished
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -164,6 +171,8 @@ function harness(factory = createTurnController) {
   let hadSpeech = true;
   let durationMs = 1000;
   let recording = false;
+  let lastOptions = null;
+  let pendingAutoStop = null;
 
   const answers = { saved: null, wrote: 0, withheld: [] };
 
@@ -182,9 +191,13 @@ function harness(factory = createTurnController) {
   };
 
   const audio = {
-    async startRecording() { recording = true; },
-    async stopRecording() { recording = false; return { size: 1000, text: null }; },
-    cancelRecording() { recording = false; },
+    async startRecording(options = {}) {
+      recording = true;
+      lastOptions = { autoStop: !!options.autoStop, silenceMs: options.silenceMs ?? 1200, maxMs: options.maxMs ?? 30000 };
+      pendingAutoStop = options.onAutoStop ?? null;
+    },
+    async stopRecording() { recording = false; pendingAutoStop = null; return { size: 1000, text: null }; },
+    cancelRecording() { recording = false; pendingAutoStop = null; },
     isRecording: () => recording,
     lastCaptureDurationMs: () => durationMs,
     lastCaptureHadSpeech: () => hadSpeech,
@@ -263,7 +276,9 @@ function harness(factory = createTurnController) {
     turn, spoken, announced, record, state, audio, answers, advance,
     setTranscript: t => { nextTranscript = t; },
     setQuiet: q => { hadSpeech = !q; peak = q ? 0.004 : 0.5; },
-    failNext: kind => { nextSttError = kind; }
+    failNext: kind => { nextSttError = kind; },
+    lastCapture: () => lastOptions,
+    pendingAutoStop: () => pendingAutoStop
   };
 }
 
@@ -361,6 +376,20 @@ async function runController(name, steps, factory, { app = false } = {}) {
       await controller.runCommand(step.command);
     } else if (step['start-review']) {
       await controller.startReview();
+    } else if (step['auto-stop'] != null) {
+      for (let i = 0; i < 10 && !(h.audio.isRecording() && h.pendingAutoStop()); i++) {
+        await new Promise(r => setTimeout(r, 50));
+      }
+      const fire = h.audio.isRecording() ? h.pendingAutoStop() : null;
+      if (!fire) { ok('auto-stop: a hands-free capture was open', false); continue; }
+      h.setTranscript(String(step['auto-stop']));
+      await fire();
+    } else if (step.typing) {
+      controller.onTypingStarted();
+    } else if (step['typing-end']) {
+      controller.onTypingEnded();
+    } else if (step.wait != null) {
+      await new Promise(r => setTimeout(r, Number(step.wait)));
     } else if (step.expect) {
       expectStep(ok, h, spoken, announced, snap, step.expect);
       flushSpoken();
@@ -412,6 +441,12 @@ function expectStep(ok, h, spoken, announced, snap, e) {
   }
   if (e.missing) {
     ok(`missing /${e.missing}/`, new RegExp(e.missing).test(s.missing ?? ''), JSON.stringify(s.missing));
+  }
+  if (e.recording != null) ok(`recording ${e.recording}`, h.audio.isRecording() === e.recording, String(h.audio.isRecording()));
+  if (e.capture) {
+    const got = h.lastCapture();
+    if (!got) ok('capture', false, 'no capture yet');
+    else for (const [k, v] of Object.entries(e.capture)) ok(`capture ${k}`, got[k] === v, JSON.stringify(got));
   }
 }
 

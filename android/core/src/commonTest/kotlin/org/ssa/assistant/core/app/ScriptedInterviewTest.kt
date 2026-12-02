@@ -19,6 +19,7 @@ import org.ssa.assistant.core.json.asString
 import org.ssa.assistant.core.json.writeJson
 import org.ssa.assistant.core.model.Transcriber
 import org.ssa.assistant.core.schema.SchemaLoader
+import org.ssa.assistant.core.turn.CaptureOptions
 import org.ssa.assistant.core.turn.TurnController
 
 /**
@@ -84,7 +85,7 @@ class ScriptedInterviewTest {
             override fun cancel() {}
         }
         override val audio: TurnController.AudioPort = object : TurnController.AudioPort {
-            override suspend fun startRecording(options: Json.Obj) { recording = true }
+            override suspend fun startRecording(options: CaptureOptions) { recording = true }
             override suspend fun stopRecording(): TurnController.Blob {
                 recording = false
                 if (blobSize != 0) {

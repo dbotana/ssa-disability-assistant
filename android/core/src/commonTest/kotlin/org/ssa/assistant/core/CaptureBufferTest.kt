@@ -77,6 +77,25 @@ class CaptureBufferTest {
     }
 
     @Test
+    fun whispersNonSpeechTagsAreNeverAnAnswer() = runTestBlocking {
+        // src/localstt.js transcribe(): the tags are stripped, and a transcript
+        // that is nothing but tags is "I did not hear anything". Seen on the
+        // S22: a hands-free capture of room tone came back as "[ Pause ]" and
+        // was offered as the answer.
+        val buffer = CaptureBuffer()
+        buffer.put(FloatArray(16_000) { 0.01f }, hadSpeech = true, peak = 0.06)
+        for (tags in listOf("[ Pause ]", " [BLANK_AUDIO] ", "(silence) [Music]")) {
+            val error = assertFailsWith<TurnController.SttError>(tags) {
+                BufferedStt(buffer, Scripted(tags)).transcribe(TurnController.Blob(1, null))
+            }
+            assertEquals("empty", error.kind, tags)
+        }
+        assertEquals("Ada", BufferedStt(buffer, Scripted(" Ada [BLANK_AUDIO]")).transcribe(TurnController.Blob(1, null)))
+        // A parenthetical with digits is a grouped spoken number, not a tag.
+        assertEquals("(207) 555-0142", BufferedStt(buffer, Scripted("(207) 555-0142")).transcribe(TurnController.Blob(1, null)))
+    }
+
+    @Test
     fun thirtySecondsIsAllowedAndOneSampleMoreIsRefused() = runTestBlocking {
         val buffer = CaptureBuffer()
         val transcriber = Scripted("ok")

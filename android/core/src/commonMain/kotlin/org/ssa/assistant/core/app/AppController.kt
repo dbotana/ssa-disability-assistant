@@ -109,6 +109,8 @@ class AppController(
     }
 
     suspend fun submitTyped(text: String?) = turn.submitTyped(text)
+    fun onTypingStarted() = turn.onTypingStarted()
+    fun onTypingEnded() = turn.onTypingEnded()
     suspend fun onTalkDown(): Boolean = turn.onTalkDown()
     suspend fun onTalkUp() = turn.onTalkUp()
     suspend fun sendAudio(blob: TurnController.Blob) = turn.sendAudio(blob)

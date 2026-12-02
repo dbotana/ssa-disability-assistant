@@ -27,7 +27,10 @@ import * as defaultI18n from './i18n/index.js';
 export const MIN_CAPTURE_MS = 350;
 export const QUIET_PEAK = 0.05;
 export const DIGIT_SILENCE_MS = 3000;
-export const DIGIT_MAX_CAPTURE_MS = 60000;
+/** Whisper's window: no hands-free capture may run longer (CaptureBuffer refuses more). */
+export const MAX_CAPTURE_MS = 30000;
+/** The ordinary end-of-answer silence; digit fields use DIGIT_SILENCE_MS. */
+export const HANDSFREE_SILENCE_MS = 1200;
 export const IDLE_LOCK_MS = 15 * 60 * 1000;
 /** Coming back sooner than this says nothing: a brief step away is not a resume. */
 export const BACKGROUND_READ_MS = 5000;
@@ -105,9 +108,19 @@ export function createTurnController(ports) {
   let backgrounded = false;
   let backgroundedAt = 0;
   let pendingNotice = null;
+  let captureKind = null;   // 'handsfree' | 'talk' while a capture is open
+  let speaking = 0;         // utterances of ours in progress
+  let typingHold = false;   // the answer field is in use: do not listen
 
   /** Every fixed spoken line goes through here, so a backgrounded app is silent. */
-  const speakOut = (text, opts) => (backgrounded ? Promise.resolve() : speech.speak(text, opts));
+  const speakOut = async (text, opts) => {
+    if (backgrounded) return;
+    // Half-duplex: never record our own voice. A Talk capture is left alone,
+    // so a user can still talk over the app.
+    if (captureKind === 'handsfree') cancelListening();
+    speaking += 1;
+    try { await speech.speak(text, opts); } finally { speaking -= 1; }
+  };
 
   // -- languages ---------------------------------------------------------------
   //
@@ -339,16 +352,24 @@ export function createTurnController(ports) {
   }
 
   function resumeListening() {
-    if (mode === 'handsfree' && !voiceDisabled) { queueListen(); return; }
+    // The screen must show the new question even while the microphone is
+    // about to open: a hands-free answer commits without any other emit.
+    if (mode === 'handsfree' && !voiceDisabled && !typingHold) queueListen();
     emit({});
   }
 
   function queueListen(attempt = 0) {
-    if (attempt > 100) return;
+    if (attempt > 1200 || typingHold || voiceDisabled || mode !== 'handsfree') return;
     timers.setTimeout(() => {
-      if (busy) { queueListen(attempt + 1); return; }
+      if (typingHold || voiceDisabled || mode !== 'handsfree') return;
+      if (busy || speaking > 0) { queueListen(attempt + 1); return; }
       listenHandsFree();
     }, 60);
+  }
+
+  function cancelListening() {
+    if (audio.isRecording()) audio.cancelRecording();
+    captureKind = null;
   }
 
   // -- starting ------------------------------------------------------------------
@@ -372,6 +393,8 @@ export function createTurnController(ports) {
 
   async function startNow({ mode: startMode = 'voice', confirm = true, reveal = false, saved = null, withheldFrom = null, languages: chosen = null } = {}) {
     mode = startMode;
+    typingHold = false;
+    captureKind = null;
     languages = i18n.normalizeSettings(chosen ?? undefined);
     confirmEachAnswer = confirm;
     revealSensitive = reveal;
@@ -442,11 +465,14 @@ export function createTurnController(ports) {
 
   async function onTalkDown() {
     if (introducing || busy || voiceDisabled || backgrounded || audio.isRecording()) return false;
+    // A deliberate press is activity even when the capture hears nothing.
+    touchActivity();
     lastInputWasText = false;
     statusText = msg('listening', {}, 'screen');
     emit({});
     try {
       await audio.startRecording({});
+      captureKind = 'talk';
       return true;
     } catch {
       announce(msg('microphone_unavailable'), true);
@@ -457,12 +483,14 @@ export function createTurnController(ports) {
 
   async function onTalkUp() {
     if (!audio.isRecording()) return;
+    captureKind = null;
     const blob = await audio.stopRecording();
     await sendAudio(blob);
   }
 
   async function listenHandsFree() {
-    if (introducing || busy || voiceDisabled || backgrounded || mode !== 'handsfree') return;
+    if (introducing || busy || voiceDisabled || backgrounded || typingHold
+        || mode !== 'handsfree' || audio.isRecording()) return;
     statusText = msg('listening', {}, 'screen');
     emit({});
     // Nobody reads out nine digits without breathing. Digit fields get a
@@ -471,16 +499,24 @@ export function createTurnController(ports) {
     try {
       await audio.startRecording({
         autoStop: true,
-        silenceMs: digits ? DIGIT_SILENCE_MS : undefined,
-        maxMs: digits ? DIGIT_MAX_CAPTURE_MS : undefined,
+        silenceMs: digits ? DIGIT_SILENCE_MS : HANDSFREE_SILENCE_MS,
+        maxMs: MAX_CAPTURE_MS,
         onAutoStop: async () => {
+          if (!audio.isRecording()) return;   // a cancel won the race
+          captureKind = null;
           const blob = await audio.stopRecording();
           await sendAudio(blob);
         }
       });
     } catch {
+      announce(msg('microphone_unavailable'), true);
       disableVoice();
+      return;
     }
+    // Opening may have waited (a permission prompt). Whatever happened meanwhile wins.
+    if (typingHold || backgrounded || mode !== 'handsfree') { cancelListening(); return; }
+    if (audio.isRecording()) captureKind = 'handsfree';
+    emit({});   // the shells read isRecording() for the Talk button's state
   }
 
   /**
@@ -495,11 +531,12 @@ export function createTurnController(ports) {
 
   async function sendAudio(blob) {
     if (introducing) return;
-    touchActivity();
     // Four cheap filters before transcribing: nothing recorded, a bumped
     // button, or a capture of only room tone. All end the same way — ask
     // again — because the one thing that must not happen is the form moving
-    // on from a question the user never answered.
+    // on from a question the user never answered. None of them is activity:
+    // a hands-free capture that ends on silence in a quiet room must let the
+    // idle lock run, or it would re-arm itself every 30 s forever.
     if (!blob || blob.size < 800
         || audio.lastCaptureDurationMs() < MIN_CAPTURE_MS
         || !audio.lastCaptureHadSpeech()) {
@@ -521,6 +558,9 @@ export function createTurnController(ports) {
         await reask(say.REASK.nothingHeard);
         return;
       }
+
+      // A real capture with something audible in it: this resets the idle lock.
+      touchActivity();
 
       // These are the fields where a misread digit does lasting damage. A
       // transcript that is not cleanly a number of the right shape is asked
@@ -666,7 +706,7 @@ export function createTurnController(ports) {
 
   async function acceptReadBack() {
     if (!readBackOpen()) return;
-    if (audio.isRecording()) audio.cancelRecording();
+    cancelListening();
     const value = pending.value;
     pending = null;
     commit(value);
@@ -674,7 +714,7 @@ export function createTurnController(ports) {
 
   async function rejectReadBack() {
     if (!readBackOpen()) return;
-    if (audio.isRecording()) audio.cancelRecording();
+    cancelListening();
     const q = pending.question;
     pending = null;
     // The same question reopens without its prompt being read again. The
@@ -693,9 +733,29 @@ export function createTurnController(ports) {
 
   // -- input: typing -----------------------------------------------------------------
 
+  /** The answer field got focus or a key: drop an open capture, listen no more. */
+  function onTypingStarted() {
+    if (!engine || panel !== 'interview' || typingHold) return;
+    typingHold = true;
+    if (audio.isRecording()) {
+      cancelListening();
+      statusText = msg('cancelled', {}, 'screen');
+    }
+    emit({});
+  }
+
+  /** The field was left empty: listening may come back. */
+  function onTypingEnded() {
+    if (!typingHold) return;
+    typingHold = false;
+    resumeListening();
+  }
+
   async function submitTyped(text) {
     const t = String(text ?? '').trim();
     if (!t || introducing) return;
+    typingHold = false;
+    cancelListening();
     lastInputWasText = true;
     busy = true;
     try {
@@ -861,7 +921,7 @@ export function createTurnController(ports) {
    * Returns whether anything was saved.
    */
   async function saveAndQuit() {
-    if (audio.isRecording()) audio.cancelRecording();
+    cancelListening();
     if (introducing || busy) speech.cancel();
     if (saveSession()) {
       await store.flush();
@@ -1393,7 +1453,7 @@ export function createTurnController(ports) {
     if (!engine) return;
     backgrounded = true;
     backgroundedAt = clock();
-    if (audio.isRecording()) audio.cancelRecording();
+    cancelListening();
     audio.releaseMic?.();
     speech.cancel();
     saveSession();
@@ -1418,9 +1478,10 @@ export function createTurnController(ports) {
     if (introducing || busy) return;
     if (panel !== 'interview') {
       if (notice) { announce(notice, true); await speakOut(notice, { lang: outputLang() }); }
+      resumeListening();
       return;
     }
-    if (clock() - backgroundedAt < BACKGROUND_READ_MS) return;
+    if (clock() - backgroundedAt < BACKGROUND_READ_MS) { resumeListening(); return; }
     const again = lastSegments.length ? lastSegments.slice() : [lastSpoken];
     if (notice) await speakOut(notice, { lang: outputLang() });
     await speakOut(whereLine(), { lang: outputLang() });
@@ -1518,7 +1579,7 @@ export function createTurnController(ports) {
       return null;
     }
     if (code === 'Escape' && audio.isRecording()) {
-      audio.cancelRecording();
+      cancelListening();
       statusText = msg('cancelled', {}, 'screen');
       announce(msg('cancelled'), true);
       emit({});
@@ -1563,6 +1624,8 @@ export function createTurnController(ports) {
     onTalkUp,
     sendAudio,
     submitTyped,
+    onTypingStarted,
+    onTypingEnded,
     acceptReadBack,
     rejectReadBack,
     runCommand,

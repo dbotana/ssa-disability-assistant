@@ -3,6 +3,8 @@ package org.ssa.assistant.app
 import android.view.WindowManager
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -58,6 +60,11 @@ class ResumeAfterRelaunchUiTest {
     fun a1_leaveMidInterview() {
         waitFor(hasContentDescription("Start"), 20_000, "Setup")
         check(!keepScreenOn()) { "Setup must let the screen sleep" }
+        // This test types and taps; hands-free would open the microphone too.
+        val handsFree = hasContentDescription("Listen automatically after each question")
+        compose.onNode(handsFree).performScrollTo().assertIsOn()
+        compose.onNode(handsFree).performClick()
+        compose.onNode(handsFree).assertIsOff()
         compose.onNodeWithContentDescription("Start").performClick()
 
         // The interview screen goes up at once; the choice appears when the
@@ -112,6 +119,12 @@ class ResumeAfterRelaunchUiTest {
         check(!compose.exists(hasText("You did not set a PIN, so nothing is being saved", substring = true))) {
             "a session without a PIN is now saved under the device key"
         }
+
+        // The switch is back on after a relaunch; this test types.
+        val handsFree = hasContentDescription("Listen automatically after each question")
+        compose.onNode(handsFree).performScrollTo().assertIsOn()
+        compose.onNode(handsFree).performClick()
+        compose.onNode(handsFree).assertIsOff()
 
         compose.onNode(resume).performScrollTo().performClick()
         waitFor(hasText("What is your date of birth", substring = true), 120_000, "the date of birth question")

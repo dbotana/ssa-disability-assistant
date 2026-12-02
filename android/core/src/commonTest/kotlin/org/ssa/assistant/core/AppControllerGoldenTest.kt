@@ -112,7 +112,7 @@ class AppControllerGoldenTest {
             if (v == "true") return true
             if (v == "false") return false
             if (v == "null") return null
-            if (v.matches(Regex("-?\\d+"))) return v.toDouble()
+            if (v.matches(Regex("-?\\d+(\\.\\d+)?"))) return v.toDouble()
             return v
         }
 
@@ -202,6 +202,10 @@ class AppControllerGoldenTest {
             val sttError = step["stt-error"]
             val background = step["background"]
             val foreground = step["foreground"]
+            val autoStop = step["auto-stop"]
+            val typing = step["typing"]
+            val typingEnd = step["typing-end"]
+            val wait = step["wait"]
             val expect = step["expect"]
 
             when {
@@ -240,6 +244,10 @@ class AppControllerGoldenTest {
                 }
                 background != null -> app.onBackground()
                 foreground != null -> app.onForeground()
+                autoStop != null -> harness.autoStop(autoStop.toString())
+                typing != null -> app.onTypingStarted()
+                typingEnd != null -> app.onTypingEnded()
+                wait != null -> kotlinx.coroutines.delay((wait as Double).toLong())
                 expect != null -> expectStep(harness, expect)
                 step["finish"] != null -> app.finishInterview()
             }
@@ -307,6 +315,15 @@ class AppControllerGoldenTest {
             check(Regex(pattern).containsMatchIn(textOf("missing"))) {
                 "missing /$pattern/ not in ${textOf("missing")}"
             }
+        }
+        (e["recording"] as? Boolean)?.let { want ->
+            check(harness.recording == want) { "recording ${harness.recording} != $want" }
+        }
+        (e["capture"] as? Map<String, Any?>)?.let { want ->
+            val got = harness.lastCapture ?: error("capture: no capture yet")
+            (want["autoStop"] as? Boolean)?.let { check(got.autoStop == it) { "capture autoStop ${got.autoStop} != $it" } }
+            (want["silenceMs"] as? Double)?.let { check(got.silenceMs == it.toInt()) { "capture silenceMs ${got.silenceMs} != $it" } }
+            (want["maxMs"] as? Double)?.let { check(got.maxMs == it.toInt()) { "capture maxMs ${got.maxMs} != $it" } }
         }
         harness.spoken.clear()
         harness.announced.clear()

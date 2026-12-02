@@ -253,7 +253,7 @@ def build():
         ("INFOPLIST_KEY_CFBundleDisplayName", q("Forms Assistant")),
         ("INFOPLIST_KEY_UILaunchScreen_Generation", "YES"),
         ("INFOPLIST_KEY_UIApplicationSceneManifest_Generation", "YES"),
-        ("INFOPLIST_KEY_NSMicrophoneUsageDescription", q("The microphone lets you answer questions by voice. Nothing is recorded or sent unless you press Talk.")),
+        ("INFOPLIST_KEY_NSMicrophoneUsageDescription", q("The microphone lets you answer questions by voice. What you say stays on this phone.")),
         ("LD_RUNPATH_SEARCH_PATHS", q("$(inherited) @executable_path/Frameworks")),
         ("CURRENT_PROJECT_VERSION", q("1")),
         ("MARKETING_VERSION", q("1.0")),

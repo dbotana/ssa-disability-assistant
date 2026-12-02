@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,6 +27,9 @@ import org.junit.runner.RunWith
  * Runs only against the debug build:
  * `TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug`
  * (app/build.gradle.kts adds this source folder only then).
+ *
+ * This test covers the typed lane and turns hands-free off; `HandsFreeUiTest`
+ * covers listening.
  */
 @RunWith(AndroidJUnit4::class)
 class InterviewUiTest {
@@ -48,6 +53,11 @@ class InterviewUiTest {
         // Setup, with no PIN: the session is kept under the device key.
         val start = hasContentDescription("Start")
         waitFor(start, 20_000, "Setup")
+        // The typed lane does not want the microphone opening by itself.
+        val handsFree = hasContentDescription("Listen automatically after each question")
+        compose.onNode(handsFree).performScrollTo().assertIsOn()
+        compose.onNode(handsFree).performClick()
+        compose.onNode(handsFree).assertIsOff()
         compose.onNodeWithContentDescription("Start").performClick()
 
         // The interview screen replaces Setup at once; its controls appear once

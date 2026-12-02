@@ -1,6 +1,7 @@
 package org.ssa.assistant.core.turn
 
 import org.ssa.assistant.core.store.repairWithheldList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -90,7 +91,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
     data class Blob(val size: Int, val text: String?)
 
     interface AudioPort {
-        suspend fun startRecording(options: Json.Obj)
+        suspend fun startRecording(options: CaptureOptions)
         suspend fun stopRecording(): Blob
         fun cancelRecording()
         fun isRecording(): Boolean
@@ -116,7 +117,10 @@ class TurnController(private val ports: Ports, schema: Schema) {
         const val MIN_CAPTURE_MS = 350
         const val QUIET_PEAK = 0.05
         const val DIGIT_SILENCE_MS = 3000
-        const val DIGIT_MAX_CAPTURE_MS = 60000
+        /** Whisper's window: no hands-free capture may run longer (CaptureBuffer refuses more). */
+        const val MAX_CAPTURE_MS = 30_000
+        /** The ordinary end-of-answer silence; digit fields use DIGIT_SILENCE_MS. */
+        const val HANDSFREE_SILENCE_MS = 1_200
         const val IDLE_LOCK_MS = 15 * 60 * 1000L
         /** Coming back sooner than this says nothing: a brief step away is not a resume. */
         const val BACKGROUND_READ_MS = 5_000L
@@ -249,6 +253,9 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private var backgrounded = false
     private var backgroundedAt = 0L
     private var pendingNotice: String? = null
+    private var captureKind: String? = null   // "handsfree" | "talk" while a capture is open
+    private var speaking = 0                  // utterances of ours in progress
+    private var typingHold = false            // the answer field is in use: do not listen
 
     // -- small helpers -----------------------------------------------------------
 
@@ -305,7 +312,11 @@ class TurnController(private val ports: Ports, schema: Schema) {
     /** Every fixed spoken line goes through here, so a backgrounded app is silent. */
     private suspend fun speakOut(text: String, interrupt: Boolean, lang: String = outputLang()) {
         if (backgrounded) return
-        ports.speech.speak(text, interrupt, lang)
+        // Half-duplex: never record our own voice. A Talk capture is left alone,
+        // so a user can still talk over the app.
+        if (captureKind == "handsfree") cancelListening()
+        speaking += 1
+        try { ports.speech.speak(text, interrupt, lang) } finally { speaking -= 1 }
     }
 
     /** How the session is kept on disk: "pin", "device" (a phone's own key) or "none". */
@@ -432,16 +443,24 @@ class TurnController(private val ports: Ports, schema: Schema) {
     }
 
     private fun resumeListening() {
-        if (mode == "handsfree" && !voiceDisabled) { queueListen(); return }
+        // The screen must show the new question even while the microphone is
+        // about to open: a hands-free answer commits without any other emit.
+        if (mode == "handsfree" && !voiceDisabled && !typingHold) queueListen()
         emit()
     }
 
     private fun queueListen(attempt: Int = 0) {
-        if (attempt > 100) return
+        if (attempt > 1200 || typingHold || voiceDisabled || mode != "handsfree") return
         ports.timers.setTimeout({
-            if (busy) { queueListen(attempt + 1); return@setTimeout }
+            if (typingHold || voiceDisabled || mode != "handsfree") return@setTimeout
+            if (busy || speaking > 0) { queueListen(attempt + 1); return@setTimeout }
             listenHandsFree()
         }, 60)
+    }
+
+    private fun cancelListening() {
+        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        captureKind = null
     }
 
     // -- starting ------------------------------------------------------------------
@@ -484,6 +503,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     private suspend fun startNow(opts: StartOptions) {
         mode = opts.mode
+        typingHold = false
+        captureKind = null
         languages = (opts.languages ?: LanguageSettings()).normalize()
         confirmEachAnswer = opts.confirm
         revealSensitive = opts.reveal
@@ -553,11 +574,14 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun onTalkDown(): Boolean {
         if (introducing || busy || voiceDisabled || backgrounded || ports.audio.isRecording()) return false
+        // A deliberate press is activity even when the capture hears nothing.
+        touchActivity()
         lastInputWasText = false
         statusText = msg("listening", emptyMap(), "screen")
         emit()
         try {
-            ports.audio.startRecording(Json.Obj())
+            ports.audio.startRecording(CaptureOptions())
+            captureKind = "talk"
             return true
         } catch (e: Exception) {
             ports.announce(msg("microphone_unavailable"), true)
@@ -568,28 +592,42 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun onTalkUp() {
         if (!ports.audio.isRecording()) return
+        captureKind = null
         val blob = ports.audio.stopRecording()
         sendAudio(blob)
     }
 
     private suspend fun listenHandsFree() {
-        if (introducing || busy || voiceDisabled || backgrounded || mode != "handsfree") return
+        if (introducing || busy || voiceDisabled || backgrounded || typingHold
+            || mode != "handsfree" || ports.audio.isRecording()) return
         statusText = msg("listening", emptyMap(), "screen")
         emit()
         // Nobody reads out nine digits without breathing. Digit fields get a
         // silence window long enough to group them in.
         val digits = needsAccurateDigits(askedQuestion())
         try {
-            ports.audio.startRecording(Json.Obj().also { o ->
-                o["autoStop"] = Json.True
-                if (digits) {
-                    o["silenceMs"] = Json.Num(DIGIT_SILENCE_MS.toDouble())
-                    o["maxMs"] = Json.Num(DIGIT_MAX_CAPTURE_MS.toDouble())
-                }
-            })
+            ports.audio.startRecording(CaptureOptions(
+                autoStop = true,
+                silenceMs = if (digits) DIGIT_SILENCE_MS else HANDSFREE_SILENCE_MS,
+                maxMs = MAX_CAPTURE_MS,
+                onAutoStop = {
+                    if (ports.audio.isRecording()) {   // a cancel won the race
+                        captureKind = null
+                        sendAudio(ports.audio.stopRecording())
+                    }
+                },
+            ))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            ports.announce(msg("microphone_unavailable"), true)
             disableVoice()
+            return
         }
+        // Opening may have waited (a permission prompt). Whatever happened meanwhile wins.
+        if (typingHold || backgrounded || mode != "handsfree") { cancelListening(); return }
+        if (ports.audio.isRecording()) captureKind = "handsfree"
+        emit()   // the shells read isRecording() for the Talk button's state
     }
 
     /** The question a capture starting right now would be answering. */
@@ -600,11 +638,13 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun sendAudio(blob: Blob) {
         if (introducing) return
-        touchActivity()
         // Four cheap filters before transcribing: nothing recorded, a bumped
         // button, or a capture of only room tone. All end the same way — ask
         // again — because the one thing that must not happen is the form
-        // moving on from a question the user never answered.
+        // moving on from a question the user never answered. None of them is
+        // activity: a hands-free capture that ends on silence in a quiet room
+        // must let the idle lock run, or it would re-arm itself every 30 s
+        // forever.
         if (blob.size < 800
             || ports.audio.lastCaptureDurationMs() < MIN_CAPTURE_MS
             || !ports.audio.lastCaptureHadSpeech()) {
@@ -627,6 +667,9 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 reask(out(say("REASK", "nothingHeard")))
                 return
             }
+
+            // A real capture with something audible in it: this resets the idle lock.
+            touchActivity()
 
             // These are the fields where a misread digit does lasting damage.
             if (needsAccurateDigits(asked) && command(transcript) == null
@@ -780,7 +823,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun acceptReadBack() {
         if (!readBackOpen()) return
-        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        cancelListening()
         val value = pending!!.value
         pending = null
         commit(value)
@@ -788,7 +831,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun rejectReadBack() {
         if (!readBackOpen()) return
-        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        cancelListening()
         val q = pending!!.question
         pending = null
         // The same question reopens without its prompt being read again. The
@@ -804,9 +847,29 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     // -- input: typing -----------------------------------------------------------------
 
+    /** The answer field got focus or a key: drop an open capture, listen no more. */
+    fun onTypingStarted() {
+        if (engine == null || panel != "interview" || typingHold) return
+        typingHold = true
+        if (ports.audio.isRecording()) {
+            cancelListening()
+            statusText = msg("cancelled", emptyMap(), "screen")
+        }
+        emit()
+    }
+
+    /** The field was left empty: listening may come back. */
+    fun onTypingEnded() {
+        if (!typingHold) return
+        typingHold = false
+        resumeListening()
+    }
+
     suspend fun submitTyped(text: String?) {
         val t = jsTrim(text ?: "")
         if (t.isEmpty() || introducing) return
+        typingHold = false
+        cancelListening()
         lastInputWasText = true
         busy = true
         try {
@@ -975,7 +1038,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
      * Returns whether anything was saved.
      */
     suspend fun saveAndQuit(): Boolean {
-        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        cancelListening()
         if (introducing || busy) ports.speech.cancel()
         if (saveSession()) {
             ports.store.flush()
@@ -1586,7 +1649,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         if (engine == null) return
         backgrounded = true
         backgroundedAt = ports.clock()
-        if (ports.audio.isRecording()) ports.audio.cancelRecording()
+        cancelListening()
         ports.audio.releaseMic()
         ports.speech.cancel()
         saveSession()
@@ -1614,9 +1677,10 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 ports.announce(notice, true)
                 speakOut(notice, interrupt = false, lang = outputLang())
             }
+            resumeListening()
             return
         }
-        if (ports.clock() - backgroundedAt < BACKGROUND_READ_MS) return
+        if (ports.clock() - backgroundedAt < BACKGROUND_READ_MS) { resumeListening(); return }
         val again = if (lastSegments.isNotEmpty()) lastSegments.toList() else listOf(lastSpoken)
         if (notice != null) speakOut(notice, interrupt = false, lang = outputLang())
         speakOut(whereLine(), interrupt = false, lang = outputLang())
@@ -1728,7 +1792,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
             return null
         }
         if (code == "Escape" && ports.audio.isRecording()) {
-            ports.audio.cancelRecording()
+            cancelListening()
             statusText = msg("cancelled", emptyMap(), "screen")
             ports.announce(msg("cancelled"), true)
             emit()
@@ -1841,3 +1905,17 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
 internal fun titleCase(s: String): String =
     if (s.isEmpty()) s else s.first().uppercaseChar() + s.substring(1)
+
+/**
+ * What a capture asks of the microphone; `src/audio.js` startRecording's options.
+ *
+ * A typed class rather than a Json.Obj because [onAutoStop] is a suspend
+ * callback, which cannot travel through JSON.
+ */
+class CaptureOptions(
+    val autoStop: Boolean = false,
+    val silenceMs: Int = TurnController.HANDSFREE_SILENCE_MS,
+    val maxMs: Int = TurnController.MAX_CAPTURE_MS,
+    /** Called once when the adapter ends the capture on silence or at [maxMs]. */
+    val onAutoStop: (suspend () -> Unit)? = null,
+)

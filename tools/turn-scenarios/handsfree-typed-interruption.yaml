@@ -1,0 +1,63 @@
+# Hands-free: after each question and each read-back the app listens on its
+# own. Typing cancels the open capture without transcribing it, the typed
+# answer is used, and listening comes back only once that answer is sent or
+# the empty field is left.
+scenario: hands-free typed interruption
+steps:
+  - start:
+      mode: handsfree
+      confirm: true
+  - wait: 200
+  - expect:
+      question: "Which form"
+      recording: true
+      capture:
+        autoStop: true
+        silenceMs: 1200
+        maxMs: 30000
+
+  # A key in the answer field: the capture is dropped, not transcribed.
+  - typing: true
+  - expect:
+      recording: false
+      status: "Cancelled"
+  # Nothing reopens it while the user types.
+  - wait: 200
+  - expect:
+      recording: false
+  - type: starter kit
+  - expect:
+      question: "legal first name"
+      unspoken: "I heard"
+      answers:
+        forms: ssa
+
+  # Sent: listening comes back by itself, for the answer and its read-back.
+  - wait: 200
+  - expect:
+      recording: true
+  - auto-stop: Ada
+  - expect:
+      readback: open
+      question: "I heard Ada"
+  - wait: 200
+  - expect:
+      recording: true
+  - auto-stop: "yes"
+  - expect:
+      readback: closed
+      question: "legal last name"
+      answers:
+        first_name: Ada
+
+  # Focus the field and leave it empty: listening resumes.
+  - wait: 200
+  - expect:
+      recording: true
+  - typing: true
+  - expect:
+      recording: false
+  - typing-end: true
+  - wait: 200
+  - expect:
+      recording: true

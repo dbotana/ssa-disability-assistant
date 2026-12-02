@@ -1698,27 +1698,397 @@ Talk stays on screen as a fallback. TalkBack and VoiceOver users should not need
   `queueListen`, `listenHandsFree`). It is toggled with the H key. `src/audio.js` ends a capture on
   silence: `autoStop`, `silenceMs` 1200 by default and 3000 for digit questions, `maxMs` 30000.
 - **Kotlin `core` ports the turn side:** `TurnController.listenHandsFree` and `queueListen`, with
-  `DIGIT_SILENCE_MS` 3000 and `DIGIT_MAX_CAPTURE_MS` 60000.
+  `DIGIT_SILENCE_MS` 3000 and `MAX_CAPTURE_MS` 30000.
 
 **What is missing:**
-- [ ] **Silence detection in both phone adapters.** `AndroidAudio.startRecording(options)` and
+- [x] **Silence detection in both phone adapters.** `AndroidAudio.startRecording(options)` and
       the iOS `AudioPort` ignore `autoStop`, `silenceMs` and `maxMs`, so a hands-free capture
       never ends. Use a level-based end-of-speech rule like `src/audio.js` (`watchLevels`), with
       per-platform thresholds measured on phones (block B).
-- [ ] **Make it the default**, or offer it on Setup. On phones there is no H key, and no control
+      **Done, 2026-12-01.** `core`'s new `AutoStop` (`AutoStop.kt`) copies `watchLevels`' arm,
+      silence and hard stop exactly: arm above `SPEECH_RMS` 0.045, end `silenceMs` after the last
+      loud level, and end at `maxMs` whatever the level. `watchForAutoStop` polls it every 100 ms.
+      `AndroidAudio` measures the RMS of each 16 kHz chunk and `IosAudioPort` asks the Swift
+      `CaptureAdapter` for `level()`; each launches the watcher on its own scope and fires
+      `CaptureOptions.onAutoStop` in a fresh coroutine. Pinned by `AutoStopTest`
+      (`:core:jvmTest`, `:core:iosSimulatorArm64Test`). Measuring `SPEECH_RMS` and `QUIET_PEAK`
+      on real phones is still open (below).
+- [x] **Make it the default**, or offer it on Setup. On phones there is no H key, and no control
       switches the mode. Hands-free should probably be the default when a screen reader is on,
       since its users are the ones who cannot hold the button.
-- [ ] **Typing stops listening.** Today `submitTyped` does not cancel an open capture. Only
+      **Done, 2026-12-01: both.** `SetupScreen` has one switch, "Listen automatically after each
+      question", on by default; it builds `StartOptions(mode = "handsfree"/"voice")` for Start
+      and Resume. It is the phones' stand-in for the web's three-way group (an allowed difference
+      in `ios-android-mirror-plan.md`). Pinned by `InterviewUiTest`, `TalkHoldUiTest`,
+      `ResumeAfterRelaunchUiTest` and `HandsFreeUiTest` on Android, and by `InterviewUITests` on
+      iOS.
+- [x] **Typing stops listening.** Today `submitTyped` does not cancel an open capture. Only
       accepting or rejecting a read-back does (`turn.js:625`, `:633`). JS first: when the
       answer field gets focus or a key, cancel the capture, discard it, and do not restart
       listening until that typed answer is sent. Then port, and add a turn scenario for it.
-- [ ] **Do not hear itself.** Listening must start only after the prompt has finished playing
+      **Done, 2026-12-01.** `onTypingStarted()` cancels and discards an open capture, says
+      "Cancelled" and blocks listening; `submitTyped` clears the block and drops any capture;
+      `onTypingEnded()` (an empty field left) clears it and resumes. `src/main.js` sends a key
+      (`input`) and an empty-field `blur`; the phones send focus and a key in the answer field.
+      Pinned by `handsfree-typed-interruption.yaml` in JS, Kotlin and the app-level goldens, and
+      by `HandsFreeUiTest`.
+- [x] **Do not hear itself.** Listening must start only after the prompt has finished playing
       (half-duplex, already the rule). The 3 s digit silence window must not cut a slow speaker
       off between digit groups.
-- [ ] **Keep the 30 s limit in mind.** Whisper takes 30 s, so the digit mode's 60 s cap needs to
+      **Done, 2026-12-01.** `speakOut` counts its utterances (`speaking`), and `queueListen`
+      waits for `speaking == 0` before it opens a capture; starting to speak cancels an open
+      **hands-free** capture, never a
+      Talk capture, so a tapped Back, Skip or Repeat cannot record the prompt. The digit window
+      stays 3000 ms and is pinned by `handsfree-digit-window.yaml` and
+      `AutoStopTest.aSlowDigitSpeakerResetsTheQuietClockOnEachGroup`.
+- [x] **Keep the 30 s limit in mind.** Whisper takes 30 s, so the digit mode's 60 s cap needs to
       drop to 30 s, or longer captures need chunking (see the item above).
-- [ ] **Tests:** a turn scenario for hands-free with a typed interruption. On each phone,
-      a hands-free interview of sections 1–4 with TalkBack or VoiceOver on.
+      **Done, 2026-12-01: the cap.** `DIGIT_MAX_CAPTURE_MS` (60000) is replaced by
+      `MAX_CAPTURE_MS` 30000, which every hands-free capture sends explicitly. Both adapters also
+      keep at most `maxMs` of a hands-free capture (480,000 samples at 30 s, exactly
+      `CaptureBuffer.maxSamples`), so a late watcher cannot produce a `too_long` refusal. Talk
+      keeps today's behaviour: `CaptureBuffer` refuses a longer capture with "shorter parts".
+      Chunking stays out of scope.
+- [x] **Tests:** a turn scenario for hands-free with a typed interruption.
+      **Done, 2026-12-01 (automated half).** Four hands-free scenarios:
+      `handsfree-typed-interruption.yaml`, `handsfree-brief-background.yaml`,
+      `handsfree-digit-window.yaml` and `handsfree-idle-lock.yaml`; they pass in JS and Kotlin
+      (`turn scenarios: all passed`, 25 files). `HandsFreeUiTest` covers listening, the
+      focus-then-option-then-type interruption, and the return after Send on Android.
+- [ ] **A hands-free interview of sections 1–4 with TalkBack or VoiceOver on, on each phone.**
+      This is the manual half of the test item above. **Not run in this run** (2026-12-01): no
+      agent can drive a screen reader and speak into a microphone. See the manual check list in
+      the run record below.
+- [ ] **A phone-specific hands-free intro.** With the switch on (the default), `onOpened` starts
+      `mode = "handsfree"`, so the phones speak `INTRO.handsfree`: "Just answer when you hear the
+      tone. When I read an answer back, tap the space bar to keep it, or press N to answer again."
+      Neither phone plays a tone (`AudioPort.earcon` is a no-op on both) or has a space bar or an
+      N key, so a blind user is told to wait for a sound that never comes. Changing the text
+      needs a newly synthesized clip; out of scope in this run.
+- [ ] **`SPEECH_RMS` (0.045) and `QUIET_PEAK` (0.05) on the phones are the web's numbers, not
+      measured.** `AutoStop.kt` says so. The pilot's block B has to measure them on the S22 and
+      an iPhone, and decide whether the two platforms share one number.
+- [ ] **On iOS, the first hands-free capture before the permission is answered records silence
+      until 30 s.** `CaptureAdapter.start()` only fails when the record permission is `.denied`;
+      while it is still undetermined the system prompt appears, the capture opens and records
+      room tone until `maxMs`, and the question is asked again. `CaptureAdapter` cannot wait for
+      the dialog the way Android's `requestPermission(wait = true)` does.
+- [ ] **Whether TalkBack or VoiceOver speech is picked up by the hands-free microphone is
+      unverified** until the manual run above. The phone speaks through the loudspeaker and
+      records through the microphone; the app cancels its own speech before listening, but the
+      screen reader's voice is a different audio stream. The manual run must check this case
+      explicitly: when the microphone opens, the Talk button's state text changes to "Listening…"
+      (`InterviewScreen.kt`), and if TalkBack or VoiceOver has focus on that button it will speak
+      that word into the open microphone. That word could arm `AutoStop` and be transcribed as an
+      answer.
+- [ ] **The silent loop never ends: hands-free by default means the phone keeps asking forever.**
+      With nobody answering, each capture ends at the 30 s cap, the app says "I did not hear
+      anything…", and it listens again, with no limit. `UiRoot.kt` keeps the screen on
+      (`setKeepScreenOn`) and the microphone stays in use, so a user who steps away comes back to
+      a phone that has kept talking for as long as the interview is open; the loop also carries
+      on after the 15-minute idle lock fires and clears the numbers (the `turn.json` entry
+      "hands-free silent captures let the idle lock fire" shows the re-asks after the security
+      notice). **Owner decision needed**, for example: stop automatic listening after N silent
+      captures in a row, say why, and say how to resume (Talk, or a word such as "listen").
+      Nothing in this run asked for the fix, so it is recorded here rather than guessed at.
+- [ ] **Typing while a hands-free capture that has already ended is being transcribed does not
+      discard it.** `sendAudio` checks `typingHold` nowhere after `stt.transcribe` (`src/turn.js`
+      and the Kotlin port), so if the user starts typing in the moment between the capture ending
+      and the transcript returning, the voice answer still lands and the typed text then applies
+      to the next question. Narrow, but a single stray word could answer the wrong field.
+- [ ] **On iOS, an audio-session interruption stalls hands-free until another event resumes it.**
+      The interruption stops the engine (`Audio.swift`), so `watchForAutoStop`'s `isOpen`
+      (`started && capture.isRecording()`) turns false and the watcher returns without calling
+      `onAutoStop`; nothing queues another listen. Android's adapter has the same shape but has
+      not been observed to do it. The fix is to treat an interrupted capture as ended and call
+      `resumeListening()` when the session returns.
+- [x] **On the phones, Whisper's non-speech tags answered the question.** Seen on the Galaxy S22
+      (2026-12-01): a hands-free capture that heard only faint sound ran to the 30 s cap, its peak
+      was above `QUIET_PEAK` so it was transcribed, and Whisper returned "[ Pause ]". The screen
+      showed "You said: [ Pause ]". The web strips these tags in `src/localstt.js` `transcribe()`
+      and treats a transcript of nothing else as "I did not hear anything". On the phones,
+      `BufferedStt` passed Whisper's raw text to the turn, and nothing in production called the
+      ported `cleanTranscript()`. On a free-text question with read-back off, a tag could have
+      been kept as the answer. Hands-free makes this common, because every unanswered question
+      now sends 30 s of room tone to Whisper.
+      **Done, 2026-12-01.** `BufferedStt.transcribe` (`CaptureBuffer.kt`) now runs
+      `cleanTranscript()` and throws `SttError("empty")` when nothing is left, as the reference
+      does. This covers both phones, since iOS uses the same `BufferedStt`. Pinned by
+      `CaptureBufferTest.whispersNonSpeechTagsAreNeverAnAnswer`. No JS or golden change was
+      needed.
+- [ ] **A real voice answer ending on silence has not been seen on a phone yet.** On the S22
+      (2026-12-01), the microphone opened after each prompt, every capture without speech ran to
+      exactly 30 s, and room tone never armed `AutoStop`. But the fixture recordings played from
+      the Mac's speaker reached the phone too faintly to arm it (RMS stayed under 0.045), so the
+      chain from speech to end on silence to transcript to read-back was not seen on hardware.
+      Someone speaking to the phone can check it in under a minute. It belongs with the manual
+      screen-reader run above and the block B threshold item.
+
+**Run record (2026-12-01, automatic listening).** Every command below was run from the directory
+named, on the code in this working tree. The baseline is the 2026-11-30 record in the phone-pilot
+section (the second one below): every web test passes except `tests/audio-manifest.js` (the missing
+too_long clip), and `tools/golden/index.mjs` exits 1 for that clip. The earlier attempts in this run
+had already changed `src/`, so no fresh pre-change baseline could be taken; the web suite was rerun
+and matched that record.
+
+```sh
+# ---- web, from the repository root ----
+for f in tests/*.js; do node "$f"; done
+#   27 of 28 pass. tests/audio-manifest.js fails only on
+#   "That was too long for me to catch. Please say it in shorter parts."
+node tools/smoke.mjs                      # Smoke test passed.
+node tests/turn-scenarios.js              # turn scenarios: all passed (25 files)
+TZ=UTC node tools/golden/index.mjs        # exit 1, "tts golden: strings without a pre-synthesized
+#                                           clip" (the same clip); run twice
+node tools/export-schema.mjs              # run twice; tools/schema.json unchanged
+#   `git diff --stat`: only android/core/src/commonTest/resources/golden/turn.json (+175) and
+#   appstate.json (+394), four new scenario entries each (the three hands-free scenarios and
+#   handsfree-idle-lock); the existing entries did not move, and the second pass changed nothing.
+#   tools/schema.json, metrics.json and templateManifest.json did not change, so
+#   ios/App/SsaResources.SHA256SUMS needed no re-pin.
+DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs
+#   exit 1 at the generator's own "Command failed: node tools/golden/index.mjs": the missing
+#   clip, not a stale golden. It cannot reach its HEAD comparison until that clip exists.
+
+# ---- core, from android/ ----
+TZ=UTC ./gradlew :core:jvmTest                      # BUILD SUCCESSFUL; AutoStopTest 7/7,
+#   156 tests, 0 failed; TurnGoldenTest and AppControllerGoldenTest run the 25 scenarios
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata   # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#   BUILD SUCCESSFUL
+
+# ---- Android app, from android/ ----
+TZ=UTC ./gradlew :app:assembleDebug                 # BUILD SUCCESSFUL
+./tools/audit-permissions.sh app/build/outputs/apk/debug/app-debug.apk \
+    $(find app/build/intermediates/merged_manifest -name AndroidManifest.xml)
+#   permission audit clean (4 artifacts)
+./tools/audit-native.sh app/build/outputs/apk/debug/app-debug.apk
+#   native audit clean (6 libraries in 1 APKs)
+TZ=UTC ./gradlew :app:compileDebugAndroidTestKotlin -Pssa.appTestBuildType=debug
+#   BUILD SUCCESSFUL (the four UI test classes, including HandsFreeUiTest)
+
+# ---- Android devices, from android/; `adb devices` first ----
+adb devices                                          # emulator-5554 only; no S22
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest
+#   BUILD SUCCESSFUL: 156 tests, 0 failed, 5m 22s (rerun after revision 1: 5m 1s)
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   run 1, BUILD FAILED in 7m 22s: 8 tests, 7 passed, 1 failed.
+#     PASS HandsFreeUiTest 63.1 s, InterviewUiTest 155.9 s, TalkHoldUiTest 46.0 s,
+#     ResumeAfterRelaunchUiTest a1 149.3 s and a2 1.9 s, PdfSpikeReleaseTest,
+#     AppModelsTest.whisperFromTheApksPinnedAssetsTranscribesTheFixtures
+#     FAIL AppModelsTest.theSpokenVoiceIsOffline: "no offline English voice on this device"
+#   This is the known transient TTS-synth failure (see the 2026-11-30 run record in the
+#   phone-pilot section), and no speech code changed. Rerun alone:
+adb -s emulator-5554 shell am instrument -w -e class \
+    'org.ssa.assistant.app.AppModelsTest#theSpokenVoiceIsOffline' \
+    org.ssa.assistant.app.test/androidx.test.runner.AndroidJUnitRunner
+#   OK (1 test)
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   run 2, BUILD SUCCESSFUL in 6m 44s: 8 tests, 8 passed, 0 failed
+#   rerun once more when the implement step was resumed, on unchanged code:
+#   BUILD SUCCESSFUL in 6m 51s, 8 tests, 8 passed, 0 failed
+#   after revision 1 (idle lock, typing signal, HandsFreeUiTest's focus-then-option flow):
+#   BUILD SUCCESSFUL in 7m 14s, 8 tests, 8 passed, 0 failed (HandsFreeUiTest 61.1 s)
+# (the tests themselves are listed in the first run above)
+
+# ---- iOS, in the plan's order ----
+# from android/:
+./gradlew :ui:assembleSsaCoreDebugXCFramework        # exit 0
+# from ios/CoreCrypto/:
+xcodebuild test -scheme CoreCrypto-Package -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+    -derivedDataPath .build/xcode
+#   ** TEST SUCCEEDED ** (4 tests, 1 skipped)
+# from the repository root:
+python3 ios/tools/gen-xcodeproj.py --check           # xcodeproj up to date
+# from ios/App/:
+xcodebuild test -project SsaAssistant.xcodeproj -scheme SsaAssistant \
+    -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build
+#   ** TEST SUCCEEDED **: 6 unit tests and both UI tests (testAnswersSurviveTermination 105.4 s,
+#   testTypedInterviewThenOneExport 147.9 s; rerun after revision 1: 101.4 s and 146.5 s)
+# from the repository root, after the app build:
+node tests/ios-audit.js                              # ios-audit: all checks passed
+```
+
+**Revision 1 (2026-12-01).** Three review findings were fixed, all in this tree:
+
+- **A silent hands-free capture no longer counts as activity.** `sendAudio` called `touchActivity()`
+  before its "nothing heard" filters, so in a quiet room each 30 s capture reset the 15-minute idle
+  lock, and hands-free being the phones' default meant the lock never fired. `src/turn.js` and
+  `TurnController.kt` now touch activity only after the `isEmptyTranscript` check, and
+  `onTalkDown` touches it itself so a deliberate press still counts.
+  `handsfree-idle-lock.yaml` (32 rounds of `advance: 0.5` then `auto-stop: ""`, 16 minutes) pins
+  it: without the fix it fails (`answer ssn — "987654321" != null` and no withheld entry), with it
+  the SSN is cleared and withheld. The Kotlin golden tests' YAML scalar parser now accepts a
+  decimal (`0.5`), which the JS runner already handled through `Number()`.
+- **The screen's typing signal can no longer disagree with core.** `InterviewScreen` gated
+  `onTypingStarted()` on a local `typingHeld`, which stayed true after an option tap cleared
+  core's hold. It now calls `onTypingStarted()` on every key and every focus gain (core ignores
+  repeats) and drops the local flag. `HandsFreeUiTest` now focuses the answer field, taps "Adult
+  Disability Starter Kit", waits for "Listening…" on the next question, types "Ada" and asserts
+  the microphone closes within 5 s.
+- **iOS Talk with the record permission denied says so.** `IosAudioPort.startRecording` now
+  throws whenever the capture does not start, including a Talk press, so `onTalkDown` announces
+  "microphone unavailable" instead of doing nothing silently.
+
+Re-run after these fixes (all from the same directories as the block above): the full web suite
+(27/28, only the known `audio-manifest.js` clip), `node tests/turn-scenarios.js` (25 files),
+`TZ=UTC node tools/golden/index.mjs` and `node tools/export-schema.mjs` twice (stable; only
+`turn.json` +175 and `appstate.json` +394, four entries each, no existing entry moved),
+`:core:jvmTest` (156 tests, 0 failed), `:core:iosSimulatorArm64Test`, `:app:assembleDebug`,
+`:core-device:connectedDebugAndroidTest` on ssa35 (156 tests, 0 failed, 5m 1s),
+`:app:connectedDebugAndroidTest` on ssa35 (8 tests, 0 failed, 7m 14s), the permission and native
+audits (clean), `:ui:assembleSsaCoreDebugXCFramework`, the CoreCrypto and app `xcodebuild test`
+runs (`** TEST SUCCEEDED **`, both UI tests), `gen-xcodeproj.py --check` (up to date) and
+`node tests/ios-audit.js` (all checks passed). `tools/schema.json`, `metrics.json` and
+`templateManifest.json` are unchanged, so `ios/App/SsaResources.SHA256SUMS` needed no re-pin.
+
+**Not run in this run, and why:**
+
+- **The Galaxy S22 block.** `adb devices -l` printed only `emulator-5554`; the phone
+  (`R3CW50LGK6D`) was not attached, so none of the plan's `ANDROID_SERIAL=R3CW50LGK6D` commands
+  ran. Still owed. (Run afterwards; see "Review 3 and the S22 block" below.)
+- **The manual hands-free interview of sections 1–4 with TalkBack or VoiceOver on, on each
+  phone.** No agent can turn on a screen reader and speak into a microphone; recorded as an open
+  item above. The check list is: the microphone opens after each prompt and read-back and ends on
+  silence (3 s on the SSN); typing cancels and listening returns only after Send; a brief app
+  switch resumes listening; the screen reader's own speech is not transcribed, including the
+  Talk button's "Listening…" state text when the screen reader has focus on that button.
+- **The second full connected run on ssa35** (the review's two-consecutive-runs item): the first
+  full run failed only the transient TTS check, and it passed alone and on the full rerun; the
+  implement step was then resumed on unchanged code and the full suite passed 8/8 again. So the
+  suite has passed 8/8 twice in a row on the same code.
+
+**Revision 2 (2026-12-01).** The review found that focusing the answer field and then answering
+any way other than Send or an option tap turned hands-free off for the rest of the interview:
+
+- **The typing hold now ends when another control is used.** Since Compose buttons do not take
+  focus when tapped, the empty, focused answer field stayed focused after Talk, Yes, No, an
+  option, Back and Skip, and core's `typingHold` never cleared; only `submitTyped` (Send and an
+  option tap) cleared it. `InterviewScreen` now has `leaveEmptyField()` — `focusManager.clearFocus()`
+  when `typed` is empty — and calls it first in the Talk `onDown`, the Yes and No buttons, each
+  option button, and Back and Skip. Clearing focus fires the existing `onFocusChanged` branch and
+  `controller.onTypingEnded()`. Non-empty text keeps the hold, exactly as the web's `blur`
+  handler does. No JS or golden change: the web already had this.
+- **`HandsFreeUiTest` now pins it.** After the typed answer is sent and listening returns, it
+  makes the empty-field hold real (a key, then `performTextClearance`) and taps Skip: the
+  date-of-birth question must follow and listening must return. A click alone is not enough to
+  make the hold real because Send leaves the field focused, so the test types and clears instead.
+  With the Skip `leaveEmptyField()` removed it fails at
+  "listening after Skip with the empty field focused did not appear within 30000 ms"; with it
+  restored it passes.
+- **Two more open items recorded** in the section above (the endless silent re-ask loop, with an
+  owner decision; and, as a line each, typing during a transcript and the iOS audio-session
+  interruption stall). None of them was fixed here.
+
+Re-run after revision 2, from the same directories as the block above: the full web suite
+(27/28, only the known `audio-manifest.js` clip), `node tools/smoke.mjs` (passed),
+`node tests/turn-scenarios.js` (25 files), `TZ=UTC ./gradlew :core:jvmTest --rerun-tasks`
+(156 tests, 0 failed), `:core:compileCommonMainKotlinMetadata` and `:app:assembleDebug`
+(BUILD SUCCESSFUL), `:core:iosSimulatorArm64Test --rerun-tasks` (BUILD SUCCESSFUL), the
+permission and native audits (clean), `:core-device:connectedDebugAndroidTest` on ssa35 (156
+tests, 0 failed, 12m 59s), `:app:connectedDebugAndroidTest` on ssa35 (8 tests, 0 failed, BUILD
+SUCCESSFUL in 6m 57s, `HandsFreeUiTest` 60.5 s), `:ui:assembleSsaCoreDebugXCFramework`,
+`xcodebuild test -project SsaAssistant.xcodeproj` (`** TEST SUCCEEDED **`, both UI tests, 102.6 s
+and 145.3 s), `gen-xcodeproj.py --check` (up to date) and `node tests/ios-audit.js` (all checks
+passed). No JS, schema or golden file changed in this revision.
+
+**One deviation from the plan.** The plan's iOS UI test asserted the hands-free switch's state as
+`value` "1"/"0". Compose for iOS exports that toggle as a `Switch` with the `selected` trait and
+an **empty** `value`, so the assertion is `isSelected`/`XCTAssertFalse(isSelected)` instead. The
+"on by default" fact is also pinned by the shared `SetupScreen` and Android's `assertIsOn()`.
+
+**Review 3 and the S22 block (2026-12-01, after the loop).** The loop's third review stopped at
+its usage limit before giving a verdict. It was finished by hand: the whole staged change was
+read against the plan and both review findings. Revision 2's focus fix is in `InterviewScreen`,
+and the JS and Kotlin turn changes match line for line. `AndroidSpeech.speak` suspends until
+`onDone`, which is what the `speaking` counter's half-duplex rule depends on. No problem was
+found in the staged code itself. The phone run found one problem that predates this change and
+that hands-free exposes, now fixed: Whisper's non-speech tags reached the turn as answers (the
+`BufferedStt` item above).
+
+Commands, from the directories named; `adb` is `~/Library/Android/sdk/platform-tools/adb`:
+
+```sh
+# ---- web, from the repository root (staged tree, before the BufferedStt fix) ----
+for f in tests/*.js; do node "$f"; done   # 27/28; only tests/audio-manifest.js, the too_long clip
+node tools/smoke.mjs                      # Smoke test passed.
+node tests/turn-scenarios.js              # turn scenarios: all passed
+TZ=UTC node tools/golden/index.mjs        # exit 1, "strings without a pre-synthesized clip" (known)
+node tools/export-schema.mjs              # exit 0
+#   `git diff --stat` after both was empty: the goldens and schema reproduce the staged tree.
+
+# ---- core, from android/ ----
+TZ=UTC ./gradlew :core:jvmTest --rerun-tasks   # exit 0; 156 tests, 0 failed (staged tree)
+TZ=UTC ./gradlew :core:jvmTest                 # exit 0; 157 tests, 0 failed (with the BufferedStt
+#                                                fix; CaptureBufferTest 6/6)
+
+# ---- Galaxy S22 (R3CW50LGK6D, SM-S901U1, Android 14), from android/ ----
+adb devices -l                                 # R3CW50LGK6D only (no emulator booted)
+ANDROID_SERIAL=R3CW50LGK6D TZ=UTC ./gradlew :app:installDebug -Pssa.appTestBuildType=debug          # exit 0
+ANDROID_SERIAL=R3CW50LGK6D TZ=UTC ./gradlew :app:installDebugAndroidTest -Pssa.appTestBuildType=debug  # exit 0
+#   before each am instrument: adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
+adb shell am instrument -w -e class 'org.ssa.assistant.app.HandsFreeUiTest' …        # OK (1 test), 56.1 s
+adb shell am instrument -w -e class 'org.ssa.assistant.app.InterviewUiTest' …        # OK (1 test), 138.0 s
+adb shell am instrument -w -e class 'org.ssa.assistant.app.TalkHoldUiTest' …         # OK (1 test), 41.0 s
+adb shell am instrument -w -e class 'org.ssa.assistant.app.ResumeAfterRelaunchUiTest#a1_leaveMidInterview' …
+#   OK (1 test), 144.3 s
+adb shell am force-stop org.ssa.assistant.app
+adb shell am instrument -w -e class 'org.ssa.assistant.app.ResumeAfterRelaunchUiTest#a2_resumeAfterRelaunch' …
+#   OK (1 test), 1.4 s (the test asserts the resumed date-of-birth question appeared)
+adb shell am instrument -w -e class 'org.ssa.assistant.app.AppModelsTest,org.ssa.assistant.app.PdfSpikeReleaseTest' …
+#   OK (3 tests), 5.8 s
+#   So all 8 instrumentation tests pass on the S22.
+#   After the BufferedStt fix: installDebug again (exit 0), then HandsFreeUiTest: OK (1 test), 56.1 s.
+./tools/audit-permissions.sh app/build/outputs/apk/debug/app-debug.apk …   # permission audit clean (4 artifacts)
+./tools/audit-native.sh app/build/outputs/apk/debug/app-debug.apk          # native audit clean (6 libraries in 1 APKs)
+
+# ---- iOS, after the BufferedStt fix ----
+# from android/:
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#   BUILD SUCCESSFUL in 1m 10s; 138 tests, 0 failed; CaptureBufferTest 6/6
+./gradlew :ui:assembleSsaCoreDebugXCFramework        # exit 0
+# from ios/App/:
+xcodebuild test -project SsaAssistant.xcodeproj -scheme SsaAssistant \
+    -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build
+#   ** TEST SUCCEEDED **: the unit tests and both UI tests (testAnswersSurviveTermination 100.6 s,
+#   testTypedInterviewThenOneExport 145.4 s)
+# from the repository root:
+node tests/ios-audit.js                              # ios-audit: all checks passed
+python3 ios/tools/gen-xcodeproj.py --check           # xcodeproj up to date
+```
+
+**Driven by hand on the S22** (`adb shell input`, `uiautomator dump`, and the capture timeline
+from `adb shell dumpsys audio`):
+
+- **The microphone dialog, a path no test covers.** With `RECORD_AUDIO` revoked
+  (`adb shell pm revoke org.ssa.assistant.app android.permission.RECORD_AUDIO`), Resume with the
+  switch on led to the spoken "allow the microphone" line, then the system dialog. Once "While
+  using the app" was tapped (on the phone itself, not by the agent), the capture opened.
+  `dumpsys audio` showed `VOICE_RECOGNITION`, 1 ch, 16000 Hz, for `org.ssa.assistant.app`.
+- **The 30 s cap and room tone.** Two unanswered captures ran from 04:34:21.9 to 04:34:52.0 and
+  from 04:35:02.3 to 04:35:32.4 (phone clock), 30.1 s each. "I did not hear anything" took the
+  10 s between them, with the microphone closed. Room tone never armed `AutoStop`.
+- **Playback from the Mac did not reach the phone loudly enough.** `afplay` of
+  `tests/fixtures/speech/date.wav` (peak 0.78, RMS 0.17 in the file) during an open capture
+  did not end it on silence. The capture still ran 30.1 s, but its peak passed `QUIET_PEAK`, so
+  it was transcribed. Whisper returned "[ Pause ]", and the screen showed "You said: [ Pause ]".
+  That led to the `BufferedStt` fix above. Speech to end-on-silence to read-back is still not
+  seen on hardware (open item above).
+- **Brief and long background:** see the done item "Hands-free listening does not restart after
+  a brief background".
+- **Three Back presses** reached the app at 04:35:41.9–42.3 from the navigation bar (someone at
+  the phone), and the interview went back three questions, as it should.
+- `adb logcat -d -b crash`: nothing for `org.ssa.assistant.app`.
+- **Left behind:** the test APK is uninstalled (`adb uninstall org.ssa.assistant.app.test`:
+  Success), and the app is force-stopped. The microphone permission is granted again (by the
+  dialog). The app still holds the synthetic test session (Ada Lovelace, at the date of birth).
+  `adb shell pm clear org.ssa.assistant.app` was refused by the agent's permission classifier
+  ("Destructive or Unwanted Actions"), so run it by hand to clear that session.
+
+**Still not run:** the manual TalkBack/VoiceOver interview; a spoken answer on either phone
+(above); the emulator's connected suites, because ssa35 was not booted for this pass (the S22
+ran the same 8 app tests); `:core-device:connectedDebugAndroidTest` after the `BufferedStt` fix;
+and the CoreCrypto `xcodebuild test`, since nothing under `ios/CoreCrypto/Sources` changed.
 
 ## Future feature: medical terms and medicine names (owner, 2026-11-30)
 
@@ -1990,12 +2360,32 @@ a message, looking up a doctor's address) and come back to where they were.
       "nothing saved" and the app quits anyway. An Android phone without a loadable Keystore is
       unlikely, so this is minor. Fix it with a second body string chosen from
       `store.isPersisting()`, or by keeping the dialog open when `saveAndQuit()` returns false.
-- [ ] **Hands-free listening does not restart after a brief background.** `onForeground()` returns
+- [x] **Hands-free listening does not restart after a brief background.** `onForeground()` returns
       before `resumeListening()` when the app was away less than `BACKGROUND_READ_MS`, and
       `onBackground()` had cancelled the capture. Neither app can reach this today, because the
       phones have no hands-free mode and the web never calls `onBackground`. Fix it in `src/turn.js`
       first, then the port, when the web's `visibilitychange` item above is done or hands-free
       comes to the phones (see "automatic listening for every question").
+      **Done, 2026-12-01.** `onForeground()` now calls `resumeListening()` before returning after a
+      brief absence, and the Review branch does the same; a long absence still says where the user
+      is and asks again first. Pinned in JS and Kotlin by `handsfree-brief-background.yaml`
+      (short trip: no words, listening returns; one-hour trip: the where-line, then listening).
+      The web still never calls `onBackground` (open item above); that is unchanged.
+      **Seen on the Galaxy S22 (2026-12-01):** Home for about 2 s, then back: the microphone was
+      closed while away and reopened 0.5 s after the return. Away 8 s: it reopened 14.7 s after
+      the return, after the where-line and the question.
+- [ ] **On the phones, saved sessions never expire, and Setup dates them January 1970.** Found
+      2026-12-01 on the S22, whose Setup read "You have a saved session from January 21, 1970".
+      `SessionStore` treats its clock as milliseconds, as `src/store.js` does (`savedAt =
+      Date.now()`, `MAX_AGE_MS` = 7 days), and `SetupScreen` reads `savedAt` with
+      `CivilDate.ofEpochMillis`. But both shells build it with seconds:
+      `SessionStore(...) { clockMs() / 1000.0 }` in `ShellViewModel.kt` and in
+      `MainViewController.kt`. So `isExpired` needs 7 × 10⁹ s (about 19 years) before it drops a
+      session that may hold an SSN. The mirror plan's D13 relies on "saved sessions already expire
+      after 7 days". The fix is to drop `/ 1000.0` in both shells. **Owner decision:** after that
+      fix, every session already saved with a seconds timestamp counts as expired and is deleted
+      on the first launch. That is right for a pilot holding only test data, but a tester mid-way
+      through a real session would lose it.
 
 **Run record (2026-11-30):**
 

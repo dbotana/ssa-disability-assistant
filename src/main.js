@@ -135,6 +135,14 @@ function boot() {
   ui.textSubmit.addEventListener('click', submitTyped);
   ui.textAnswer.addEventListener('keydown', e => { if (e.key === 'Enter') submitTyped(); });
 
+  // Hands-free: a key in the answer field stops listening until the answer is
+  // sent; leaving the field empty lets it listen again. Not `focus`: render()
+  // refocuses this field itself in the text lane.
+  ui.textAnswer.addEventListener('input', () => turn?.onTypingStarted());
+  ui.textAnswer.addEventListener('blur', () => {
+    if (ui.textAnswer.value.trim() === '') turn?.onTypingEnded();
+  });
+
   // Deliberately not wired through [data-command]: runCommand() clears the
   // read-back state as its first act, which is exactly what these two must
   // not do.

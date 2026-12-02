@@ -52,6 +52,10 @@ internal fun SetupScreen(
     var pin by remember { mutableStateOf("") }
     var confirmEach by remember { mutableStateOf(true) }
     var showNumbers by remember { mutableStateOf(false) }
+    // The phones' one-switch stand-in for the web's three-way mode group: they
+    // always show both the answer field and Talk, so "text" would change
+    // nothing. On by default because the owner's users cannot hold Talk.
+    var handsFree by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
     val savedAt = remember(actions.stateRevision.value) { actions.savedSessionAt() }
     val protection = remember(actions.stateRevision.value) { actions.savedSessionProtection() }
@@ -103,6 +107,11 @@ internal fun SetupScreen(
 
     Gap()
     SwitchRow(
+        text = label(i18n, "Listen automatically after each question", lang),
+        checked = handsFree,
+        onCheckedChange = { handsFree = it },
+    )
+    SwitchRow(
         text = label(i18n, "Read each answer back before it is kept", lang),
         checked = confirmEach,
         onCheckedChange = { confirmEach = it },
@@ -129,7 +138,7 @@ internal fun SetupScreen(
                 resume = false,
                 pin = pin,
                 onProgress = { status = it },
-                done = { saved, error -> onOpened(scope, controller, error, saved, confirmEach, showNumbers) { status = it } },
+                done = { saved, error -> onOpened(scope, controller, error, saved, confirmEach, showNumbers, handsFree) { status = it } },
             )
         },
         modifier = Modifier.fillMaxWidth().described(label(i18n, "Start", lang)),
@@ -145,7 +154,7 @@ internal fun SetupScreen(
                     resume = true,
                     pin = pin,
                     onProgress = { status = it },
-                    done = { saved, error -> onOpened(scope, controller, error, saved, confirmEach, showNumbers) { status = it } },
+                    done = { saved, error -> onOpened(scope, controller, error, saved, confirmEach, showNumbers, handsFree) { status = it } },
                 )
             },
             modifier = Modifier.fillMaxWidth().described(label(i18n, "Resume", lang)),
@@ -162,6 +171,7 @@ private fun onOpened(
     saved: TurnController.SavedSession?,
     confirmEach: Boolean,
     showNumbers: Boolean,
+    handsFree: Boolean,
     setStatus: (String) -> Unit,
 ) {
     if (error != null) {
@@ -171,7 +181,7 @@ private fun onOpened(
     scope.launch {
         controller.start(
             TurnController.StartOptions(
-                mode = "voice",
+                mode = if (handsFree) "handsfree" else "voice",
                 confirm = confirmEach,
                 reveal = showNumbers,
                 saved = saved,

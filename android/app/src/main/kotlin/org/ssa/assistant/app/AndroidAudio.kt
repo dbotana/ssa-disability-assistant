@@ -5,12 +5,17 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ssa.assistant.core.app.CaptureBuffer
-import org.ssa.assistant.core.json.Json
+import org.ssa.assistant.core.turn.CaptureOptions
 import org.ssa.assistant.core.turn.TurnController
+import org.ssa.assistant.core.turn.watchForAutoStop
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * `TurnController.AudioPort` over [AudioRecord] at 16 kHz mono (mirror plan,
@@ -24,60 +29,93 @@ import kotlin.math.abs
  *   device's own processing kept to a minimum.
  * - Half-duplex: speech is stopped before the microphone opens.
  * - The peak and the speech flag use `core`'s `QUIET_PEAK` (0.05), as the iOS
- *   adapter does. The plan keeps thresholds as per-platform data, to be
+ *   adapter does. Hands-free end-of-speech uses `core`'s `AutoStop` gate on
+ *   the RMS of each chunk. Both thresholds are the web's numbers, to be
  *   re-measured on real phones (the pilot's block B).
  *
- * Without the microphone permission, [startRecording] asks for it through
- * [requestPermission] and records nothing: the turn hears an empty capture.
+ * Without the microphone permission, a Talk press asks for it and records
+ * nothing, as before. A hands-free capture waits for the dialog's answer: if
+ * it is allowed the capture opens, otherwise it throws so the turn can say
+ * the microphone is unavailable.
  */
 class AndroidAudio(
     private val speech: AndroidSpeech,
     private val buffer: CaptureBuffer,
     private val hasPermission: () -> Boolean,
-    private val requestPermission: suspend () -> Unit,
+    private val requestPermission: suspend (wait: Boolean) -> Boolean,
+    private val scope: CoroutineScope,
 ) : TurnController.AudioPort {
 
     /**
-     * One capture's state. The reader thread writes [chunks], [count] and
-     * [peak]; the main thread reads them only after joining that thread. A
-     * cancelled capture's thread can never write into the next capture.
+     * One capture's state. The reader thread writes [chunks], [count], [peak]
+     * and [level]; the main thread reads them only after joining that thread.
+     * A cancelled capture's thread can never write into the next capture.
      */
-    private class Capture(val record: AudioRecord, val startedAt: Long) {
+    private class Capture(val record: AudioRecord, val startedAt: Long, val limit: Int) {
         val chunks = ArrayList<ShortArray>()
         var count = 0
         var peak = 0f
+        @Volatile var level = 0.0
         @Volatile var running = true
         var reader: Thread? = null
     }
 
     private var current: Capture? = null
+    private var watcher: Job? = null
+    private var handsFreeLimit = 0
 
     private var lastDurationMs = 0
     private var lastHadSpeech = false
     private var lastPeak = 0.0
 
-    override suspend fun startRecording(options: Json.Obj) {
+    override suspend fun startRecording(options: CaptureOptions) {
         if (speech.isSpeaking()) speech.cancel()
         buffer.clear()
         if (current != null) return
         if (!hasPermission()) {
-            requestPermission()
-            return
+            // Talk: unchanged, the press that asked records nothing.
+            if (!options.autoStop) {
+                requestPermission(false)
+                return
+            }
+            // Hands-free waits for the dialog, as the web's getUserMedia does.
+            if (!requestPermission(true) || !hasPermission()) {
+                throw IllegalStateException("microphone not allowed")
+            }
         }
-        val opened = open() ?: return
-        val capture = Capture(opened, SystemClock.elapsedRealtime())
+        val opened = open()
+            ?: if (options.autoStop) throw IllegalStateException("microphone unavailable") else return
+        // A hands-free capture keeps at most maxMs of samples: Whisper's window
+        // is 30 s and CaptureBuffer refuses anything over 480,000 samples.
+        handsFreeLimit = if (options.autoStop) {
+            minOf(MAX_SAMPLES, (options.maxMs.toLong() * RATE / 1000).toInt())
+        } else 0
+        val capture = Capture(opened, SystemClock.elapsedRealtime(), if (options.autoStop) handsFreeLimit else MAX_SAMPLES)
         try {
             opened.startRecording()
         } catch (e: IllegalStateException) {
             opened.release()
+            if (options.autoStop) throw IllegalStateException("microphone unavailable", e)
             return
         }
         current = capture
         capture.reader = Thread({ readLoop(capture) }, "capture").apply { start() }
+        if (options.autoStop) {
+            watcher = scope.launch {
+                if (watchForAutoStop(options, { capture.level }, { current === capture })) {
+                    watcher = null
+                    // A fresh coroutine: stopRecording() cancels `watcher`,
+                    // never the callback it just launched.
+                    scope.launch { options.onAutoStop?.invoke() }
+                }
+            }
+        }
     }
 
     override suspend fun stopRecording(): TurnController.Blob {
         val capture = current ?: return TurnController.Blob(0, null).also { remember(0, false, 0.0) }
+        watcher?.cancel()
+        watcher = null
         current = null
         val elapsed = (SystemClock.elapsedRealtime() - capture.startedAt).toInt()
         capture.running = false
@@ -113,6 +151,8 @@ class AndroidAudio(
 
     /** Stop and release a capture in progress, if any, without keeping its samples. */
     private fun abandon() {
+        watcher?.cancel()
+        watcher = null
         val capture = current ?: return
         current = null
         capture.running = false
@@ -162,11 +202,15 @@ class AndroidAudio(
                 if (n < 0) break
                 continue
             }
-            if (capture.count + n > MAX_SAMPLES) break
+            if (capture.count + n > capture.limit) break
+            var sum = 0.0
             for (j in 0 until n) {
-                val a = abs(chunk[j] / 32768f)
+                val sample = chunk[j] / 32768f
+                val a = abs(sample)
                 if (a > capture.peak) capture.peak = a
+                sum += sample.toDouble() * sample
             }
+            capture.level = sqrt(sum / n)
             capture.chunks.add(chunk.copyOf(n))
             capture.count += n
         }
@@ -185,9 +229,9 @@ class AndroidAudio(
         const val RATE = 16_000
 
         /**
-         * A bound on memory, not on the answer: 65 s, just over the digit
-         * mode's 60 s cap (`TurnController.DIGIT_MAX_CAPTURE_MS`). Whisper
-         * itself takes 30 s; `CaptureBuffer` refuses longer captures.
+         * A bound on memory for a Talk capture: 65 s. Hands-free keeps at most
+         * `maxMs` of samples (30 s at Whisper's window), which is exactly
+         * `CaptureBuffer.maxSamples`; a longer Talk capture is refused there.
          */
         const val MAX_SAMPLES = RATE * 65
     }

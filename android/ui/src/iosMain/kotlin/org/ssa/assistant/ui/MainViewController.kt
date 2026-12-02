@@ -110,7 +110,7 @@ private class IosBridge(private val services: IosServices) : UiActions {
     private val scope: CoroutineScope = MainScope()
     private val buffer = CaptureBuffer()
     private val speech = IosSpeechPort(services.speech)
-    private val audio = IosAudioPort(services.audio, services.speech, buffer)
+    private val audio = IosAudioPort(services.audio, services.speech, buffer, scope)
     private val store = SessionStore(schema, services.crypto, services.files) { clockMs() / 1000.0 }
     private val gate = SessionGate(schema, store, i18n)
     private val transcriber: Transcriber = LazyTranscriber { buildWhisper() }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -76,7 +77,8 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
             ContextCompat.checkSelfPermission(app, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
         },
-        requestPermission = { askForMicrophone() },
+        requestPermission = { wait -> askForMicrophone(wait) },
+        scope = scope,
     )
     private val files = NoBackupFileStore(application.noBackupFilesDir)
     private val store = SessionStore(schema, AndroidCrypto(), files) { clockMs() / 1000.0 }
@@ -96,6 +98,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
 
     /** The file the Save dialog is open for; its bytes stay in memory only. */
     private var pendingSave: ExportJob.Ready? = null
+
+    /** A hands-free capture waiting for the microphone dialog's answer. */
+    private var micAnswer: CompletableDeferred<Boolean>? = null
 
     override val stateRevision: State<Int> get() = revision
     override val backRequests: State<Int> get() = backs
@@ -253,9 +258,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
     /**
      * Before the system's microphone dialog, which is in the phone's language,
      * say why it is about to appear (mirror plan 4.2, "Before the microphone
-     * prompt"). The capture that asked hears nothing; the next Talk records.
+     * prompt"). A Talk press hears nothing; the next Talk records. A hands-free
+     * capture passes [wait] and gets the dialog's answer below.
      */
-    private suspend fun askForMicrophone() {
+    private suspend fun askForMicrophone(wait: Boolean): Boolean {
         speech.speak(
             i18n.translate(
                 "To answer by voice, allow the microphone. Nothing you say leaves this phone.",
@@ -263,7 +269,18 @@ class ShellViewModel(application: Application) : AndroidViewModel(application), 
             ),
             interrupt = true,
         )
-        host?.requestMicrophone()
+        val host = host ?: return false
+        val answer = if (wait) CompletableDeferred<Boolean>().also { micAnswer = it } else null
+        host.requestMicrophone()
+        return answer?.await() ?: false
+    }
+
+    /** The microphone dialog's answer. True when a hands-free capture was waiting for it. */
+    fun microphoneAnswered(granted: Boolean): Boolean {
+        val waiting = micAnswer ?: return false
+        micAnswer = null
+        waiting.complete(granted)
+        return true
     }
 
     override fun onCleared() {

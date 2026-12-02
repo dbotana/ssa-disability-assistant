@@ -3,17 +3,19 @@ package org.ssa.assistant.ui
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.ssa.assistant.core.CivilDate
 import org.ssa.assistant.core.app.CaptureBuffer
-import org.ssa.assistant.core.json.Json
 import org.ssa.assistant.core.model.Transcriber
 import org.ssa.assistant.core.store.Crypto
 import org.ssa.assistant.core.store.FileStore
+import org.ssa.assistant.core.turn.CaptureOptions
 import org.ssa.assistant.core.turn.TurnController
+import org.ssa.assistant.core.turn.watchForAutoStop
 import org.ssa.assistant.core.app.PdfFillService
 import org.ssa.assistant.core.pdf.PdfReadPort
 import platform.Foundation.NSDate
@@ -110,6 +112,9 @@ interface IosAudioCapture {
 
     fun isRecording(): Boolean
 
+    /** RMS of the latest converted buffer, 0..1: what `AutoStop` feeds on. */
+    fun level(): Double
+
     // Not `release()`: Objective-C export renames that to `release_`, and Swift
     // then cannot tell the requirement from NSObject's ARC-unavailable `release`.
     fun releaseMic()
@@ -139,25 +144,58 @@ class IosSpeechPort(private val speech: IosSpeech) : TurnController.SpeechPort {
  *
  * The half-duplex rule lives here as well as in `core`: speech is cancelled
  * before the microphone opens, so the phone never records while it plays.
+ *
+ * A hands-free capture (`CaptureOptions.autoStop`) is watched by `core`'s
+ * [watchForAutoStop], fed this adapter's per-buffer RMS, and keeps at most
+ * `maxMs` of samples so a late watcher can never hand `CaptureBuffer` more
+ * than Whisper's 30 s window.
  */
 class IosAudioPort(
     private val capture: IosAudioCapture,
     private val speech: IosSpeech,
     private val buffer: CaptureBuffer,
+    private val scope: CoroutineScope,
 ) : TurnController.AudioPort {
     private var started = false
     private var last = IosCaptureInfo(0, false, 0.0)
+    private var watcher: Job? = null
+    private var handsFreeLimit = 0
 
-    override suspend fun startRecording(options: Json.Obj) {
+    override suspend fun startRecording(options: CaptureOptions) {
         if (speech.isSpeaking()) speech.cancel()
         buffer.clear()
         started = capture.start()
+        // A denied record permission, or a session that will not open, fails
+        // for a Talk press as well: the turn then says the microphone is
+        // unavailable instead of leaving the press silent.
+        if (!started) throw IllegalStateException("microphone unavailable")
+        handsFreeLimit = if (options.autoStop) {
+            (options.maxMs.toLong() * buffer.sampleRate / 1000).toInt()
+        } else {
+            0
+        }
+        if (options.autoStop) {
+            watcher = scope.launch {
+                if (watchForAutoStop(options, { capture.level() }, { started && capture.isRecording() })) {
+                    watcher = null
+                    // A fresh coroutine: stopRecording() cancels `watcher`,
+                    // never the callback it just launched.
+                    scope.launch { options.onAutoStop?.invoke() }
+                }
+            }
+        }
     }
 
     override suspend fun stopRecording(): TurnController.Blob {
+        watcher?.cancel()
+        watcher = null
         if (!started) return TurnController.Blob(0, null)
         started = false
         last = capture.stop()
+        if (handsFreeLimit > 0 && buffer.size > handsFreeLimit) {
+            buffer.put(buffer.take().copyOf(handsFreeLimit), buffer.hadSpeech, buffer.lastPeak)
+        }
+        handsFreeLimit = 0
         // `sendAudio` rejects a blob smaller than 800, and on the web that
         // number is the recording's *size in bytes* (`src/turn.js:429`), not a
         // duration. The samples are 16 kHz mono float32, so four bytes each.
@@ -166,6 +204,9 @@ class IosAudioPort(
     }
 
     override fun cancelRecording() {
+        watcher?.cancel()
+        watcher = null
+        handsFreeLimit = 0
         started = false
         capture.cancel()
         buffer.clear()
@@ -175,7 +216,12 @@ class IosAudioPort(
     override fun lastCaptureDurationMs(): Int = last.durationMs
     override fun lastCaptureHadSpeech(): Boolean = last.hadSpeech
     override fun lastCapturePeak(): Double = last.peak
-    override fun releaseMic() = capture.releaseMic()
+    override fun releaseMic() {
+        watcher?.cancel()
+        watcher = null
+        handsFreeLimit = 0
+        capture.releaseMic()
+    }
     override fun earcon(name: String) {}
 }
 

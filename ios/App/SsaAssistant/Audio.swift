@@ -28,6 +28,7 @@ final class CaptureAdapter: NSObject, IosAudioCapture {
     private var buffer: CaptureBuffer?
     private var samples: [Float] = []
     private var peak: Float = 0
+    private var lastLevel: Float = 0
     private var startedAt: Date?
     private var interrupted = false
     private var converter: AVAudioConverter?
@@ -39,6 +40,12 @@ final class CaptureAdapter: NSObject, IosAudioCapture {
     }
 
     func start() -> Bool {
+        // Hands-free opens the microphone by itself, so a denied permission
+        // makes `start` fail (the turn then says the microphone is unavailable)
+        // instead of recording silence.
+        if AVAudioApplication.shared.recordPermission == .denied {
+            return false
+        }
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.duckOthers, .defaultToSpeaker])
@@ -63,6 +70,7 @@ final class CaptureAdapter: NSObject, IosAudioCapture {
         sampleQueue.sync {
             samples = []
             peak = 0
+            lastLevel = 0
         }
         interrupted = false
         input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
@@ -117,6 +125,10 @@ final class CaptureAdapter: NSObject, IosAudioCapture {
         engine.isRunning
     }
 
+    func level() -> Double {
+        sampleQueue.sync { Double(lastLevel) }
+    }
+
     func releaseMic() {
         tearDown()
     }
@@ -153,6 +165,9 @@ final class CaptureAdapter: NSObject, IosAudioCapture {
             for value in chunk where abs(value) > self.peak {
                 self.peak = abs(value)
             }
+            var sum: Float = 0
+            for value in chunk { sum += value * value }
+            self.lastLevel = sqrt(sum / Float(max(chunk.count, 1)))
         }
     }
 

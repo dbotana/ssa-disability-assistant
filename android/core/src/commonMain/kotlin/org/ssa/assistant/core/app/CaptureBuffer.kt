@@ -1,6 +1,7 @@
 package org.ssa.assistant.core.app
 
 import org.ssa.assistant.core.model.Transcriber
+import org.ssa.assistant.core.model.cleanTranscript
 import org.ssa.assistant.core.turn.TurnController
 
 /** A capture that will not be transcribed. `kind` is "empty" or "too_long". */
@@ -100,16 +101,25 @@ class BufferedStt(
     private val buffer: CaptureBuffer,
     private val transcriber: Transcriber,
 ) : TurnController.SttPort {
-    override suspend fun transcribe(blob: TurnController.Blob): String = try {
-        buffer.transcribe(transcriber)
-    } catch (e: CaptureException) {
-        // The two kinds CaptureBuffer raises. "too_long" gets its own spoken
-        // line ("say it in shorter parts"), not the generic "something went
-        // wrong".
-        throw TurnController.SttError(if (e.kind == "empty") "empty" else "too_long")
-    } catch (e: Exception) {
-        // A model-load failure, an out-of-memory from ONNX Runtime, anything
-        // else the adapter throws.
-        throw TurnController.SttError("unknown")
+    override suspend fun transcribe(blob: TurnController.Blob): String {
+        val raw = try {
+            buffer.transcribe(transcriber)
+        } catch (e: CaptureException) {
+            // The two kinds CaptureBuffer raises. "too_long" gets its own spoken
+            // line ("say it in shorter parts"), not the generic "something went
+            // wrong".
+            throw TurnController.SttError(if (e.kind == "empty") "empty" else "too_long")
+        } catch (e: Exception) {
+            // A model-load failure, an out-of-memory from ONNX Runtime, anything
+            // else the adapter throws.
+            throw TurnController.SttError("unknown")
+        }
+        // src/localstt.js transcribe(): Whisper's non-speech tags ("[ Pause ]",
+        // "[BLANK_AUDIO]", "(silence)") are never an answer, and a transcript
+        // that is nothing else is "I did not hear anything". Without this a
+        // hands-free capture of room tone answered the question with the tag.
+        val clean = cleanTranscript(raw)
+        if (clean.isEmpty()) throw TurnController.SttError("empty")
+        return clean
     }
 }

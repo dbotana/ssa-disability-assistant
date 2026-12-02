@@ -1,0 +1,106 @@
+# Hands-free and an empty room: with the switch on, every silent capture ends
+# at the 30 s cap, says "I did not hear anything" and listens again. That cycle
+# must not count as activity, or the 15-minute idle lock never fires and the
+# Social Security number stays in memory forever. Typing is activity; a silent
+# capture is not.
+scenario: hands-free silent captures let the idle lock fire
+steps:
+  - start:
+      mode: handsfree
+      confirm: false
+  - type: starter kit
+  - type: Ada
+  - type: Lovelace
+  - type: March 14th 1979
+  - type: yes
+  - type: Bangor
+  - type: Maine
+  - type: United States
+  - type: 987-65-4321
+  - expect:
+      readback: open
+  - type: yes
+  - expect:
+      answers:
+        ssn: "987654321"
+
+  # The room is silent: each capture ends at the 30 s cap, hears nothing, and
+  # the app asks again. Thirty-two half-minutes is sixteen minutes, past the
+  # 15-minute idle lock even with a minute of rounding.
+  - quiet: true
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+  - advance: 0.5
+  - auto-stop: ""
+
+  - expect:
+      answers:
+        ssn: null
+      withheld: [ssn]

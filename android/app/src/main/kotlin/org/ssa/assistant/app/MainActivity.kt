@@ -24,9 +24,14 @@ class MainActivity : ComponentActivity() {
     private val shell: ShellViewModel by viewModels()
 
     private val microphone: ActivityResultLauncher<String> = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val text = if (granted) "Microphone allowed. Press Talk to answer." else
-            "Without the microphone, you can answer by typing or tapping."
-        host.announce(text)
+        // A hands-free capture waiting on this dialog starts listening, or the
+        // turn says the microphone is unavailable; either way "Press Talk" would
+        // be wrong, so the announcement is only for a Talk press.
+        if (!shell.microphoneAnswered(granted)) {
+            val text = if (granted) "Microphone allowed. Press Talk to answer." else
+                "Without the microphone, you can answer by typing or tapping."
+            host.announce(text)
+        }
     }
 
     private val saver: ActivityResultLauncher<String> = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->

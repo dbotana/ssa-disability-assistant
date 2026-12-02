@@ -5724,6 +5724,108 @@ plan's phone block on the Revision 1 code. The full commands and outputs are in 
 - **Cleanup.** The test APK is uninstalled, and the app's data cleared with `pm clear`. The app
   stays installed.
 
+**Automatic listening (2026-12-01): hands-free on both phones.** The owner's feature from TODO.md
+("Future feature: automatic listening for every question") and the brief-background bug, done JS
+first.
+
+- **Reference (`src/turn.js`).** `MAX_CAPTURE_MS` 30000 replaces `DIGIT_MAX_CAPTURE_MS` 60000, and
+  `HANDSFREE_SILENCE_MS` 1200 joins `DIGIT_SILENCE_MS` 3000. `captureKind` records whether the
+  open capture is hands-free or Talk; `speaking` counts utterances so `queueListen` waits for the
+  prompt; `cancelListening()` replaces every ad-hoc `cancelRecording()`. Starting to speak cancels
+  a hands-free capture only. `onTypingStarted`/`onTypingEnded` are the typing block, `submitTyped`
+  clears it and drops a capture, and a hands-free open failure says "microphone unavailable"
+  before `disableVoice()`. `onForeground` resumes listening after a brief absence and on Review.
+  `src/main.js` wires the answer field's `input` and empty-field `blur`.
+- **Scenarios.** `handsfree-typed-interruption.yaml`, `handsfree-brief-background.yaml`,
+  `handsfree-digit-window.yaml` and `handsfree-idle-lock.yaml` (typed interruption, short and long
+  background, a slow digit speaker and the 30 s cap, and an empty room letting the idle lock fire).
+  `tools/turn-runner.mjs` gained `auto-stop`, `typing`, `typing-end`, `wait`, and the
+  `recording`/`capture` expectations. Pinned in `android/core/turn-scenarios.SHA256SUMS`;
+  `turn.json` and `appstate.json` regenerated with four new entries, every existing entry
+  unchanged.
+- **`core`.** `CaptureOptions(autoStop, silenceMs, maxMs, onAutoStop)` replaces `Json.Obj` in
+  `AudioPort.startRecording`. `AutoStop.kt` is `watchLevels`' arm (0.045 RMS), silence and
+  `maxMs` hard stop plus `watchForAutoStop`, shared by both adapters. `TurnController` ports every
+  reference change; `AppController` forwards `onTypingStarted`/`onTypingEnded`.
+  `AutoStopTest` pins the default window, the digit window, a slow digit speaker, silence, the
+  hard stop and the watcher.
+- **Android.** `AndroidAudio` measures each chunk's RMS, caps a hands-free capture at `maxMs`,
+  runs the watcher, and waits for the microphone dialog's answer
+  (`ShellViewModel.askForMicrophone(wait)`, `microphoneAnswered`, `MainActivity`'s callback).
+  `SetupScreen` has the switch, on by default, and starts `mode = "handsfree"` for Start and
+  Resume; `InterviewScreen` sends a typing signal on every key and every focus gain (core ignores
+  repeats, and no local flag can drift from core's) and shows "Listening…" while a hands-free
+  capture is open.
+- **iOS.** `IosAudioPort` gets the same watcher and sample cap over `CaptureAdapter.level()`
+  (the latest buffer's RMS); `start()` returns false when the record permission is `.denied`, and
+  a Talk press that cannot open the microphone now says "microphone unavailable" instead of
+  failing silently.
+  The microphone usage text is now "The microphone lets you answer questions by voice. What you
+  say stays on this phone."; `gen-xcodeproj.py --check` says the project is current.
+- **Verification.**
+  - `for f in tests/*.js`: all pass except `tests/audio-manifest.js` (the known missing too_long
+    clip); `node tools/smoke.mjs` passes; `node tests/turn-scenarios.js` → `all passed`
+    (25 files).
+  - `TZ=UTC node tools/golden/index.mjs` (exit 1 for that same clip, as at baseline) and
+    `node tools/export-schema.mjs`, run twice: only `turn.json` and `appstate.json` moved, each by
+    four new scenario entries and no deletions; `tools/schema.json` did not, so
+    `ios/App/SsaResources.SHA256SUMS` needed no re-pin. `check.mjs` stops at the generator's
+    exit 1 for the clip, not on freshness.
+  - `TZ=UTC ./gradlew :core:jvmTest` → BUILD SUCCESSFUL, 156 tests, 0 failed (AutoStopTest and
+    the 25-scenario golden tests included); `:core:compileCommonMainKotlinMetadata` →
+    BUILD SUCCESSFUL; `:core:iosSimulatorArm64Test` → BUILD SUCCESSFUL.
+  - `TZ=UTC ./gradlew :app:assembleDebug` → BUILD SUCCESSFUL; the permission and native audits
+    are clean.
+  - `:core-device:connectedDebugAndroidTest` on ssa35 → 156 tests, 0 failed.
+  - `:app:connectedDebugAndroidTest` on ssa35 → 8 tests, 0 failed. Its first run had failed only
+    `AppModelsTest.theSpokenVoiceIsOffline`, "no offline English voice on this device", the known
+    transient TTS-synth failure recorded in the 2026-11-30 run; run alone it printed `OK
+    (1 test)`, and the suite then passed 8/8 three times, the last after revision 1
+    (`HandsFreeUiTest` 61.1 s).
+  - iOS: `xcodebuild test -scheme CoreCrypto-Package` → `** TEST SUCCEEDED **`; from `ios/App/`,
+    `xcodebuild test -project SsaAssistant.xcodeproj` → `** TEST SUCCEEDED **`, both UI tests
+    passing; `node tests/ios-audit.js` passes.
+- **Revision 1 (review).** A silent hands-free capture no longer resets the idle lock: `sendAudio`
+  touches activity only after the `isEmptyTranscript` check, `onTalkDown` touches it itself, and
+  `handsfree-idle-lock.yaml` pins the lock firing after 16 silent minutes (it fails without the
+  fix). The Kotlin scenarios' YAML parser accepts a decimal `advance` (`0.5`). `InterviewScreen`
+  no longer keeps its own typing flag; `HandsFreeUiTest` pins focus → option tap → type cancelling
+  the capture. iOS Talk with a denied permission announces "microphone unavailable".
+- **Revision 2 (review).** Focusing the empty answer field and then answering with Talk, Yes, No,
+  an option, Back or Skip used to keep core's `typingHold` set, so hands-free silently stopped for
+  the rest of the interview (only Send and an option tap cleared it). `InterviewScreen` now has
+  `leaveEmptyField()` — clear focus when the field is empty — called first by every one of those
+  controls, which fires the existing focus-loss branch and `onTypingEnded()`; non-empty text keeps
+  the hold, as the web's `blur` handler does. `HandsFreeUiTest` pins the empty-field-then-Skip
+  case (it fails without the fix and passes with it). Re-run: the full Android suite 8/8
+  (`HandsFreeUiTest` 60.5 s), `:core:jvmTest` 156/0, `:core-device` 156/0,
+  `:ui:assembleSsaCoreDebugXCFramework`, the iOS app `xcodebuild test`
+  (`** TEST SUCCEEDED **`, both UI tests), `gen-xcodeproj.py --check`, the permission and native
+  audits and the iOS audit all pass. No JS, schema or golden file changed.
+  Two further open items are now recorded in TODO.md: the endless silent re-ask loop (an owner
+  decision), and a line each for typing during a transcript and the iOS audio-session
+  interruption stall.
+- **Review 3 and the Galaxy S22 (after the loop, 2026-12-01).** The loop's third review stopped at
+  its usage limit, so it was finished by hand. It found no problem in the staged code. On the
+  S22 (`R3CW50LGK6D`), all 8 app instrumentation tests passed through `am instrument`, with a
+  wake before each class (`HandsFreeUiTest` 56.1 s). Driven by hand: the hands-free wait for the
+  microphone dialog opened the capture once it was allowed. Unanswered captures ran exactly
+  30.1 s. A 2 s trip to Home reopened the microphone 0.5 s after the return, and an 8 s trip
+  re-read the question first. The phone also showed a port gap that predates this change and
+  that hands-free exposes: `BufferedStt` never ran `cleanTranscript()`, so a capture of room
+  tone answered with Whisper's "[ Pause ]". It now cleans and treats a tag-only transcript as
+  `empty`, as `src/localstt.js` does (`CaptureBufferTest`; `:core:jvmTest` 157/0,
+  `:core:iosSimulatorArm64Test` 138/0). A speech-to-silence capture on hardware is still unseen,
+  because playback from the Mac was too faint. Separately, the phones build `SessionStore`
+  with a clock in seconds, so saved sessions never expire there; that is recorded in TODO.md as
+  an owner decision.
+- **Not done.** The manual sections 1–4 interview with TalkBack/VoiceOver (no agent can do it),
+  including whether the screen reader reads the Talk button's new "Listening…" state text into
+  the open microphone; the Galaxy S22 was not attached during the loop (its block ran afterwards,
+  above); the phones' hands-free intro and a start earcon
+  are follow-ups, as are measuring `SPEECH_RMS`/`QUIET_PEAK` and the iOS undetermined-permission
+  capture (TODO.md).
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,
@@ -5900,7 +6002,10 @@ goldens and the shared UI:
   translation that differs only moves which English words are on version B);
 - the voice that reads free text back;
 - PDF bytes (structural parity, level L2 in the Android plan, is the target);
-- whether a visual preview exists, and the system dialogs for saving and sharing.
+- whether a visual preview exists, and the system dialogs for saving and sharing;
+- the Setup control for the listening mode: the phones have one switch, "Listen automatically
+  after each question", on by default; the web has the three-way mode group with `voice` as its
+  default (2026-12-01).
 
 ## Step 1: make `core` multiplatform
 
