@@ -36,6 +36,11 @@ export const MESSAGES = {
   // -- read-back --------------------------------------------------------------
   readback_heard: 'I heard {value}. Is that correct?',
   readback_typed: 'I have {value}. Is that correct? Type yes or no.',
+  readback_suggest: 'I heard {heard}. Did you mean {term}, {spelled}?',
+  readback_suggest_typed: 'I have {heard}. Did you mean {term}, {spelled}? Type yes or no.',
+  readback_kept_heard: 'I kept {value}. To fix it later, say change.',
+  readback_heard_spelled: 'I heard {value}. {word} is spelled {spelled}. Is that correct?',
+  readback_typed_spelled: 'I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.',
   accept_hint: 'Press the space bar to keep it, or N to answer again. '
     + 'You can also say yes or no.',
 

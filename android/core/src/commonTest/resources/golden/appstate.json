@@ -1361,6 +1361,302 @@
       }
     },
     {
+      "scenario": "a medical match is offered and accepted",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Adding a medication — Your medications",
+        "questionText": "Do you have another medication to add?",
+        "hintText": "",
+        "statusText": "Recorded: no",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "27% done",
+        "reviewIntro": "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "answers": {
+          "forms": "ssa",
+          "medications": [
+            {
+              "name": "Baclofen",
+              "reason": null,
+              "prescribed_by": null
+            }
+          ]
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "workers_comp",
+          "sectionTitle": "Workers' compensation",
+          "sectionNumber": 7,
+          "sectionCount": 20,
+          "answered": 17,
+          "remaining": 47,
+          "total": 64,
+          "percent": 27,
+          "rawPercent": 27,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "Do you have another medication to add?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: no",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Adding a medication — Your medications",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "27% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "a medical match is offered and refused",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Adding a medication — Your medications",
+        "questionText": "Do you have another medication to add?",
+        "hintText": "",
+        "statusText": "Recorded: no",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "27% done",
+        "reviewIntro": "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "answers": {
+          "forms": "ssa",
+          "medications": [
+            {
+              "name": "Back loafin",
+              "reason": null,
+              "prescribed_by": null
+            }
+          ]
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "workers_comp",
+          "sectionTitle": "Workers' compensation",
+          "sectionNumber": 7,
+          "sectionCount": 20,
+          "answered": 17,
+          "remaining": 47,
+          "total": 64,
+          "percent": 27,
+          "rawPercent": 27,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "Do you have another medication to add?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: no",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Adding a medication — Your medications",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "27% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "a medical word with no match is read back spelled",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Adding a medication — Your medications",
+        "questionText": "I heard no. Is that correct?",
+        "hintText": "Press the space bar to keep it, or N to answer again. You can also say yes or no.",
+        "statusText": "You said: no I do not",
+        "readbackOpen": true,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "25% done",
+        "reviewIntro": "",
+        "answers": {
+          "medications": [
+            {
+              "name": "Zorblax",
+              "reason": null,
+              "prescribed_by": null
+            }
+          ]
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "medications",
+          "sectionTitle": "Your medications",
+          "sectionNumber": null,
+          "sectionCount": null,
+          "answered": 16,
+          "remaining": 48,
+          "total": 64,
+          "percent": 25,
+          "rawPercent": 25,
+          "secondsRemaining": null
+        },
+        "missing": "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both? | What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": true,
+          "no": true,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "I heard no. Is that correct?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "Press the space bar to keep it, or N to answer again. You can also say yes or no.",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "You said: no I do not",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Adding a medication — Your medications",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "25% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
       "scenario": "mixed channels",
       "uiState": {
         "panel": "interview",

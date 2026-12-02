@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { LANGUAGES } from '../src/i18n/languages.js';
-import { PIPELINE_OPTIONS, asrOptions, readWav, loadIsFiller, keptValue } from './stt-common.mjs';
+import { PIPELINE_OPTIONS, asrOptions, readWav, loadIsFiller, keptValue, matchedValue } from './stt-common.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(ROOT, 'tests', 'fixtures', 'speech');
@@ -78,6 +78,12 @@ console.log(`${MODEL} (${LANG}): loaded in ${Math.round(performance.now() - t0)}
 
 let pass = 0;
 const times = [];
+let medicalClips = 0;
+let medicalKept = 0;
+let medicalMatched = 0;
+// What reaches the form: the value as heard, or, on a medical clip, the value
+// after the offer the user says yes to. The exit code follows this.
+let reachesForm = 0;
 for (const file of files) {
   const name = file.replace(/\.wav$/, '');
   const want = expected[name];
@@ -94,12 +100,32 @@ for (const file of files) {
   if (ok) pass++;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name.padEnd(14)} ${String(Math.round(ms)).padStart(5)} ms  `
     + `heard ${JSON.stringify(heard)} -> ${JSON.stringify(got)}${ok ? '' : `, wanted ${JSON.stringify(want.value)}`}`);
+
+  // The medical clips are measured twice: what the transcript alone keeps, and
+  // what it keeps after the dictionary offer a user says yes to.
+  if (want.medical) {
+    const matched = matchedValue({ value: got, medical: want.medical });
+    medicalClips++;
+    if (ok) medicalKept++;
+    const right = matched.value === want.value;
+    if (right) medicalMatched++;
+    if (right) reachesForm++;
+    console.log(`  MED ${name.padEnd(28)} kept ${JSON.stringify(got)}; offered `
+      + `${JSON.stringify(matched.offered)}; with match ${JSON.stringify(matched.value)}`
+      + `${right ? '' : ` (wanted ${JSON.stringify(want.value)})`}`);
+  } else if (ok) {
+    reachesForm++;
+  }
 }
 
 times.sort((a, b) => a - b);
 const median = times[Math.floor(times.length / 2)] ?? 0;
 console.log(`\n${pass}/${times.length} kept the right value. Median ${Math.round(median)} ms per clip.`);
+if (medicalClips) {
+  console.log(`${medicalKept}/${medicalClips} medical clips kept as heard`);
+  console.log(`${medicalMatched}/${medicalClips} medical clips right after matching (offer accepted)`);
+}
 // Disposed before exiting: onnxruntime-node aborts on a mutex if its threads
 // are still alive when the process tears down.
 await asr.dispose();
-process.exitCode = pass === times.length ? 0 : 1;
+process.exitCode = reachesForm === times.length ? 0 : 1;

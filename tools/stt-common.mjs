@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { cleanTranscript } from '../src/localstt.js';
 import { parseLocal } from '../src/parse.js';
 import { normalize } from '../src/validate.js';
+import { matchMedical, applyMatch } from '../src/medical.js';
 
 /** The options both tools load the ASR pipeline with. */
 export const PIPELINE_OPTIONS = Object.freeze({ dtype: 'q8' });
@@ -57,4 +58,15 @@ export function keptValue({ name, type, text, lang, isFiller, now }) {
   const result = local ? normalize(local, question) : null;
   const value = result && !result.needsClarification ? result.value : null;
   return { heard, value };
+}
+
+/**
+ * The value after the dictionary offer, for a user who says yes to every
+ * offer. Leaves `keptValue` byte-identical: tools/golden/models.mjs records its
+ * output. `medical` is the question's kind, or absent.
+ */
+export function matchedValue({ value, medical }) {
+  if (!medical || typeof value !== 'string') return { offered: null, value };
+  const m = matchMedical(value, { kind: medical });
+  return { offered: m?.term ?? null, value: m ? applyMatch(value, m) : value };
 }

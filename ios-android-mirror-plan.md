@@ -5826,6 +5826,93 @@ first.
   are follow-ups, as are measuring `SPEECH_RMS`/`QUIET_PEAK` and the iOS undetermined-permission
   capture (TODO.md).
 
+### Medical terms and medicine names, items 1, 2 and 5 (2026-12-02): the dictionary offer
+
+Run record: `agent-loop-runs/2026-12-01-2218-implement-the-medical-dictionary-from-todo/`. Its
+implement step stopped four times (three on opencode usage limits, the fourth on a timeout during
+the S22 runs). Claude finished it directly afterwards, outside agent-loop. That pass reviewed the
+earlier work, fixed the matcher (below), regenerated everything and re-ran every check.
+
+**What changed.** JS first, then the port. The shells needed no change.
+
+- **Dictionary.** `data/medical/terms.tsv`: 287 terms, hand-written generic names, conditions and
+  allergens, with no third-party list. It is pinned in `data/medical/SHA256SUMS` (checked by
+  `tests/vendor-integrity.js`) and generated into `src/medical-terms.js` by
+  `tools/build-medical-terms.mjs`. It reaches Kotlin as `medicalTerms` in `tools/schema.json`, so
+  there is no new resource, staging step or pin. Only the `schema.json` line of
+  `ios/App/SsaResources.SHA256SUMS` was re-pinned.
+- **Matcher.** `src/medical.js` ↔ `core/.../Medical.kt`: a six-character sound key plus
+  Levenshtein, over runs of one to four words. `src/schema.js` tags seven text questions
+  `medical: drug | condition | allergy`. The tag reaches `Question.medical` through
+  `questionFromSchema`, and `currentView()` records it in both goldens.
+- **Turn.** `src/turn.js` ↔ `TurnController.kt`: a match opens an offer read-back even with
+  confirm-each-answer off and on typed answers. Yes commits the dictionary spelling. No keeps the
+  value and says how to change it. Without a match, the ordinary read-back spells the kept word.
+  `Pending` carries the proposal. Five new messages; the French and Lingala ones come through
+  `tools/schema.json`.
+- **Fixes made in the finishing pass,** each pinned in `tests/medical.js` and `medmatch.json`:
+  a known name split in the wrong place ("Gaba pentin") had been treated as already right, so
+  nothing was offered and the split spelling was kept. It is now offered. One right word no
+  longer blocks an offer for the rest of a list ("penicilin and peanuts"). The allergy scope no
+  longer includes conditions ("Smoke" was offered as "stroke"). A plural or singular of a term
+  counts as right ("Migraines"). `codeine` is now a drug, so the medication question finds it.
+  An offer spells every word of a multi-word term. Doses, "I don't know" and "allergic" are never
+  the spelled word. Words are tokenized as `[\p{L}\p{M}']+`, so an accented letter stays inside its
+  word; the iOS simulator run confirms the offsets match. `turn-scenarios.SHA256SUMS` keeps its
+  order, with the three new lines appended.
+- **Parity** is held by `medmatch.json` (25 sound keys, 77 cases, with offsets),
+  the three shared scenarios in `turn.json`, `walks.json`/`appstate.json` (the `medical` field),
+  and the strings in `tools/schema.json`.
+- **Eval set.** Eight `say` clips (Samantha and Daniel) for baclofen, gabapentin, levetiracetam
+  and methylphenidate. whisper-base.en: **3/8 kept as heard, 8/8 right after the offer is
+  accepted** (`node tools/stt-eval.mjs`). `whisper.json` was regenerated; `WhisperModelTest`
+  checks the transcript against the golden and the post-offer value against `expected.json`.
+  `stt-eval` now exits 0 when every clip's value reaches the form, counting a medical clip after
+  its offer.
+
+**Commands and results** (each on its own, from the directory shown):
+
+```sh
+# repository root
+node tools/build-medical-terms.mjs --check   # medical terms fresh (287 terms)
+for f in tests/*.js; do node "$f"; done      # 28 of 29 pass; tests/audio-manifest.js fails only on
+                                             # the known too_long clip ("That was too long for me to catch …")
+node tools/smoke.mjs                         # Smoke test passed.
+TZ=UTC node tools/golden/index.mjs           # exit 1 only for the same missing too_long clip; all goldens written
+node tools/export-schema.mjs                 # run twice with the line above: the second pass changed no byte
+DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs
+#   exit 1: it stops at its first step, because index.mjs exits 1 for the too_long clip; it would
+#   also fail on the uncommitted goldens (appstate, i18n, speech, turn, walks, new medmatch.json,
+#   tools/schema.json) until they are committed
+node tools/golden/models.mjs --check         # whisper golden fresh (2303129 bytes); 12/17 kept the expected.json value
+node tools/stt-eval.mjs                      # 12/17 kept the right value; 3/8 medical as heard; 8/8 after matching; exit 0
+python3 ios/tools/gen-xcodeproj.py --check   # xcodeproj up to date
+shasum -a 256 tools/schema.json …            # matches ios/App/SsaResources.SHA256SUMS (schema.json re-pinned)
+# android/ (Gradle outside the command sandbox: it cannot lock ~/.gradle inside it)
+TZ=UTC ./gradlew :core:jvmTest               # 160 tests, 0 failures (MedicalGoldenTest 3, TurnGoldenTest, WalksGoldenTest)
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata   # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test   # 141 tests, 0 failures
+TZ=UTC ./gradlew :models:jvmTest             # 74 tests, 0 failures (WhisperModelTest with the 8 new clips)
+TZ=UTC ./gradlew :app:assembleDebug          # BUILD SUCCESSFUL
+./tools/audit-permissions.sh app/build/outputs/apk/debug/app-debug.apk $(find app/build/intermediates/merged_manifest -name AndroidManifest.xml)
+#   permission audit clean (4 artifacts)
+./tools/audit-native.sh app/build/outputs/apk/debug/app-debug.apk   # native audit clean (6 libraries in 1 APKs)
+./gradlew :ui:assembleSsaCoreDebugXCFramework   # BUILD SUCCESSFUL
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest   # 160 tests on ssa35, 0 failed
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   BUILD FAILED in 7m 56s, not a verdict on this change: 6 of 8 ran, then the emulator process
+#   exited by itself ("Saving snapshot 'default_boot'", then "device 'emulator-5554' not found").
+#   AppModelsTest.theSpokenVoiceIsOffline failed first ("no offline English voice on this
+#   device", the known first-boot TTS failure above). ResumeAfterRelaunchUiTest.a1 failed with
+#   "device offline" as the emulator went down. The other four that ran passed.
+```
+
+**Not run** (the owner stopped the session here): the ssa35 app suite on a stable emulator; the
+Galaxy S22 instrument runs (it was attached; step 06 of the agent-loop run ran them, but on the
+code before the finishing pass's fixes); the iOS app tests (`xcodebuild test` in `ios/App/`; the
+XCFramework was rebuilt); `node tests/ios-audit.js` after that build; and the TalkBack/VoiceOver
+check of the offer read-back.
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,

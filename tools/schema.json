@@ -796,6 +796,7 @@
               "prompt": "What is the name of this condition?",
               "type": "text",
               "required": true,
+              "medical": "condition",
               "hint": "If you have cancer, please include the stage and type."
             }
           ]
@@ -814,7 +815,8 @@
               "id": "name",
               "prompt": "What is the diagnosis?",
               "type": "text",
-              "required": true
+              "required": true,
+              "medical": "condition"
             }
           ]
         },
@@ -840,17 +842,20 @@
         {
           "id": "medication_allergies",
           "prompt": "Do you have any medication allergies? Tell me what they are, or say none.",
-          "type": "text"
+          "type": "text",
+          "medical": "allergy"
         },
         {
           "id": "food_allergies",
           "prompt": "Any food allergies? Tell me what they are, or say none.",
-          "type": "text"
+          "type": "text",
+          "medical": "allergy"
         },
         {
           "id": "environmental_allergies",
           "prompt": "Any environmental allergies, such as pollen, dust, or animals? Tell me what they are, or say none.",
-          "type": "text"
+          "type": "text",
+          "medical": "allergy"
         },
         {
           "id": "dietary_restrictions",
@@ -902,7 +907,8 @@
               "id": "name",
               "prompt": "What is the confirmed diagnosis?",
               "type": "text",
-              "required": true
+              "required": true,
+              "medical": "condition"
             }
           ]
         }
@@ -1015,6 +1021,7 @@
               "prompt": "What is the name of this medication?",
               "type": "text",
               "verbatim": "name",
+              "medical": "drug",
               "required": true
             },
             {
@@ -4431,6 +4438,1156 @@
     "place",
     "identifier"
   ],
+  "medicalTerms": [
+    {
+      "term": "acebutolol",
+      "kind": "drug"
+    },
+    {
+      "term": "acetaminophen",
+      "kind": "drug"
+    },
+    {
+      "term": "acetazolamide",
+      "kind": "drug"
+    },
+    {
+      "term": "acid reflux",
+      "kind": "condition"
+    },
+    {
+      "term": "acyclovir",
+      "kind": "drug"
+    },
+    {
+      "term": "adhd",
+      "kind": "condition"
+    },
+    {
+      "term": "albuterol",
+      "kind": "drug"
+    },
+    {
+      "term": "alcohol use disorder",
+      "kind": "condition"
+    },
+    {
+      "term": "allopurinol",
+      "kind": "drug"
+    },
+    {
+      "term": "alprazolam",
+      "kind": "drug"
+    },
+    {
+      "term": "alzheimer disease",
+      "kind": "condition"
+    },
+    {
+      "term": "amantadine",
+      "kind": "drug"
+    },
+    {
+      "term": "amitriptyline",
+      "kind": "drug"
+    },
+    {
+      "term": "amlodipine",
+      "kind": "drug"
+    },
+    {
+      "term": "amoxicillin",
+      "kind": "drug"
+    },
+    {
+      "term": "amphetamine",
+      "kind": "drug"
+    },
+    {
+      "term": "anemia",
+      "kind": "condition"
+    },
+    {
+      "term": "anxiety",
+      "kind": "condition"
+    },
+    {
+      "term": "apixaban",
+      "kind": "drug"
+    },
+    {
+      "term": "aripiprazole",
+      "kind": "drug"
+    },
+    {
+      "term": "arthritis",
+      "kind": "condition"
+    },
+    {
+      "term": "aspirin",
+      "kind": "drug"
+    },
+    {
+      "term": "asthma",
+      "kind": "condition"
+    },
+    {
+      "term": "atenolol",
+      "kind": "drug"
+    },
+    {
+      "term": "atomoxetine",
+      "kind": "drug"
+    },
+    {
+      "term": "atorvastatin",
+      "kind": "drug"
+    },
+    {
+      "term": "attention deficit hyperactivity disorder",
+      "kind": "condition"
+    },
+    {
+      "term": "autism",
+      "kind": "condition"
+    },
+    {
+      "term": "autism spectrum disorder",
+      "kind": "condition"
+    },
+    {
+      "term": "azithromycin",
+      "kind": "drug"
+    },
+    {
+      "term": "baclofen",
+      "kind": "drug"
+    },
+    {
+      "term": "bee stings",
+      "kind": "allergy"
+    },
+    {
+      "term": "benazepril",
+      "kind": "drug"
+    },
+    {
+      "term": "benign prostatic hyperplasia",
+      "kind": "condition"
+    },
+    {
+      "term": "betamethasone",
+      "kind": "drug"
+    },
+    {
+      "term": "bipolar disorder",
+      "kind": "condition"
+    },
+    {
+      "term": "bisoprolol",
+      "kind": "drug"
+    },
+    {
+      "term": "blindness",
+      "kind": "condition"
+    },
+    {
+      "term": "brivaracetam",
+      "kind": "drug"
+    },
+    {
+      "term": "bumetanide",
+      "kind": "drug"
+    },
+    {
+      "term": "bupropion",
+      "kind": "drug"
+    },
+    {
+      "term": "buspirone",
+      "kind": "drug"
+    },
+    {
+      "term": "cancer",
+      "kind": "condition"
+    },
+    {
+      "term": "captopril",
+      "kind": "drug"
+    },
+    {
+      "term": "carbamazepine",
+      "kind": "drug"
+    },
+    {
+      "term": "carpal tunnel syndrome",
+      "kind": "condition"
+    },
+    {
+      "term": "carvedilol",
+      "kind": "drug"
+    },
+    {
+      "term": "casein",
+      "kind": "allergy"
+    },
+    {
+      "term": "cefdinir",
+      "kind": "drug"
+    },
+    {
+      "term": "cefuroxime",
+      "kind": "drug"
+    },
+    {
+      "term": "celecoxib",
+      "kind": "drug"
+    },
+    {
+      "term": "cephalexin",
+      "kind": "drug"
+    },
+    {
+      "term": "cerebral palsy",
+      "kind": "condition"
+    },
+    {
+      "term": "cetirizine",
+      "kind": "drug"
+    },
+    {
+      "term": "chlorpromazine",
+      "kind": "drug"
+    },
+    {
+      "term": "chronic kidney disease",
+      "kind": "condition"
+    },
+    {
+      "term": "chronic obstructive pulmonary disease",
+      "kind": "condition"
+    },
+    {
+      "term": "cirrhosis",
+      "kind": "condition"
+    },
+    {
+      "term": "citalopram",
+      "kind": "drug"
+    },
+    {
+      "term": "clarithromycin",
+      "kind": "drug"
+    },
+    {
+      "term": "clonazepam",
+      "kind": "drug"
+    },
+    {
+      "term": "clonidine",
+      "kind": "drug"
+    },
+    {
+      "term": "clopidogrel",
+      "kind": "drug"
+    },
+    {
+      "term": "clozapine",
+      "kind": "drug"
+    },
+    {
+      "term": "cockroaches",
+      "kind": "allergy"
+    },
+    {
+      "term": "codeine",
+      "kind": "drug"
+    },
+    {
+      "term": "colchicine",
+      "kind": "drug"
+    },
+    {
+      "term": "corn",
+      "kind": "allergy"
+    },
+    {
+      "term": "cyclobenzaprine",
+      "kind": "drug"
+    },
+    {
+      "term": "dantrolene",
+      "kind": "drug"
+    },
+    {
+      "term": "dapagliflozin",
+      "kind": "drug"
+    },
+    {
+      "term": "depression",
+      "kind": "condition"
+    },
+    {
+      "term": "desvenlafaxine",
+      "kind": "drug"
+    },
+    {
+      "term": "dexamethasone",
+      "kind": "drug"
+    },
+    {
+      "term": "diabetes",
+      "kind": "condition"
+    },
+    {
+      "term": "diabetic neuropathy",
+      "kind": "condition"
+    },
+    {
+      "term": "diazepam",
+      "kind": "drug"
+    },
+    {
+      "term": "diclofenac",
+      "kind": "drug"
+    },
+    {
+      "term": "dicyclomine",
+      "kind": "drug"
+    },
+    {
+      "term": "digoxin",
+      "kind": "drug"
+    },
+    {
+      "term": "diltiazem",
+      "kind": "drug"
+    },
+    {
+      "term": "diphenhydramine",
+      "kind": "drug"
+    },
+    {
+      "term": "divalproex",
+      "kind": "drug"
+    },
+    {
+      "term": "donepezil",
+      "kind": "drug"
+    },
+    {
+      "term": "down syndrome",
+      "kind": "condition"
+    },
+    {
+      "term": "dulaglutide",
+      "kind": "drug"
+    },
+    {
+      "term": "duloxetine",
+      "kind": "drug"
+    },
+    {
+      "term": "dust mites",
+      "kind": "allergy"
+    },
+    {
+      "term": "dyslexia",
+      "kind": "condition"
+    },
+    {
+      "term": "eggs",
+      "kind": "allergy"
+    },
+    {
+      "term": "empagliflozin",
+      "kind": "drug"
+    },
+    {
+      "term": "enalapril",
+      "kind": "drug"
+    },
+    {
+      "term": "enoxaparin",
+      "kind": "drug"
+    },
+    {
+      "term": "epilepsy",
+      "kind": "condition"
+    },
+    {
+      "term": "escitalopram",
+      "kind": "drug"
+    },
+    {
+      "term": "estradiol",
+      "kind": "drug"
+    },
+    {
+      "term": "ethosuximide",
+      "kind": "drug"
+    },
+    {
+      "term": "famotidine",
+      "kind": "drug"
+    },
+    {
+      "term": "felbamate",
+      "kind": "drug"
+    },
+    {
+      "term": "fenofibrate",
+      "kind": "drug"
+    },
+    {
+      "term": "fentanyl",
+      "kind": "drug"
+    },
+    {
+      "term": "fibromyalgia",
+      "kind": "condition"
+    },
+    {
+      "term": "finasteride",
+      "kind": "drug"
+    },
+    {
+      "term": "fish",
+      "kind": "allergy"
+    },
+    {
+      "term": "flecainide",
+      "kind": "drug"
+    },
+    {
+      "term": "fluconazole",
+      "kind": "drug"
+    },
+    {
+      "term": "fluoxetine",
+      "kind": "drug"
+    },
+    {
+      "term": "fluticasone",
+      "kind": "drug"
+    },
+    {
+      "term": "folic acid",
+      "kind": "drug"
+    },
+    {
+      "term": "fragile x syndrome",
+      "kind": "condition"
+    },
+    {
+      "term": "furosemide",
+      "kind": "drug"
+    },
+    {
+      "term": "gabapentin",
+      "kind": "drug"
+    },
+    {
+      "term": "galantamine",
+      "kind": "drug"
+    },
+    {
+      "term": "glaucoma",
+      "kind": "condition"
+    },
+    {
+      "term": "glimepiride",
+      "kind": "drug"
+    },
+    {
+      "term": "glipizide",
+      "kind": "drug"
+    },
+    {
+      "term": "gluten",
+      "kind": "allergy"
+    },
+    {
+      "term": "glyburide",
+      "kind": "drug"
+    },
+    {
+      "term": "gout",
+      "kind": "condition"
+    },
+    {
+      "term": "guanfacine",
+      "kind": "drug"
+    },
+    {
+      "term": "haloperidol",
+      "kind": "drug"
+    },
+    {
+      "term": "hearing loss",
+      "kind": "condition"
+    },
+    {
+      "term": "heart failure",
+      "kind": "condition"
+    },
+    {
+      "term": "hemiplegia",
+      "kind": "condition"
+    },
+    {
+      "term": "hepatitis",
+      "kind": "condition"
+    },
+    {
+      "term": "hiv",
+      "kind": "condition"
+    },
+    {
+      "term": "huntington disease",
+      "kind": "condition"
+    },
+    {
+      "term": "hydrocephalus",
+      "kind": "condition"
+    },
+    {
+      "term": "hydrochlorothiazide",
+      "kind": "drug"
+    },
+    {
+      "term": "hydrocodone",
+      "kind": "drug"
+    },
+    {
+      "term": "hydroxychloroquine",
+      "kind": "drug"
+    },
+    {
+      "term": "hydroxyzine",
+      "kind": "drug"
+    },
+    {
+      "term": "hypertension",
+      "kind": "condition"
+    },
+    {
+      "term": "hypothyroidism",
+      "kind": "condition"
+    },
+    {
+      "term": "ibuprofen",
+      "kind": "drug"
+    },
+    {
+      "term": "indomethacin",
+      "kind": "drug"
+    },
+    {
+      "term": "insulin",
+      "kind": "drug"
+    },
+    {
+      "term": "intellectual disability",
+      "kind": "condition"
+    },
+    {
+      "term": "ipratropium",
+      "kind": "drug"
+    },
+    {
+      "term": "irbesartan",
+      "kind": "drug"
+    },
+    {
+      "term": "irritable bowel syndrome",
+      "kind": "condition"
+    },
+    {
+      "term": "isosorbide",
+      "kind": "drug"
+    },
+    {
+      "term": "ketamine",
+      "kind": "drug"
+    },
+    {
+      "term": "ketoconazole",
+      "kind": "drug"
+    },
+    {
+      "term": "labetalol",
+      "kind": "drug"
+    },
+    {
+      "term": "lactose",
+      "kind": "allergy"
+    },
+    {
+      "term": "lactulose",
+      "kind": "drug"
+    },
+    {
+      "term": "lamotrigine",
+      "kind": "drug"
+    },
+    {
+      "term": "lansoprazole",
+      "kind": "drug"
+    },
+    {
+      "term": "latanoprost",
+      "kind": "drug"
+    },
+    {
+      "term": "latex",
+      "kind": "allergy"
+    },
+    {
+      "term": "leflunomide",
+      "kind": "drug"
+    },
+    {
+      "term": "leukemia",
+      "kind": "condition"
+    },
+    {
+      "term": "levetiracetam",
+      "kind": "drug"
+    },
+    {
+      "term": "levodopa",
+      "kind": "drug"
+    },
+    {
+      "term": "levothyroxine",
+      "kind": "drug"
+    },
+    {
+      "term": "lidocaine",
+      "kind": "drug"
+    },
+    {
+      "term": "lisinopril",
+      "kind": "drug"
+    },
+    {
+      "term": "lithium",
+      "kind": "drug"
+    },
+    {
+      "term": "loperamide",
+      "kind": "drug"
+    },
+    {
+      "term": "loratadine",
+      "kind": "drug"
+    },
+    {
+      "term": "lorazepam",
+      "kind": "drug"
+    },
+    {
+      "term": "losartan",
+      "kind": "drug"
+    },
+    {
+      "term": "lovastatin",
+      "kind": "drug"
+    },
+    {
+      "term": "low vision",
+      "kind": "condition"
+    },
+    {
+      "term": "lupus",
+      "kind": "condition"
+    },
+    {
+      "term": "macular degeneration",
+      "kind": "condition"
+    },
+    {
+      "term": "meloxicam",
+      "kind": "drug"
+    },
+    {
+      "term": "memantine",
+      "kind": "drug"
+    },
+    {
+      "term": "metformin",
+      "kind": "drug"
+    },
+    {
+      "term": "methadone",
+      "kind": "drug"
+    },
+    {
+      "term": "methotrexate",
+      "kind": "drug"
+    },
+    {
+      "term": "methylphenidate",
+      "kind": "drug"
+    },
+    {
+      "term": "methylprednisolone",
+      "kind": "drug"
+    },
+    {
+      "term": "metoclopramide",
+      "kind": "drug"
+    },
+    {
+      "term": "metoprolol",
+      "kind": "drug"
+    },
+    {
+      "term": "metronidazole",
+      "kind": "drug"
+    },
+    {
+      "term": "midazolam",
+      "kind": "drug"
+    },
+    {
+      "term": "migraine",
+      "kind": "condition"
+    },
+    {
+      "term": "milk",
+      "kind": "allergy"
+    },
+    {
+      "term": "minocycline",
+      "kind": "drug"
+    },
+    {
+      "term": "mirtazapine",
+      "kind": "drug"
+    },
+    {
+      "term": "mold",
+      "kind": "allergy"
+    },
+    {
+      "term": "mometasone",
+      "kind": "drug"
+    },
+    {
+      "term": "montelukast",
+      "kind": "drug"
+    },
+    {
+      "term": "morphine",
+      "kind": "drug"
+    },
+    {
+      "term": "multiple sclerosis",
+      "kind": "condition"
+    },
+    {
+      "term": "muscular dystrophy",
+      "kind": "condition"
+    },
+    {
+      "term": "naltrexone",
+      "kind": "drug"
+    },
+    {
+      "term": "naproxen",
+      "kind": "drug"
+    },
+    {
+      "term": "neuropathy",
+      "kind": "condition"
+    },
+    {
+      "term": "nickel",
+      "kind": "allergy"
+    },
+    {
+      "term": "nifedipine",
+      "kind": "drug"
+    },
+    {
+      "term": "nitrofurantoin",
+      "kind": "drug"
+    },
+    {
+      "term": "nitroglycerin",
+      "kind": "drug"
+    },
+    {
+      "term": "nortriptyline",
+      "kind": "drug"
+    },
+    {
+      "term": "nystatin",
+      "kind": "drug"
+    },
+    {
+      "term": "olanzapine",
+      "kind": "drug"
+    },
+    {
+      "term": "omeprazole",
+      "kind": "drug"
+    },
+    {
+      "term": "ondansetron",
+      "kind": "drug"
+    },
+    {
+      "term": "osteoarthritis",
+      "kind": "condition"
+    },
+    {
+      "term": "osteoporosis",
+      "kind": "condition"
+    },
+    {
+      "term": "oxcarbazepine",
+      "kind": "drug"
+    },
+    {
+      "term": "oxybutynin",
+      "kind": "drug"
+    },
+    {
+      "term": "oxycodone",
+      "kind": "drug"
+    },
+    {
+      "term": "pantoprazole",
+      "kind": "drug"
+    },
+    {
+      "term": "paraplegia",
+      "kind": "condition"
+    },
+    {
+      "term": "parkinson disease",
+      "kind": "condition"
+    },
+    {
+      "term": "paroxetine",
+      "kind": "drug"
+    },
+    {
+      "term": "peanuts",
+      "kind": "allergy"
+    },
+    {
+      "term": "penicillin",
+      "kind": "drug"
+    },
+    {
+      "term": "peripheral neuropathy",
+      "kind": "condition"
+    },
+    {
+      "term": "perphenazine",
+      "kind": "drug"
+    },
+    {
+      "term": "pet dander",
+      "kind": "allergy"
+    },
+    {
+      "term": "phenobarbital",
+      "kind": "drug"
+    },
+    {
+      "term": "phenytoin",
+      "kind": "drug"
+    },
+    {
+      "term": "pollen",
+      "kind": "allergy"
+    },
+    {
+      "term": "post traumatic stress disorder",
+      "kind": "condition"
+    },
+    {
+      "term": "prazosin",
+      "kind": "drug"
+    },
+    {
+      "term": "prednisone",
+      "kind": "drug"
+    },
+    {
+      "term": "pregabalin",
+      "kind": "drug"
+    },
+    {
+      "term": "primidone",
+      "kind": "drug"
+    },
+    {
+      "term": "prochlorperazine",
+      "kind": "drug"
+    },
+    {
+      "term": "promethazine",
+      "kind": "drug"
+    },
+    {
+      "term": "propranolol",
+      "kind": "drug"
+    },
+    {
+      "term": "psoriasis",
+      "kind": "condition"
+    },
+    {
+      "term": "quadriplegia",
+      "kind": "condition"
+    },
+    {
+      "term": "quetiapine",
+      "kind": "drug"
+    },
+    {
+      "term": "ragweed",
+      "kind": "allergy"
+    },
+    {
+      "term": "ramipril",
+      "kind": "drug"
+    },
+    {
+      "term": "ranitidine",
+      "kind": "drug"
+    },
+    {
+      "term": "retinitis pigmentosa",
+      "kind": "condition"
+    },
+    {
+      "term": "rheumatoid arthritis",
+      "kind": "condition"
+    },
+    {
+      "term": "risperidone",
+      "kind": "drug"
+    },
+    {
+      "term": "rivaroxaban",
+      "kind": "drug"
+    },
+    {
+      "term": "rosuvastatin",
+      "kind": "drug"
+    },
+    {
+      "term": "rufinamide",
+      "kind": "drug"
+    },
+    {
+      "term": "schizophrenia",
+      "kind": "condition"
+    },
+    {
+      "term": "scoliosis",
+      "kind": "condition"
+    },
+    {
+      "term": "seizure disorder",
+      "kind": "condition"
+    },
+    {
+      "term": "sertraline",
+      "kind": "drug"
+    },
+    {
+      "term": "sesame",
+      "kind": "allergy"
+    },
+    {
+      "term": "shellfish",
+      "kind": "allergy"
+    },
+    {
+      "term": "sildenafil",
+      "kind": "drug"
+    },
+    {
+      "term": "simvastatin",
+      "kind": "drug"
+    },
+    {
+      "term": "sleep apnea",
+      "kind": "condition"
+    },
+    {
+      "term": "sotalol",
+      "kind": "drug"
+    },
+    {
+      "term": "soy",
+      "kind": "allergy"
+    },
+    {
+      "term": "spina bifida",
+      "kind": "condition"
+    },
+    {
+      "term": "spinal cord injury",
+      "kind": "condition"
+    },
+    {
+      "term": "spironolactone",
+      "kind": "drug"
+    },
+    {
+      "term": "stroke",
+      "kind": "condition"
+    },
+    {
+      "term": "sucralfate",
+      "kind": "drug"
+    },
+    {
+      "term": "sulfa",
+      "kind": "allergy"
+    },
+    {
+      "term": "sulfamethoxazole",
+      "kind": "drug"
+    },
+    {
+      "term": "sumatriptan",
+      "kind": "drug"
+    },
+    {
+      "term": "tadalafil",
+      "kind": "drug"
+    },
+    {
+      "term": "tamoxifen",
+      "kind": "drug"
+    },
+    {
+      "term": "tamsulosin",
+      "kind": "drug"
+    },
+    {
+      "term": "temazepam",
+      "kind": "drug"
+    },
+    {
+      "term": "terazosin",
+      "kind": "drug"
+    },
+    {
+      "term": "tetracycline",
+      "kind": "drug"
+    },
+    {
+      "term": "tiagabine",
+      "kind": "drug"
+    },
+    {
+      "term": "timolol",
+      "kind": "drug"
+    },
+    {
+      "term": "tizanidine",
+      "kind": "drug"
+    },
+    {
+      "term": "topiramate",
+      "kind": "drug"
+    },
+    {
+      "term": "tramadol",
+      "kind": "drug"
+    },
+    {
+      "term": "traumatic brain injury",
+      "kind": "condition"
+    },
+    {
+      "term": "trazodone",
+      "kind": "drug"
+    },
+    {
+      "term": "tree nuts",
+      "kind": "allergy"
+    },
+    {
+      "term": "triamcinolone",
+      "kind": "drug"
+    },
+    {
+      "term": "trihexyphenidyl",
+      "kind": "drug"
+    },
+    {
+      "term": "tuberculosis",
+      "kind": "condition"
+    },
+    {
+      "term": "ulcerative colitis",
+      "kind": "condition"
+    },
+    {
+      "term": "valacyclovir",
+      "kind": "drug"
+    },
+    {
+      "term": "valproate",
+      "kind": "drug"
+    },
+    {
+      "term": "valsartan",
+      "kind": "drug"
+    },
+    {
+      "term": "vancomycin",
+      "kind": "drug"
+    },
+    {
+      "term": "venlafaxine",
+      "kind": "drug"
+    },
+    {
+      "term": "verapamil",
+      "kind": "drug"
+    },
+    {
+      "term": "vigabatrin",
+      "kind": "drug"
+    },
+    {
+      "term": "vision loss",
+      "kind": "condition"
+    },
+    {
+      "term": "warfarin",
+      "kind": "drug"
+    },
+    {
+      "term": "wheat",
+      "kind": "allergy"
+    },
+    {
+      "term": "williams syndrome",
+      "kind": "condition"
+    },
+    {
+      "term": "zolpidem",
+      "kind": "drug"
+    },
+    {
+      "term": "zonisamide",
+      "kind": "drug"
+    }
+  ],
   "correct": {
     "aliases": {
       "first_name": [
@@ -6079,6 +7236,11 @@
       "recorded": "Recorded: {value}",
       "readback_heard": "I heard {value}. Is that correct?",
       "readback_typed": "I have {value}. Is that correct? Type yes or no.",
+      "readback_suggest": "I heard {heard}. Did you mean {term}, {spelled}?",
+      "readback_suggest_typed": "I have {heard}. Did you mean {term}, {spelled}? Type yes or no.",
+      "readback_kept_heard": "I kept {value}. To fix it later, say change.",
+      "readback_heard_spelled": "I heard {value}. {word} is spelled {spelled}. Is that correct?",
+      "readback_typed_spelled": "I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.",
       "accept_hint": "Press the space bar to keep it, or N to answer again. You can also say yes or no.",
       "where_section": "You are in section {number} of {count}, {title}.",
       "where_start": "You are at the start, choosing which form to fill out.",
@@ -6591,8 +7753,13 @@
       "I did not get a complete email address. You can spell it out, or say skip.",
       "I did not get the full account number. You can say the digits one at a time.",
       "I did not hear anything. Please try again, or say skip.",
+      "I have {heard}. Did you mean {term}, {spelled}? Type yes or no.",
       "I have {value}. Is that correct? Type yes or no.",
+      "I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.",
+      "I heard {heard}. Did you mean {term}, {spelled}?",
       "I heard {value}. Is that correct?",
+      "I heard {value}. {word} is spelled {spelled}. Is that correct?",
+      "I kept {value}. To fix it later, say change.",
       "I kept {what}.",
       "I need a ten digit phone number, including the area code.",
       "I need all nine digits of the Social Security number. You can say them one at a time.",
@@ -7384,8 +8551,13 @@
         "I did not get a complete email address. You can spell it out, or say skip.": "Je n'ai pas obtenu une adresse courriel complète. Vous pouvez l'épeler, ou dire passer.",
         "I did not get the full account number. You can say the digits one at a time.": "Je n'ai pas obtenu le numéro de compte complet. Vous pouvez dire les chiffres un par un.",
         "I did not hear anything. Please try again, or say skip.": "Je n'ai rien entendu. Veuillez réessayer, ou dire passer.",
+        "I have {heard}. Did you mean {term}, {spelled}? Type yes or no.": "J'ai {heard}. Vouliez-vous dire {term}, {spelled} ? Tapez oui ou non.",
         "I have {value}. Is that correct? Type yes or no.": "J'ai {value}. Est-ce correct ? Tapez oui ou non.",
+        "I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.": "J'ai {value}. {word} s'écrit {spelled}. Est-ce correct ? Tapez oui ou non.",
+        "I heard {heard}. Did you mean {term}, {spelled}?": "J'ai entendu {heard}. Vouliez-vous dire {term}, {spelled} ?",
         "I heard {value}. Is that correct?": "J'ai entendu {value}. Est-ce correct ?",
+        "I heard {value}. {word} is spelled {spelled}. Is that correct?": "J'ai entendu {value}. {word} s'écrit {spelled}. Est-ce correct ?",
+        "I kept {value}. To fix it later, say change.": "J'ai gardé {value}. Pour le corriger plus tard, dites changer.",
         "I kept {what}.": "J'ai conservé {what}.",
         "I need a ten digit phone number, including the area code.": "Il me faut un numéro de téléphone à dix chiffres, indicatif régional compris.",
         "I need all nine digits of the Social Security number. You can say them one at a time.": "Il me faut les neuf chiffres du numéro de sécurité sociale. Vous pouvez les dire un par un.",
@@ -8176,8 +9348,13 @@
         "I did not get a complete email address. You can spell it out, or say skip.": "Nazwaki adrese imelo mobimba te. Okoki kotanga yango na ba lettre moko moko, to loba leka.",
         "I did not get the full account number. You can say the digits one at a time.": "Nazwaki nimero ya konta mobimba te. Okoki koloba ba chiffre moko moko.",
         "I did not hear anything. Please try again, or say skip.": "Nayokaki eloko te. Meka lisusu, to loba leka.",
+        "I have {heard}. Did you mean {term}, {spelled}? Type yes or no.": "Nazali na {heard}. Olingi koloba {term}, {spelled}? Koma ɛɛ to te.",
         "I have {value}. Is that correct? Type yes or no.": "Nazali na {value}. Ezali malamu? Koma ɛɛ to te.",
+        "I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.": "Nazali na {value}. {word} ekoma {spelled}. Ezali malamu? Koma ɛɛ to te.",
+        "I heard {heard}. Did you mean {term}, {spelled}?": "Nayokaki {heard}. Olingi koloba {term}, {spelled}?",
         "I heard {value}. Is that correct?": "Nayokaki {value}. Ezali malamu?",
+        "I heard {value}. {word} is spelled {spelled}. Is that correct?": "Nayokaki {value}. {word} ekoma {spelled}. Ezali malamu?",
+        "I kept {value}. To fix it later, say change.": "Nabombaki {value}. Mpo na kobongisa yango na nsima, loba bongola.",
         "I kept {what}.": "Nabombaki {what}.",
         "I need a ten digit phone number, including the area code.": "Nazali na mposa ya nimero ya telefone ya ba chiffre dix, elongo na indicatif ya etuka.",
         "I need all nine digits of the Social Security number. You can say them one at a time.": "Nazali na mposa ya ba chiffre libwa nyonso ya nimero ya Social Security. Okoki koloba yango moko moko.",

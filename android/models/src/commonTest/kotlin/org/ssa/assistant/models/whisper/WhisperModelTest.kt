@@ -2,6 +2,9 @@ package org.ssa.assistant.models.whisper
 
 import org.ssa.assistant.core.CivilDate
 import org.ssa.assistant.core.Question
+import org.ssa.assistant.core.applyMatch
+import org.ssa.assistant.core.matchMedical
+import org.ssa.assistant.core.schema.SchemaLoader
 import org.ssa.assistant.core.model.cleanTranscript
 import org.ssa.assistant.core.json.Json
 import org.ssa.assistant.core.json.JsonParser
@@ -81,6 +84,10 @@ class WhisperModelTest {
         ).asObject() ?: throw IllegalStateException("expected.json is not a JSON object")
         val nowParts = WhisperGolden.now.take(10).split("-").map { it.toInt() }
         val now = CivilDate(nowParts[0], nowParts[1], nowParts[2])
+        // A medical answer's expected.json value is the spelling after the
+        // dictionary offer (the user says yes); the transcript itself is still
+        // the `kept` value the golden records. tools/stt-eval.mjs measures both.
+        val medicalTerms = SchemaLoader.load().medicalTerms
 
         var keptRight = 0
         var idsRight = 0
@@ -118,7 +125,13 @@ class WhisperModelTest {
             val kept = Json.of(value)
             val expectedValue = expectedEntry["value"] ?: Json.Null
             val goldenValue = clip["kept"] ?: Json.Null
-            val keptMatches = kept.treeEquals(expectedValue) && kept.treeEquals(goldenValue)
+            val medical = expectedEntry["medical"]?.asString()
+            val finalValue = if (medical != null && value is String) {
+                Json.of(applyMatch(value, matchMedical(value, medical, medicalTerms)))
+            } else {
+                kept
+            }
+            val keptMatches = kept.treeEquals(goldenValue) && finalValue.treeEquals(expectedValue)
             if (keptMatches) keptRight++
 
             val referenceIds = WhisperGolden.longs(clip["ids"])

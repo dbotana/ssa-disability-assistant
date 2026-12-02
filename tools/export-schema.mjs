@@ -26,6 +26,7 @@ import { WORKSHEET } from '../src/pdf.js';
 import {
   CHANNELS, DEFAULT_SETTINGS, LANGUAGES, MESSAGES, UI, STRINGS, LEXICONS, translationCorpus
 } from '../src/i18n/index.js';
+import { MEDICAL_TERMS } from '../src/medical-terms.js';
 
 // What each form's PDF says about itself: its template, the filename prefix,
 // the document title, and the addendum's wording. The Android writer prints
@@ -48,6 +49,9 @@ const out = {
   sensitiveTypes: [...SENSITIVE_TYPES],
   // The kinds of `verbatim` text answers, which version B never translates (plan 4.8, D12).
   verbatimKinds: [...VERBATIM_KINDS],
+  // The pinned medical dictionary, so the Kotlin port matches the same terms
+  // without a second resource file (data/medical/terms.tsv is the source).
+  medicalTerms: MEDICAL_TERMS,
   correct: {
     aliases: ALIASES,
     ratingAliases: ratingAliases(),

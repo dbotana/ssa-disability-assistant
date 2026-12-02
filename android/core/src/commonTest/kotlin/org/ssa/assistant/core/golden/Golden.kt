@@ -70,6 +70,7 @@ object Golden {
             o["allowFuture"] = Json.bool(q.allowFuture)
             o["per"] = str(q.per)
             o["kind"] = str(q.kind)
+            o["medical"] = str(q.medical)
             o["hint"] = str(q.hint)
             o["warn"] = str(q.warn)
             o["options"] = q.options?.let { opts -> Json.Arr(opts.mapTo(mutableListOf()) { Json.Str(it.value) }) } ?: Json.Null

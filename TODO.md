@@ -2101,15 +2101,42 @@ writes goes onto the form as-is.
 
 Possible approaches, all on the device (privacy rules: no lookups over the network, and any word
 list must be pinned and listed in the checksums):
-- [ ] **A pinned dictionary of medicine and medical terms.** For example, drug names from the US
+- [x] **A pinned dictionary of medicine and medical terms.** For example, drug names from the US
       National Library of Medicine's RxNorm/RxTerms (check the licence before shipping), plus
       common conditions. It ships with the app, is hash-pinned like the models, and is English
       only at first.
-- [ ] **Match after transcription.** On medication, condition and allergy questions, compare the
+      **Done, 2026-12-02.** `data/medical/terms.tsv` holds 287 terms (193 generic drug names, 71
+      conditions, 23 allergens; 5.4 KB), written by hand for this repository from nonproprietary
+      (generic/INN/USAN) names. No list was copied, so there is no third-party licence;
+      `data/medical/SOURCE.md` says so. **RxNorm/RxTerms was not used, and its licence was not
+      checked**; SOURCE.md says a list whose licence is not recorded there is not shipped.
+      `data/medical/SHA256SUMS` pins the TSV and SOURCE.md, and `tests/vendor-integrity.js`
+      checks both pins. `tools/build-medical-terms.mjs` turns the TSV into `src/medical-terms.js`
+      (the web imports it; no fetch), and the same test checks that the module is exactly the
+      generator's output. The list reaches Kotlin inside `tools/schema.json` (`medicalTerms`), so
+      Android and iOS load it with no new resource or pin.
+- [x] **Match after transcription.** On medication, condition and allergy questions, compare the
       transcript with the dictionary by sound and spelling ("back loafin" → "baclofen"). A
       phonetic key such as Double Metaphone, plus an edit distance, would do this. **Never replace
       a word silently.** Offer the match in the read-back ("I heard back loafin. Did you mean
       baclofen, B-A-C-L-O-F-E-N?"), and keep what was said if the user says no.
+      **Done, 2026-12-02.** `src/medical.js` (port: `core/.../Medical.kt`) matches with a small
+      sound key of its own plus Levenshtein, not Double Metaphone (about forty lines that port
+      exactly; `medmatch.json` pins both). It runs only when the input language is English, on
+      the seven questions `src/schema.js` tags `medical`: `conditions.name`, `diagnoses.name` and
+      `idd_diagnoses.name` (`condition`); the three allergy questions (`allergy`, which also
+      searches drugs); and `medications.name` (`drug`). A provider's name or a reason is never
+      matched. It tries runs of one to four words, so a split name is found ("Backlo fan", "Gaba
+      Penton"), including one whose letters are exactly right but split in the wrong place
+      ("Gaba pentin"). Words that already spell a known term (or its plural or singular) are left
+      alone, and the rest of the answer is still matched ("penicilin and peanuts" offers
+      penicillin). A tie between two terms offers nothing. The offer opens even with
+      confirm-each-answer off and on typed answers, because an offer must never be silent: "I
+      heard Back loafin. Did you mean baclofen, B A C L O F E N?". Yes writes the dictionary
+      spelling, capitalised as the user's word was ("Baclofen"). No keeps what was said and moves
+      on: "I kept Back loafin. To fix it later, say change." Scenarios
+      `medical-match-accepted.yaml`, `medical-match-refused.yaml` and `medical-no-match.yaml` pin
+      the turn in both ports.
 - [ ] **Bias Whisper itself.** Whisper can be given earlier text through `<|startofprev|>` to
       steer its vocabulary, for example a per-question prompt listing common medications.
       `WhisperConfig` builds its prompt only from `decoder_start_token_id` and no-timestamps
@@ -2117,12 +2144,51 @@ list must be pinned and listed in the checksums):
       other questions; the prompt has a token budget.
 - [ ] **Spelling by voice as a fallback.** Let the user spell a word letter by letter ("b a c l o f
       e n"), and read every letter back. This needs a letter parser, JS first.
-- [ ] **Spell names out in the read-back.** On these questions, the read-back should spell the kept
+- [x] **Spell names out in the read-back.** On these questions, the read-back should spell the kept
       word, so a blind user hears a mistake that sounds right when said as a word.
-- JS first, as always: dictionary matching and read-back changes go into `src/` with goldens,
+      **Done, 2026-12-02.** When there is no offer, the ordinary read-back on a `medical` question
+      spells the longest word of four or more letters: "I heard Zorblax. Zorblax is spelled Z O R
+      B L A X. Is that correct?". Everyday words are never spelled (`SPELL_SKIP`: "none", "I
+      don't know", "allergic", doses such as "milligrams", frequencies). An offer spells every
+      word of the term ("R E T I N I T I S, P I G M E N T O S A"). The screen shows the same with
+      hyphens ("B-A-C-L-O-F-E-N"). There is no read-back, and so no spelling, when
+      confirm-each-answer is off and nothing is offered.
+- [x] JS first, as always: dictionary matching and read-back changes go into `src/` with goldens,
   then into `core`. Add `tests/fixtures/speech/` recordings of a few hard drug names (baclofen,
   gabapentin, levetiracetam, methylphenidate) as an evaluation set, and count how many come out
   right before and after.
+  **Done, 2026-12-02.** Eight clips, `med-<drug>-samantha.wav` and `med-<drug>-daniel.wav` (macOS
+  `say`, voices Samantha and Daniel, 16 kHz mono 16-bit like the other fixtures), pinned in
+  `android/models/speech-fixtures.SHA256SUMS`. `node tools/stt-eval.mjs` (whisper-base.en)
+  printed **3/8 medical clips kept as heard** and **8/8 right after matching (offer
+  accepted)**. Whisper wrote "Backliffin", "Backlo fan", "Gaba Penton", "Levittaracetam" and
+  "Levetaracetam"; it got gabapentin (Daniel) and both methylphenidate clips right. These are
+  synthetic voices only. Real voices and the S22's microphone may do worse.
+
+**Known limits of the matcher (2026-12-02):**
+- [ ] The first letter must match, so "serebral palsy" or "klonazepam" gets no offer.
+      Allowing c/k/s at the start is a possible follow-up.
+- [ ] One offer per answer. In a list with two misspelled words, only the closest is offered. The
+      other stays as heard, and the user can say "change" later.
+- [ ] The bounds are permissive on purpose: "Stool softener" is offered as "sotalol", and
+      "Diabetic" as "diabetes". A "no" keeps the answer.
+- [ ] Brand names ("Lioresal", "Tylenol") are not in the list and are not mapped to generics.
+- [ ] **Lingala wording needs the owner's review:** the five new read-back strings in
+      `src/i18n/catalog/ln.strings.js` are drafts modelled on the existing "Nayokaki {value}.
+      Ezali malamu?". The French ones use "changer", the existing `correct` word.
+- [ ] A larger list (RxTerms) needs its licence checked and recorded in `data/medical/SOURCE.md`
+      first.
+
+**Run record (2026-12-02):** commands and results are in `ios-android-mirror-plan.md`, Progress,
+"Medical terms and medicine names". Passed: web tests 28/29 (only the known `audio-manifest.js`
+too_long clip), smoke, goldens stable over two passes, `:core:jvmTest` 160/0,
+`:core:iosSimulatorArm64Test` 141/0, `:models:jvmTest` 74/0, `:app:assembleDebug` with both
+audits clean, and `:core-device` on ssa35 160/0. `check.mjs` fails until the goldens are committed
+(and on the too_long clip).
+- [ ] **Still to run:** `:app:connectedDebugAndroidTest` on ssa35 (the emulator exited mid-run;
+      6 of 8 ran, 4 passed, and both failures were the emulator's: the first-boot TTS voice and
+      "device offline"); the S22 `am instrument` classes on the final code; `xcodebuild test` for
+      `ios/App/` and `node tests/ios-audit.js`; and hearing the offer with TalkBack/VoiceOver.
 
 ## Important feature: move back and forth, change answers, skip and come back (owner, 2026-11-30)
 

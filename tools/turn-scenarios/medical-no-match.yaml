@@ -1,0 +1,43 @@
+# A word the dictionary does not know: there is no offer, and the ordinary
+# read-back spells the kept word so a wrong spelling that sounds right is heard.
+scenario: a medical word with no match is read back spelled
+steps:
+  - start:
+      mode: voice
+      confirm: true
+
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+  - say: zorblax
+  - expect:
+      readback: open
+      spoken: "I heard Zorblax\. Zorblax is spelled Z O R B L A X\. Is that correct"
+      unspoken: "Did you mean"
+  - say: yes
+  - expect:
+      question: "Why do you take it"
+  - say: skip
+  - expect:
+      question: "provider prescribed it"
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Zorblax
+            reason: null
+            prescribed_by: null

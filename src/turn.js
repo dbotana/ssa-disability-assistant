@@ -22,6 +22,7 @@
 import { localCommand } from './commands.js';
 import { SECTIONS, SENSITIVE_TYPES } from './schema.js';
 import { repairWithheldList } from './store.js';
+import { matchMedical, applyMatch, keptWord, spellWord } from './medical.js';
 import * as defaultI18n from './i18n/index.js';
 
 export const MIN_CAPTURE_MS = 350;
@@ -372,6 +373,41 @@ export function createTurnController(ports) {
     captureKind = null;
   }
 
+  // -- the medical dictionary offer ---------------------------------------------
+  //
+  // On a medication, condition, allergy or DS-diagnosis answer the transcript
+  // is matched against the pinned dictionary by sound and spelling. A match is
+  // offered in the read-back and never substituted: "yes" commits the
+  // dictionary spelling, "no" keeps what was said. Dictionary offers are
+  // English-only, because the list is English (TODO.md).
+
+  function medicalOffer(q, value) {
+    if (!q.medical || typeof value !== 'string' || inputLang() !== 'en') return null;
+    return matchMedical(value, { kind: q.medical });
+  }
+
+  /**
+   * Open the offer read-back. It opens even when confirm-each-answer is off and
+   * on a typed question without `confirm`: an offer must never be silent.
+   */
+  async function openOffer(q, value, offer, key) {
+    pending = { question: q, value, proposal: offer };
+    // Every word of the term is spelled: it is exactly what "yes" writes.
+    const vars = (style) => ({
+      heard: offer.heard,
+      term: offer.term,
+      spelled: spellWord(offer.term, style)
+    });
+    const readBack = msg(key, vars('speech'));
+    questionTextContent = msg(key, vars('screen'), 'screen');
+    hintTextContent = msg('accept_hint', {}, 'screen');
+    announce(readBack);
+    // Through speakSegments, so `repeat` replays the offer.
+    await speakSegments([readBack]);
+    emit({});
+    resumeListening();
+  }
+
   // -- starting ------------------------------------------------------------------
 
   // A second start while the first is still under way — a double press of
@@ -656,13 +692,31 @@ export function createTurnController(ports) {
       return;
     }
 
+    // A known-sounding medical word gets its dictionary spelling offered before
+    // the ordinary read-back, and offered even when confirmation is off.
+    const offer = medicalOffer(q, result.value);
+    if (offer) { await openOffer(q, result.value, offer, 'readback_suggest'); return; }
+
     // One confirmation, for everything the user spoke (or for the fields that
     // demand it). The read-back speaks the parsed value, digit by digit where
     // that is how a misheard digit is caught.
     if (q.confirm || confirmEachAnswer) {
       pending = { question: q, value: result.value };
-      const readBack = msg('readback_heard', { value: speakValue(result.value, q.type, q.options) });
-      questionTextContent = msg('readback_heard', { value: screenValue(result.value, q.type, q.options) }, 'screen');
+      const spelling = q.medical ? keptWord(result.value) : null;
+      const readBack = spelling
+        ? msg('readback_heard_spelled', {
+          value: speakValue(result.value, q.type, q.options),
+          word: spelling,
+          spelled: spellWord(spelling, 'speech')
+        })
+        : msg('readback_heard', { value: speakValue(result.value, q.type, q.options) });
+      questionTextContent = spelling
+        ? msg('readback_heard_spelled', {
+          value: screenValue(result.value, q.type, q.options),
+          word: spelling,
+          spelled: spellWord(spelling, 'screen')
+        }, 'screen')
+        : msg('readback_heard', { value: screenValue(result.value, q.type, q.options) }, 'screen');
       hintTextContent = msg('accept_hint', {}, 'screen');
       announce(readBack);
       // Through speakSegments, so `repeat` replays the read-back rather than
@@ -707,14 +761,25 @@ export function createTurnController(ports) {
   async function acceptReadBack() {
     if (!readBackOpen()) return;
     cancelListening();
-    const value = pending.value;
+    const { value, proposal } = pending;
     pending = null;
-    commit(value);
+    commit(proposal ? applyMatch(value, proposal) : value);
   }
 
   async function rejectReadBack() {
     if (!readBackOpen()) return;
     cancelListening();
+    if (pending.proposal) {
+      // "Keep what was said if the user says no" (TODO.md): the answer is kept,
+      // not re-asked, and the user is told how to fix it later.
+      const value = pending.value;
+      pending = null;
+      const kept = msg('readback_kept_heard', { value: speakValue(value, 'text', null) });
+      announce(kept, true);
+      await speakOut(kept, { lang: outputLang() });
+      commit(value);
+      return;
+    }
     const q = pending.question;
     pending = null;
     // The same question reopens without its prompt being read again. The
@@ -813,10 +878,25 @@ export function createTurnController(ports) {
       await reask(result.clarifyPrompt ? out(result.clarifyPrompt) : out(say.REASK.notRight));
       return;
     }
+    const offer = medicalOffer(q, result.value);
+    if (offer) { await openOffer(q, result.value, offer, 'readback_suggest_typed'); return; }
     if (q.confirm) {
       pending = { question: q, value: result.value };
-      const readBack = msg('readback_typed', { value: speakValue(result.value, q.type, q.options) });
-      questionTextContent = msg('readback_typed', { value: screenValue(result.value, q.type, q.options) }, 'screen');
+      const spelling = q.medical ? keptWord(result.value) : null;
+      const readBack = spelling
+        ? msg('readback_typed_spelled', {
+          value: speakValue(result.value, q.type, q.options),
+          word: spelling,
+          spelled: spellWord(spelling, 'speech')
+        })
+        : msg('readback_typed', { value: speakValue(result.value, q.type, q.options) });
+      questionTextContent = spelling
+        ? msg('readback_typed_spelled', {
+          value: screenValue(result.value, q.type, q.options),
+          word: spelling,
+          spelled: spellWord(spelling, 'screen')
+        }, 'screen')
+        : msg('readback_typed', { value: screenValue(result.value, q.type, q.options) }, 'screen');
       hintTextContent = msg('accept_hint', {}, 'screen');
       announce(readBack);
       await speakSegments([readBack]);

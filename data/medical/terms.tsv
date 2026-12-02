@@ -1,0 +1,289 @@
+# Medical terms for the on-device offer, one "term<TAB>kind" per line.
+# term is lowercase ASCII letters; kind is drug, condition or allergy.
+acebutolol	drug
+acetaminophen	drug
+acetazolamide	drug
+acid reflux	condition
+acyclovir	drug
+adhd	condition
+albuterol	drug
+alcohol use disorder	condition
+allopurinol	drug
+alprazolam	drug
+alzheimer disease	condition
+amantadine	drug
+amitriptyline	drug
+amlodipine	drug
+amoxicillin	drug
+amphetamine	drug
+anemia	condition
+anxiety	condition
+apixaban	drug
+aripiprazole	drug
+arthritis	condition
+aspirin	drug
+asthma	condition
+atenolol	drug
+atomoxetine	drug
+atorvastatin	drug
+attention deficit hyperactivity disorder	condition
+autism	condition
+autism spectrum disorder	condition
+azithromycin	drug
+baclofen	drug
+bee stings	allergy
+benazepril	drug
+benign prostatic hyperplasia	condition
+betamethasone	drug
+bipolar disorder	condition
+bisoprolol	drug
+blindness	condition
+brivaracetam	drug
+bumetanide	drug
+bupropion	drug
+buspirone	drug
+cancer	condition
+captopril	drug
+carbamazepine	drug
+carpal tunnel syndrome	condition
+carvedilol	drug
+casein	allergy
+cefdinir	drug
+cefuroxime	drug
+celecoxib	drug
+cephalexin	drug
+cerebral palsy	condition
+cetirizine	drug
+chlorpromazine	drug
+chronic kidney disease	condition
+chronic obstructive pulmonary disease	condition
+cirrhosis	condition
+citalopram	drug
+clarithromycin	drug
+clonazepam	drug
+clonidine	drug
+clopidogrel	drug
+clozapine	drug
+cockroaches	allergy
+codeine	drug
+colchicine	drug
+corn	allergy
+cyclobenzaprine	drug
+dantrolene	drug
+dapagliflozin	drug
+depression	condition
+desvenlafaxine	drug
+dexamethasone	drug
+diabetes	condition
+diabetic neuropathy	condition
+diazepam	drug
+diclofenac	drug
+dicyclomine	drug
+digoxin	drug
+diltiazem	drug
+diphenhydramine	drug
+divalproex	drug
+donepezil	drug
+down syndrome	condition
+dulaglutide	drug
+duloxetine	drug
+dust mites	allergy
+dyslexia	condition
+eggs	allergy
+empagliflozin	drug
+enalapril	drug
+enoxaparin	drug
+epilepsy	condition
+escitalopram	drug
+estradiol	drug
+ethosuximide	drug
+famotidine	drug
+felbamate	drug
+fenofibrate	drug
+fentanyl	drug
+fibromyalgia	condition
+finasteride	drug
+fish	allergy
+flecainide	drug
+fluconazole	drug
+fluoxetine	drug
+fluticasone	drug
+folic acid	drug
+fragile x syndrome	condition
+furosemide	drug
+gabapentin	drug
+galantamine	drug
+glaucoma	condition
+glimepiride	drug
+glipizide	drug
+gluten	allergy
+glyburide	drug
+gout	condition
+guanfacine	drug
+haloperidol	drug
+hearing loss	condition
+heart failure	condition
+hemiplegia	condition
+hepatitis	condition
+hiv	condition
+huntington disease	condition
+hydrocephalus	condition
+hydrochlorothiazide	drug
+hydrocodone	drug
+hydroxychloroquine	drug
+hydroxyzine	drug
+hypertension	condition
+hypothyroidism	condition
+ibuprofen	drug
+indomethacin	drug
+insulin	drug
+intellectual disability	condition
+ipratropium	drug
+irbesartan	drug
+irritable bowel syndrome	condition
+isosorbide	drug
+ketamine	drug
+ketoconazole	drug
+labetalol	drug
+lactose	allergy
+lactulose	drug
+lamotrigine	drug
+lansoprazole	drug
+latanoprost	drug
+latex	allergy
+leflunomide	drug
+leukemia	condition
+levetiracetam	drug
+levodopa	drug
+levothyroxine	drug
+lidocaine	drug
+lisinopril	drug
+lithium	drug
+loperamide	drug
+loratadine	drug
+lorazepam	drug
+losartan	drug
+lovastatin	drug
+low vision	condition
+lupus	condition
+macular degeneration	condition
+meloxicam	drug
+memantine	drug
+metformin	drug
+methadone	drug
+methotrexate	drug
+methylphenidate	drug
+methylprednisolone	drug
+metoclopramide	drug
+metoprolol	drug
+metronidazole	drug
+midazolam	drug
+migraine	condition
+milk	allergy
+minocycline	drug
+mirtazapine	drug
+mold	allergy
+mometasone	drug
+montelukast	drug
+morphine	drug
+multiple sclerosis	condition
+muscular dystrophy	condition
+naltrexone	drug
+naproxen	drug
+neuropathy	condition
+nickel	allergy
+nifedipine	drug
+nitrofurantoin	drug
+nitroglycerin	drug
+nortriptyline	drug
+nystatin	drug
+olanzapine	drug
+omeprazole	drug
+ondansetron	drug
+osteoarthritis	condition
+osteoporosis	condition
+oxcarbazepine	drug
+oxybutynin	drug
+oxycodone	drug
+pantoprazole	drug
+paraplegia	condition
+parkinson disease	condition
+paroxetine	drug
+peanuts	allergy
+penicillin	drug
+peripheral neuropathy	condition
+perphenazine	drug
+pet dander	allergy
+phenobarbital	drug
+phenytoin	drug
+pollen	allergy
+post traumatic stress disorder	condition
+prazosin	drug
+prednisone	drug
+pregabalin	drug
+primidone	drug
+prochlorperazine	drug
+promethazine	drug
+propranolol	drug
+psoriasis	condition
+quadriplegia	condition
+quetiapine	drug
+ragweed	allergy
+ramipril	drug
+ranitidine	drug
+retinitis pigmentosa	condition
+rheumatoid arthritis	condition
+risperidone	drug
+rivaroxaban	drug
+rosuvastatin	drug
+rufinamide	drug
+schizophrenia	condition
+scoliosis	condition
+seizure disorder	condition
+sertraline	drug
+sesame	allergy
+shellfish	allergy
+sildenafil	drug
+simvastatin	drug
+sleep apnea	condition
+sotalol	drug
+soy	allergy
+spina bifida	condition
+spinal cord injury	condition
+spironolactone	drug
+stroke	condition
+sucralfate	drug
+sulfa	allergy
+sulfamethoxazole	drug
+sumatriptan	drug
+tadalafil	drug
+tamoxifen	drug
+tamsulosin	drug
+temazepam	drug
+terazosin	drug
+tetracycline	drug
+tiagabine	drug
+timolol	drug
+tizanidine	drug
+topiramate	drug
+tramadol	drug
+traumatic brain injury	condition
+trazodone	drug
+tree nuts	allergy
+triamcinolone	drug
+trihexyphenidyl	drug
+tuberculosis	condition
+ulcerative colitis	condition
+valacyclovir	drug
+valproate	drug
+valsartan	drug
+vancomycin	drug
+venlafaxine	drug
+verapamil	drug
+vigabatrin	drug
+vision loss	condition
+warfarin	drug
+wheat	allergy
+williams syndrome	condition
+zolpidem	drug
+zonisamide	drug

@@ -136,5 +136,23 @@ for (const [code, language] of Object.entries(LANGUAGES)) {
   }
 }
 
+// -- the pin on the medical dictionary ----------------------------------------
+//
+// The list decides which spelling a user can be offered, so it is vetted data
+// like the model files: pinned, and the module the app imports is exactly what
+// the generator writes from the pinned TSV.
+
+{
+  const medical = await verify(join(ROOT, 'data', 'medical'), 'SHA256SUMS');
+  check('the medical dictionary is pinned', medical.includes('terms.tsv'));
+  check('the medical dictionary source note is pinned', medical.includes('SOURCE.md'));
+  const { parseTerms, renderModule } = await import('../tools/build-medical-terms.mjs');
+  const tsv = await readFile(join(ROOT, 'data', 'medical', 'terms.tsv'), 'utf8');
+  const generated = await readFile(join(ROOT, 'src', 'medical-terms.js'), 'utf8').catch(() => null);
+  check('src/medical-terms.js is exactly what tools/build-medical-terms.mjs writes',
+    generated === renderModule(parseTerms(tsv)),
+    'run node tools/build-medical-terms.mjs');
+}
+
 console.log(failures === 0 ? 'vendor-integrity: all checks passed' : `vendor-integrity: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);

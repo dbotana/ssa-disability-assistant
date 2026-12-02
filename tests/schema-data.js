@@ -10,7 +10,7 @@
 //
 // Makes no network requests.
 
-import { SECTIONS, RATING_OPTIONS, RATING_GROUPS, RULE_OPERATORS, evalRule, SENSITIVE_TYPES, VERBATIM_KINDS } from '../src/schema.js';
+import { SECTIONS, RATING_OPTIONS, RATING_GROUPS, RULE_OPERATORS, evalRule, SENSITIVE_TYPES, VERBATIM_KINDS, MEDICAL_KINDS } from '../src/schema.js';
 import { translates } from '../src/versions.js';
 
 let failures = 0;
@@ -238,6 +238,39 @@ function lintRule(rule, where, scope, keys, problems = []) {
   check('names, places and identifiers are kept as given', kept.every(id => !translated.includes(id)),
     kept.filter(id => translated.includes(id)).join(', '));
   check('verbatim is only on names, places and identifiers in text answers', problems.length === 0,
+    problems.slice(0, 8).join('\n     '));
+}
+
+// -- which answers the medical dictionary is offered on -------------------------
+//
+// The `medical` flag is what reaches the Kotlin port through tools/schema.json
+// and opens the dictionary offer in the turn (src/turn.js). It belongs on plain
+// text answers only, and only on the seven questions the plan named: a
+// provider's name or a reason must never be "corrected" to a drug.
+
+{
+  const EXPECTED = new Set([
+    'conditions.name', 'diagnoses.name', 'idd_diagnoses.name',
+    'medication_allergies', 'food_allergies', 'environmental_allergies',
+    'medications.name'
+  ]);
+  const found = [];
+  const problems = [];
+  for (const section of SECTIONS) {
+    for (const q of section.questions) {
+      const fields = q.type === 'loop' ? q.fields.map(f => [`${q.id}.${f.id}`, f]) : [[q.id, q]];
+      for (const [path, f] of fields) {
+        if (!('medical' in f)) continue;
+        found.push(path);
+        if (f.type !== 'text') problems.push(`${path}: medical on a ${f.type}`);
+        if (!MEDICAL_KINDS.has(f.medical)) problems.push(`${path}: unknown medical kind ${JSON.stringify(f.medical)}`);
+      }
+    }
+  }
+  check('the medical flag is on the seven named text answers',
+    found.length === EXPECTED.size && found.every(p => EXPECTED.has(p)),
+    `found ${JSON.stringify(found.sort())}`);
+  check('every medical kind is known and on a text answer', problems.length === 0,
     problems.slice(0, 8).join('\n     '));
 }
 

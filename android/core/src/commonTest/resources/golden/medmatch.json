@@ -1,0 +1,1070 @@
+{
+  "termCount": 287,
+  "soundKeys": [
+    {
+      "word": "baclofen",
+      "key": "b2415"
+    },
+    {
+      "word": "backloafin",
+      "key": "b2415"
+    },
+    {
+      "word": "backofthem",
+      "key": "b2135"
+    },
+    {
+      "word": "gabapentin",
+      "key": "g11535"
+    },
+    {
+      "word": "gabapentine",
+      "key": "g11535"
+    },
+    {
+      "word": "levetiracetam",
+      "key": "l13623"
+    },
+    {
+      "word": "levatirazetam",
+      "key": "l13623"
+    },
+    {
+      "word": "methylphenidate",
+      "key": "m34153"
+    },
+    {
+      "word": "methylfenidate",
+      "key": "m34153"
+    },
+    {
+      "word": "penicilin",
+      "key": "p5245"
+    },
+    {
+      "word": "penicillin",
+      "key": "p5245"
+    },
+    {
+      "word": "poland",
+      "key": "p453"
+    },
+    {
+      "word": "pollen",
+      "key": "p45"
+    },
+    {
+      "word": "pharmacy",
+      "key": "f652"
+    },
+    {
+      "word": "physical",
+      "key": "f224"
+    },
+    {
+      "word": "Thomas",
+      "key": "052"
+    },
+    {
+      "word": "knife",
+      "key": "n1"
+    },
+    {
+      "word": "write",
+      "key": "r3"
+    },
+    {
+      "word": "chronic",
+      "key": "X652"
+    },
+    {
+      "word": "lamb",
+      "key": "l5"
+    },
+    {
+      "word": "autumn",
+      "key": "a35"
+    },
+    {
+      "word": "rough",
+      "key": "r"
+    },
+    {
+      "word": "queen",
+      "key": "k5"
+    },
+    {
+      "word": "shingle",
+      "key": "X524"
+    },
+    {
+      "word": "check",
+      "key": "X2"
+    }
+  ],
+  "cases": [
+    {
+      "kind": "drug",
+      "input": "Back loafin",
+      "offer": {
+        "heard": "Back loafin",
+        "term": "baclofen",
+        "start": 0,
+        "end": 11,
+        "distance": 3
+      },
+      "applied": "Baclofen",
+      "kept": "loafin",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "back of them",
+      "offer": {
+        "heard": "back of",
+        "term": "baclofen",
+        "start": 0,
+        "end": 7,
+        "distance": 3
+      },
+      "applied": "baclofen them",
+      "kept": "back",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "backloafen",
+      "offer": {
+        "heard": "backloafen",
+        "term": "baclofen",
+        "start": 0,
+        "end": 10,
+        "distance": 2
+      },
+      "applied": "baclofen",
+      "kept": "backloafen",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "gabapentine",
+      "offer": {
+        "heard": "gabapentine",
+        "term": "gabapentin",
+        "start": 0,
+        "end": 11,
+        "distance": 1
+      },
+      "applied": "gabapentin",
+      "kept": "gabapentine",
+      "spelledSpeech": "G A B A P E N T I N",
+      "spelledScreen": "G-A-B-A-P-E-N-T-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "levatirazetam",
+      "offer": {
+        "heard": "levatirazetam",
+        "term": "levetiracetam",
+        "start": 0,
+        "end": 13,
+        "distance": 2
+      },
+      "applied": "levetiracetam",
+      "kept": "levatirazetam",
+      "spelledSpeech": "L E V E T I R A C E T A M",
+      "spelledScreen": "L-E-V-E-T-I-R-A-C-E-T-A-M"
+    },
+    {
+      "kind": "drug",
+      "input": "methylfenidate",
+      "offer": {
+        "heard": "methylfenidate",
+        "term": "methylphenidate",
+        "start": 0,
+        "end": 14,
+        "distance": 2
+      },
+      "applied": "methylphenidate",
+      "kept": "methylfenidate",
+      "spelledSpeech": "M E T H Y L P H E N I D A T E",
+      "spelledScreen": "M-E-T-H-Y-L-P-H-E-N-I-D-A-T-E"
+    },
+    {
+      "kind": "allergy",
+      "input": "penicilin",
+      "offer": {
+        "heard": "penicilin",
+        "term": "penicillin",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "penicillin",
+      "kept": "penicilin",
+      "spelledSpeech": "P E N I C I L L I N",
+      "spelledScreen": "P-E-N-I-C-I-L-L-I-N"
+    },
+    {
+      "kind": "allergy",
+      "input": "Poland",
+      "offer": null,
+      "applied": null,
+      "kept": "Poland",
+      "spelledSpeech": "P O L A N D",
+      "spelledScreen": "P-O-L-A-N-D"
+    },
+    {
+      "kind": "drug",
+      "input": "Baclofen",
+      "offer": null,
+      "applied": null,
+      "kept": "Baclofen",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "I take baclofen daily",
+      "offer": null,
+      "applied": null,
+      "kept": "baclofen",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "none",
+      "offer": null,
+      "applied": null,
+      "kept": null,
+      "spelledSpeech": null,
+      "spelledScreen": null
+    },
+    {
+      "kind": "drug",
+      "input": "blue",
+      "offer": null,
+      "applied": null,
+      "kept": "blue",
+      "spelledSpeech": "B L U E",
+      "spelledScreen": "B-L-U-E"
+    },
+    {
+      "kind": "drug",
+      "input": "Lioresal",
+      "offer": null,
+      "applied": null,
+      "kept": "Lioresal",
+      "spelledSpeech": "L I O R E S A L",
+      "spelledScreen": "L-I-O-R-E-S-A-L"
+    },
+    {
+      "kind": "drug",
+      "input": "Tylenol",
+      "offer": null,
+      "applied": null,
+      "kept": "Tylenol",
+      "spelledSpeech": "T Y L E N O L",
+      "spelledScreen": "T-Y-L-E-N-O-L"
+    },
+    {
+      "kind": "drug",
+      "input": "I take back loafin twice",
+      "offer": {
+        "heard": "back loafin",
+        "term": "baclofen",
+        "start": 7,
+        "end": 18,
+        "distance": 3
+      },
+      "applied": "I take baclofen twice",
+      "kept": "loafin",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "condition",
+      "input": "cerebral palsy",
+      "offer": null,
+      "applied": null,
+      "kept": "cerebral",
+      "spelledSpeech": "C E R E B R A L",
+      "spelledScreen": "C-E-R-E-B-R-A-L"
+    },
+    {
+      "kind": "condition",
+      "input": "serebral palsy",
+      "offer": null,
+      "applied": null,
+      "kept": "serebral",
+      "spelledSpeech": "S E R E B R A L",
+      "spelledScreen": "S-E-R-E-B-R-A-L"
+    },
+    {
+      "kind": "condition",
+      "input": "I have diabetes",
+      "offer": null,
+      "applied": null,
+      "kept": "diabetes",
+      "spelledSpeech": "D I A B E T E S",
+      "spelledScreen": "D-I-A-B-E-T-E-S"
+    },
+    {
+      "kind": "condition",
+      "input": "autisim",
+      "offer": {
+        "heard": "autisim",
+        "term": "autism",
+        "start": 0,
+        "end": 7,
+        "distance": 1
+      },
+      "applied": "autism",
+      "kept": "autisim",
+      "spelledSpeech": "A U T I S M",
+      "spelledScreen": "A-U-T-I-S-M"
+    },
+    {
+      "kind": "drug",
+      "input": "back loafin.",
+      "offer": {
+        "heard": "back loafin",
+        "term": "baclofen",
+        "start": 0,
+        "end": 11,
+        "distance": 3
+      },
+      "applied": "baclofen.",
+      "kept": "loafin",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "gabapentine,",
+      "offer": {
+        "heard": "gabapentine",
+        "term": "gabapentin",
+        "start": 0,
+        "end": 11,
+        "distance": 1
+      },
+      "applied": "gabapentin,",
+      "kept": "gabapentine",
+      "spelledSpeech": "G A B A P E N T I N",
+      "spelledScreen": "G-A-B-A-P-E-N-T-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "metforman",
+      "offer": {
+        "heard": "metforman",
+        "term": "metformin",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "metformin",
+      "kept": "metforman",
+      "spelledSpeech": "M E T F O R M I N",
+      "spelledScreen": "M-E-T-F-O-R-M-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "amoxicilin",
+      "offer": {
+        "heard": "amoxicilin",
+        "term": "amoxicillin",
+        "start": 0,
+        "end": 10,
+        "distance": 1
+      },
+      "applied": "amoxicillin",
+      "kept": "amoxicilin",
+      "spelledSpeech": "A M O X I C I L L I N",
+      "spelledScreen": "A-M-O-X-I-C-I-L-L-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "prednison",
+      "offer": {
+        "heard": "prednison",
+        "term": "prednisone",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "prednisone",
+      "kept": "prednison",
+      "spelledSpeech": "P R E D N I S O N E",
+      "spelledScreen": "P-R-E-D-N-I-S-O-N-E"
+    },
+    {
+      "kind": "drug",
+      "input": "warferin",
+      "offer": {
+        "heard": "warferin",
+        "term": "warfarin",
+        "start": 0,
+        "end": 8,
+        "distance": 1
+      },
+      "applied": "warfarin",
+      "kept": "warferin",
+      "spelledSpeech": "W A R F A R I N",
+      "spelledScreen": "W-A-R-F-A-R-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "insullin",
+      "offer": {
+        "heard": "insullin",
+        "term": "insulin",
+        "start": 0,
+        "end": 8,
+        "distance": 1
+      },
+      "applied": "insulin",
+      "kept": "insullin",
+      "spelledSpeech": "I N S U L I N",
+      "spelledScreen": "I-N-S-U-L-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "sertralene",
+      "offer": {
+        "heard": "sertralene",
+        "term": "sertraline",
+        "start": 0,
+        "end": 10,
+        "distance": 1
+      },
+      "applied": "sertraline",
+      "kept": "sertralene",
+      "spelledSpeech": "S E R T R A L I N E",
+      "spelledScreen": "S-E-R-T-R-A-L-I-N-E"
+    },
+    {
+      "kind": "drug",
+      "input": "lisinipril",
+      "offer": {
+        "heard": "lisinipril",
+        "term": "lisinopril",
+        "start": 0,
+        "end": 10,
+        "distance": 1
+      },
+      "applied": "lisinopril",
+      "kept": "lisinipril",
+      "spelledSpeech": "L I S I N O P R I L",
+      "spelledScreen": "L-I-S-I-N-O-P-R-I-L"
+    },
+    {
+      "kind": "drug",
+      "input": "atorvastatine",
+      "offer": {
+        "heard": "atorvastatine",
+        "term": "atorvastatin",
+        "start": 0,
+        "end": 13,
+        "distance": 1
+      },
+      "applied": "atorvastatin",
+      "kept": "atorvastatine",
+      "spelledSpeech": "A T O R V A S T A T I N",
+      "spelledScreen": "A-T-O-R-V-A-S-T-A-T-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "omeprazol",
+      "offer": {
+        "heard": "omeprazol",
+        "term": "omeprazole",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "omeprazole",
+      "kept": "omeprazol",
+      "spelledSpeech": "O M E P R A Z O L E",
+      "spelledScreen": "O-M-E-P-R-A-Z-O-L-E"
+    },
+    {
+      "kind": "drug",
+      "input": "trazadone",
+      "offer": {
+        "heard": "trazadone",
+        "term": "trazodone",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "trazodone",
+      "kept": "trazadone",
+      "spelledSpeech": "T R A Z O D O N E",
+      "spelledScreen": "T-R-A-Z-O-D-O-N-E"
+    },
+    {
+      "kind": "drug",
+      "input": "clonazapam",
+      "offer": {
+        "heard": "clonazapam",
+        "term": "clonazepam",
+        "start": 0,
+        "end": 10,
+        "distance": 1
+      },
+      "applied": "clonazepam",
+      "kept": "clonazapam",
+      "spelledSpeech": "C L O N A Z E P A M",
+      "spelledScreen": "C-L-O-N-A-Z-E-P-A-M"
+    },
+    {
+      "kind": "drug",
+      "input": "oxycodone",
+      "offer": null,
+      "applied": null,
+      "kept": "oxycodone",
+      "spelledSpeech": "O X Y C O D O N E",
+      "spelledScreen": "O-X-Y-C-O-D-O-N-E"
+    },
+    {
+      "kind": "drug",
+      "input": "oxycontin",
+      "offer": {
+        "heard": "oxycontin",
+        "term": "oxycodone",
+        "start": 0,
+        "end": 9,
+        "distance": 4
+      },
+      "applied": "oxycodone",
+      "kept": "oxycontin",
+      "spelledSpeech": "O X Y C O D O N E",
+      "spelledScreen": "O-X-Y-C-O-D-O-N-E"
+    },
+    {
+      "kind": "drug",
+      "input": "cluoxetine",
+      "offer": null,
+      "applied": null,
+      "kept": "cluoxetine",
+      "spelledSpeech": "C L U O X E T I N E",
+      "spelledScreen": "C-L-U-O-X-E-T-I-N-E"
+    },
+    {
+      "kind": "condition",
+      "input": "epilepsi",
+      "offer": {
+        "heard": "epilepsi",
+        "term": "epilepsy",
+        "start": 0,
+        "end": 8,
+        "distance": 1
+      },
+      "applied": "epilepsy",
+      "kept": "epilepsi",
+      "spelledSpeech": "E P I L E P S Y",
+      "spelledScreen": "E-P-I-L-E-P-S-Y"
+    },
+    {
+      "kind": "condition",
+      "input": "fibromialgia",
+      "offer": {
+        "heard": "fibromialgia",
+        "term": "fibromyalgia",
+        "start": 0,
+        "end": 12,
+        "distance": 1
+      },
+      "applied": "fibromyalgia",
+      "kept": "fibromialgia",
+      "spelledSpeech": "F I B R O M Y A L G I A",
+      "spelledScreen": "F-I-B-R-O-M-Y-A-L-G-I-A"
+    },
+    {
+      "kind": "condition",
+      "input": "multiple sclerosis",
+      "offer": null,
+      "applied": null,
+      "kept": "sclerosis",
+      "spelledSpeech": "S C L E R O S I S",
+      "spelledScreen": "S-C-L-E-R-O-S-I-S"
+    },
+    {
+      "kind": "allergy",
+      "input": "peanuts",
+      "offer": null,
+      "applied": null,
+      "kept": "peanuts",
+      "spelledSpeech": "P E A N U T S",
+      "spelledScreen": "P-E-A-N-U-T-S"
+    },
+    {
+      "kind": "allergy",
+      "input": "pennuts",
+      "offer": {
+        "heard": "pennuts",
+        "term": "peanuts",
+        "start": 0,
+        "end": 7,
+        "distance": 1
+      },
+      "applied": "peanuts",
+      "kept": "pennuts",
+      "spelledSpeech": "P E A N U T S",
+      "spelledScreen": "P-E-A-N-U-T-S"
+    },
+    {
+      "kind": "allergy",
+      "input": "shell fish",
+      "offer": null,
+      "applied": null,
+      "kept": "shell",
+      "spelledSpeech": "S H E L L",
+      "spelledScreen": "S-H-E-L-L"
+    },
+    {
+      "kind": "allergy",
+      "input": "dustmites",
+      "offer": {
+        "heard": "dustmites",
+        "term": "dust mites",
+        "start": 0,
+        "end": 9,
+        "distance": 0
+      },
+      "applied": "dust mites",
+      "kept": "dustmites",
+      "spelledSpeech": "D U S T, M I T E S",
+      "spelledScreen": "D-U-S-T M-I-T-E-S"
+    },
+    {
+      "kind": "drug",
+      "input": "",
+      "offer": null,
+      "applied": null,
+      "kept": null,
+      "spelledSpeech": null,
+      "spelledScreen": null
+    },
+    {
+      "kind": "drug",
+      "input": "12345",
+      "offer": null,
+      "applied": null,
+      "kept": null,
+      "spelledSpeech": null,
+      "spelledScreen": null
+    },
+    {
+      "kind": "drug",
+      "input": null,
+      "offer": null,
+      "applied": null,
+      "kept": null,
+      "spelledSpeech": null,
+      "spelledScreen": null
+    },
+    {
+      "kind": "unknown",
+      "input": "back loafin",
+      "offer": null,
+      "applied": null,
+      "kept": "loafin",
+      "spelledSpeech": "L O A F I N",
+      "spelledScreen": "L-O-A-F-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "levee tiracetam",
+      "offer": {
+        "heard": "levee tiracetam",
+        "term": "levetiracetam",
+        "start": 0,
+        "end": 15,
+        "distance": 1
+      },
+      "applied": "levetiracetam",
+      "kept": "tiracetam",
+      "spelledSpeech": "L E V E T I R A C E T A M",
+      "spelledScreen": "L-E-V-E-T-I-R-A-C-E-T-A-M"
+    },
+    {
+      "kind": "condition",
+      "input": "down syndrom",
+      "offer": {
+        "heard": "down syndrom",
+        "term": "down syndrome",
+        "start": 0,
+        "end": 12,
+        "distance": 1
+      },
+      "applied": "down syndrome",
+      "kept": "syndrom",
+      "spelledSpeech": "D O W N, S Y N D R O M E",
+      "spelledScreen": "D-O-W-N S-Y-N-D-R-O-M-E"
+    },
+    {
+      "kind": "condition",
+      "input": "bipoler disorder",
+      "offer": {
+        "heard": "bipoler disorder",
+        "term": "bipolar disorder",
+        "start": 0,
+        "end": 16,
+        "distance": 1
+      },
+      "applied": "bipolar disorder",
+      "kept": "disorder",
+      "spelledSpeech": "B I P O L A R, D I S O R D E R",
+      "spelledScreen": "B-I-P-O-L-A-R D-I-S-O-R-D-E-R"
+    },
+    {
+      "kind": "drug",
+      "input": "albuterol inhaler",
+      "offer": null,
+      "applied": null,
+      "kept": "albuterol",
+      "spelledSpeech": "A L B U T E R O L",
+      "spelledScreen": "A-L-B-U-T-E-R-O-L"
+    },
+    {
+      "kind": "drug",
+      "input": "gabapentin 300 mg",
+      "offer": null,
+      "applied": null,
+      "kept": "gabapentin",
+      "spelledSpeech": "G A B A P E N T I N",
+      "spelledScreen": "G-A-B-A-P-E-N-T-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Gaba pentin",
+      "offer": {
+        "heard": "Gaba pentin",
+        "term": "gabapentin",
+        "start": 0,
+        "end": 11,
+        "distance": 0
+      },
+      "applied": "Gabapentin",
+      "kept": "pentin",
+      "spelledSpeech": "G A B A P E N T I N",
+      "spelledScreen": "G-A-B-A-P-E-N-T-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Baclo fen",
+      "offer": {
+        "heard": "Baclo fen",
+        "term": "baclofen",
+        "start": 0,
+        "end": 9,
+        "distance": 0
+      },
+      "applied": "Baclofen",
+      "kept": "Baclo",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Backlo fan",
+      "offer": {
+        "heard": "Backlo fan",
+        "term": "baclofen",
+        "start": 0,
+        "end": 10,
+        "distance": 2
+      },
+      "applied": "Baclofen",
+      "kept": "Backlo",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Backliffin",
+      "offer": {
+        "heard": "Backliffin",
+        "term": "baclofen",
+        "start": 0,
+        "end": 10,
+        "distance": 4
+      },
+      "applied": "Baclofen",
+      "kept": "Backliffin",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Gaba Penton",
+      "offer": {
+        "heard": "Gaba Penton",
+        "term": "gabapentin",
+        "start": 0,
+        "end": 11,
+        "distance": 1
+      },
+      "applied": "Gabapentin",
+      "kept": "Penton",
+      "spelledSpeech": "G A B A P E N T I N",
+      "spelledScreen": "G-A-B-A-P-E-N-T-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Levittaracetam",
+      "offer": {
+        "heard": "Levittaracetam",
+        "term": "levetiracetam",
+        "start": 0,
+        "end": 14,
+        "distance": 3
+      },
+      "applied": "Levetiracetam",
+      "kept": "Levittaracetam",
+      "spelledSpeech": "L E V E T I R A C E T A M",
+      "spelledScreen": "L-E-V-E-T-I-R-A-C-E-T-A-M"
+    },
+    {
+      "kind": "drug",
+      "input": "Levetaracetam",
+      "offer": {
+        "heard": "Levetaracetam",
+        "term": "levetiracetam",
+        "start": 0,
+        "end": 13,
+        "distance": 1
+      },
+      "applied": "Levetiracetam",
+      "kept": "Levetaracetam",
+      "spelledSpeech": "L E V E T I R A C E T A M",
+      "spelledScreen": "L-E-V-E-T-I-R-A-C-E-T-A-M"
+    },
+    {
+      "kind": "allergy",
+      "input": "penicilin and peanuts",
+      "offer": {
+        "heard": "penicilin",
+        "term": "penicillin",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "penicillin and peanuts",
+      "kept": "penicilin",
+      "spelledSpeech": "P E N I C I L L I N",
+      "spelledScreen": "P-E-N-I-C-I-L-L-I-N"
+    },
+    {
+      "kind": "allergy",
+      "input": "Peanuts, penicilin",
+      "offer": {
+        "heard": "penicilin",
+        "term": "penicillin",
+        "start": 9,
+        "end": 18,
+        "distance": 1
+      },
+      "applied": "Peanuts, penicillin",
+      "kept": "penicilin",
+      "spelledSpeech": "P E N I C I L L I N",
+      "spelledScreen": "P-E-N-I-C-I-L-L-I-N"
+    },
+    {
+      "kind": "allergy",
+      "input": "Peanuts and penicillin",
+      "offer": null,
+      "applied": null,
+      "kept": "penicillin",
+      "spelledSpeech": "P E N I C I L L I N",
+      "spelledScreen": "P-E-N-I-C-I-L-L-I-N"
+    },
+    {
+      "kind": "drug",
+      "input": "codiene",
+      "offer": {
+        "heard": "codiene",
+        "term": "codeine",
+        "start": 0,
+        "end": 7,
+        "distance": 2
+      },
+      "applied": "codeine",
+      "kept": "codiene",
+      "spelledSpeech": "C O D E I N E",
+      "spelledScreen": "C-O-D-E-I-N-E"
+    },
+    {
+      "kind": "allergy",
+      "input": "codiene",
+      "offer": {
+        "heard": "codiene",
+        "term": "codeine",
+        "start": 0,
+        "end": 7,
+        "distance": 2
+      },
+      "applied": "codeine",
+      "kept": "codiene",
+      "spelledSpeech": "C O D E I N E",
+      "spelledScreen": "C-O-D-E-I-N-E"
+    },
+    {
+      "kind": "allergy",
+      "input": "Smoke",
+      "offer": null,
+      "applied": null,
+      "kept": "Smoke",
+      "spelledSpeech": "S M O K E",
+      "spelledScreen": "S-M-O-K-E"
+    },
+    {
+      "kind": "condition",
+      "input": "Migraines",
+      "offer": null,
+      "applied": null,
+      "kept": "Migraines",
+      "spelledSpeech": "M I G R A I N E S",
+      "spelledScreen": "M-I-G-R-A-I-N-E-S"
+    },
+    {
+      "kind": "allergy",
+      "input": "Peanut",
+      "offer": null,
+      "applied": null,
+      "kept": "Peanut",
+      "spelledSpeech": "P E A N U T",
+      "spelledScreen": "P-E-A-N-U-T"
+    },
+    {
+      "kind": "allergy",
+      "input": "tree nut",
+      "offer": null,
+      "applied": null,
+      "kept": "tree",
+      "spelledSpeech": "T R E E",
+      "spelledScreen": "T-R-E-E"
+    },
+    {
+      "kind": "condition",
+      "input": "retinitis pigmentosa",
+      "offer": null,
+      "applied": null,
+      "kept": "pigmentosa",
+      "spelledSpeech": "P I G M E N T O S A",
+      "spelledScreen": "P-I-G-M-E-N-T-O-S-A"
+    },
+    {
+      "kind": "condition",
+      "input": "retinitis pigmentossa",
+      "offer": {
+        "heard": "retinitis pigmentossa",
+        "term": "retinitis pigmentosa",
+        "start": 0,
+        "end": 21,
+        "distance": 1
+      },
+      "applied": "retinitis pigmentosa",
+      "kept": "pigmentossa",
+      "spelledSpeech": "R E T I N I T I S, P I G M E N T O S A",
+      "spelledScreen": "R-E-T-I-N-I-T-I-S P-I-G-M-E-N-T-O-S-A"
+    },
+    {
+      "kind": "condition",
+      "input": "Diabetic",
+      "offer": {
+        "heard": "Diabetic",
+        "term": "diabetes",
+        "start": 0,
+        "end": 8,
+        "distance": 2
+      },
+      "applied": "Diabetes",
+      "kept": "Diabetic",
+      "spelledSpeech": "D I A B E T E S",
+      "spelledScreen": "D-I-A-B-E-T-E-S"
+    },
+    {
+      "kind": "drug",
+      "input": "Stool softener",
+      "offer": {
+        "heard": "Stool",
+        "term": "sotalol",
+        "start": 0,
+        "end": 5,
+        "distance": 3
+      },
+      "applied": "Sotalol softener",
+      "kept": "softener",
+      "spelledSpeech": "S O T A L O L",
+      "spelledScreen": "S-O-T-A-L-O-L"
+    },
+    {
+      "kind": "drug",
+      "input": "Bāclofen",
+      "offer": null,
+      "applied": null,
+      "kept": "Bāclofen",
+      "spelledSpeech": "B A C L O F E N",
+      "spelledScreen": "B-A-C-L-O-F-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Gabapentína",
+      "offer": {
+        "heard": "Gabapentína",
+        "term": "gabapentin",
+        "start": 0,
+        "end": 11,
+        "distance": 1
+      },
+      "applied": "Gabapentin",
+      "kept": "Gabapentína",
+      "spelledSpeech": "G A B A P E N T I N",
+      "spelledScreen": "G-A-B-A-P-E-N-T-I-N"
+    },
+    {
+      "kind": "condition",
+      "input": "Sjögren",
+      "offer": null,
+      "applied": null,
+      "kept": "Sjögren",
+      "spelledSpeech": "S J O G R E N",
+      "spelledScreen": "S-J-O-G-R-E-N"
+    },
+    {
+      "kind": "drug",
+      "input": "Zorblax 10 milligrams",
+      "offer": null,
+      "applied": null,
+      "kept": "Zorblax",
+      "spelledSpeech": "Z O R B L A X",
+      "spelledScreen": "Z-O-R-B-L-A-X"
+    },
+    {
+      "kind": "drug",
+      "input": "I don't know",
+      "offer": null,
+      "applied": null,
+      "kept": null,
+      "spelledSpeech": null,
+      "spelledScreen": null
+    },
+    {
+      "kind": "allergy",
+      "input": "I'm allergic to latex",
+      "offer": null,
+      "applied": null,
+      "kept": "latex",
+      "spelledSpeech": "L A T E X",
+      "spelledScreen": "L-A-T-E-X"
+    }
+  ]
+}

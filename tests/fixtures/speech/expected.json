@@ -7,5 +7,13 @@
   "yes":           { "type": "yesno",   "value": true },
   "text-hospital": { "type": "text",    "value": "Maine Medical Center in Portland" },
   "routing":       { "type": "routing", "value": "123456789" },
-  "silence":       { "type": "text",    "value": null }
+  "silence":       { "type": "text",    "value": null },
+  "med-baclofen-samantha":        { "type": "text", "medical": "drug", "value": "Baclofen" },
+  "med-baclofen-daniel":          { "type": "text", "medical": "drug", "value": "Baclofen" },
+  "med-gabapentin-samantha":      { "type": "text", "medical": "drug", "value": "Gabapentin" },
+  "med-gabapentin-daniel":        { "type": "text", "medical": "drug", "value": "Gabapentin" },
+  "med-levetiracetam-samantha":   { "type": "text", "medical": "drug", "value": "Levetiracetam" },
+  "med-levetiracetam-daniel":     { "type": "text", "medical": "drug", "value": "Levetiracetam" },
+  "med-methylphenidate-samantha": { "type": "text", "medical": "drug", "value": "Methylphenidate" },
+  "med-methylphenidate-daniel":   { "type": "text", "medical": "drug", "value": "Methylphenidate" }
 }

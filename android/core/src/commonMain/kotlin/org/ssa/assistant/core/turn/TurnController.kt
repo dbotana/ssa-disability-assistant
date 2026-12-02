@@ -11,9 +11,14 @@ import org.ssa.assistant.core.I18n
 import org.ssa.assistant.core.js.jsRound
 import org.ssa.assistant.core.KEY_COMMANDS
 import org.ssa.assistant.core.LanguageSettings
+import org.ssa.assistant.core.MedicalMatch
 import org.ssa.assistant.core.Option
 import org.ssa.assistant.core.Phrases
 import org.ssa.assistant.core.Question
+import org.ssa.assistant.core.applyMatch
+import org.ssa.assistant.core.keptWord
+import org.ssa.assistant.core.matchMedical
+import org.ssa.assistant.core.spellWord
 import org.ssa.assistant.core.engine.Engine
 import org.ssa.assistant.core.js.js
 import org.ssa.assistant.core.js.jsTrim
@@ -152,6 +157,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     private val sensitiveTypes: Set<String> = schema.sensitiveTypes.toSet()
     private val schemaNodes: List<Node> = flatten(schema.sections)
+    private val medicalTerms = schema.medicalTerms
 
     // -- languages ---------------------------------------------------------------
     //
@@ -205,7 +211,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     // The one overlay a value read-back opens, awaiting yes or no.
     private var pending: Pending? = null
-    private data class Pending(val question: Question, val value: Any?)
+    private data class Pending(val question: Question, val value: Any?, val proposal: MedicalMatch? = null)
 
     // Correction state. Exactly one of these is active at a time.
     private var correcting: Correction? = null
@@ -461,6 +467,43 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private fun cancelListening() {
         if (ports.audio.isRecording()) ports.audio.cancelRecording()
         captureKind = null
+    }
+
+    // -- the medical dictionary offer ---------------------------------------------
+    //
+    // On a medication, condition, allergy or DS-diagnosis answer the transcript
+    // is matched against the pinned dictionary by sound and spelling. A match is
+    // offered in the read-back and never substituted: "yes" commits the
+    // dictionary spelling, "no" keeps what was said. Dictionary offers are
+    // English-only, because the list is English (TODO.md).
+
+    private fun medicalOffer(q: Question, value: Any?): MedicalMatch? {
+        val kind = q.medical ?: return null
+        val text = value as? String ?: return null
+        if (inputLang() != "en") return null
+        return matchMedical(text, kind, medicalTerms)
+    }
+
+    /**
+     * Open the offer read-back. It opens even when confirm-each-answer is off and
+     * on a typed question without `confirm`: an offer must never be silent.
+     */
+    private suspend fun openOffer(q: Question, value: Any?, offer: MedicalMatch, key: String) {
+        pending = Pending(q, value, offer)
+        // Every word of the term is spelled: it is exactly what "yes" writes.
+        fun vars(style: String) = mapOf(
+            "heard" to offer.heard,
+            "term" to offer.term,
+            "spelled" to spellWord(offer.term, style)
+        )
+        val readBack = msg(key, vars("speech"))
+        questionTextContent = msg(key, vars("screen"), "screen")
+        hintTextContent = msg("accept_hint", emptyMap(), "screen")
+        ports.announce(readBack, false)
+        // Through awaitSpeakSegments, so `repeat` replays the offer.
+        awaitSpeakSegments(listOf(readBack))
+        emit()
+        resumeListening()
     }
 
     // -- starting ------------------------------------------------------------------
@@ -765,18 +808,33 @@ class TurnController(private val ports: Ports, schema: Schema) {
             return
         }
 
+        // A known-sounding medical word gets its dictionary spelling offered
+        // before the ordinary read-back, and offered even when confirmation is off.
+        val offer = medicalOffer(q, result.value)
+        if (offer != null) { openOffer(q, result.value, offer, "readback_suggest"); return }
+
         // One confirmation, for everything the user spoke (or for the fields
         // that demand it). The read-back speaks the parsed value, digit by
         // digit where that is how a misheard digit is caught.
         if (q.confirm || confirmEachAnswer) {
             pending = Pending(q, result.value)
+            val spelling = if (q.medical != null) keptWord(result.value as? String) else null
+            val readBackKey = if (spelling != null) "readback_heard_spelled" else "readback_heard"
             val readBack = msg(
-                "readback_heard",
-                mapOf("value" to speakValue(result.value, q.type, q.options)),
+                readBackKey,
+                if (spelling != null) mapOf(
+                    "value" to speakValue(result.value, q.type, q.options),
+                    "word" to spelling,
+                    "spelled" to spellWord(spelling, "speech"),
+                ) else mapOf("value" to speakValue(result.value, q.type, q.options)),
             )
             questionTextContent = msg(
-                "readback_heard",
-                mapOf("value" to screenValue(result.value, q.type, q.options)),
+                readBackKey,
+                if (spelling != null) mapOf(
+                    "value" to screenValue(result.value, q.type, q.options),
+                    "word" to spelling,
+                    "spelled" to spellWord(spelling, "screen"),
+                ) else mapOf("value" to screenValue(result.value, q.type, q.options)),
                 "screen",
             )
             hintTextContent = msg("accept_hint", emptyMap(), "screen")
@@ -824,15 +882,26 @@ class TurnController(private val ports: Ports, schema: Schema) {
     suspend fun acceptReadBack() {
         if (!readBackOpen()) return
         cancelListening()
-        val value = pending!!.value
+        val p = pending!!
         pending = null
-        commit(value)
+        commit(if (p.proposal != null) applyMatch(p.value as String, p.proposal) else p.value)
     }
 
     suspend fun rejectReadBack() {
         if (!readBackOpen()) return
         cancelListening()
-        val q = pending!!.question
+        val p = pending!!
+        if (p.proposal != null) {
+            // "Keep what was said if the user says no" (TODO.md): the answer is
+            // kept, not re-asked, and the user is told how to fix it later.
+            pending = null
+            val kept = msg("readback_kept_heard", mapOf("value" to speakValue(p.value, "text", null)))
+            ports.announce(kept, true)
+            speakOut(kept, interrupt = false, lang = outputLang())
+            commit(p.value)
+            return
+        }
+        val q = p.question
         pending = null
         // The same question reopens without its prompt being read again. The
         // user heard it a moment ago and is only fixing what was heard.
@@ -927,15 +996,27 @@ class TurnController(private val ports: Ports, schema: Schema) {
             reask(result.clarifyPrompt?.let { out(it) } ?: out(say("REASK", "notRight")))
             return
         }
+        val offer = medicalOffer(q, result.value)
+        if (offer != null) { openOffer(q, result.value, offer, "readback_suggest_typed"); return }
         if (q.confirm) {
             pending = Pending(q, result.value)
+            val spelling = if (q.medical != null) keptWord(result.value as? String) else null
+            val readBackKey = if (spelling != null) "readback_typed_spelled" else "readback_typed"
             val readBack = msg(
-                "readback_typed",
-                mapOf("value" to speakValue(result.value, q.type, q.options)),
+                readBackKey,
+                if (spelling != null) mapOf(
+                    "value" to speakValue(result.value, q.type, q.options),
+                    "word" to spelling,
+                    "spelled" to spellWord(spelling, "speech"),
+                ) else mapOf("value" to speakValue(result.value, q.type, q.options)),
             )
             questionTextContent = msg(
-                "readback_typed",
-                mapOf("value" to screenValue(result.value, q.type, q.options)),
+                readBackKey,
+                if (spelling != null) mapOf(
+                    "value" to screenValue(result.value, q.type, q.options),
+                    "word" to spelling,
+                    "spelled" to spellWord(spelling, "screen"),
+                ) else mapOf("value" to screenValue(result.value, q.type, q.options)),
                 "screen",
             )
             hintTextContent = msg("accept_hint", emptyMap(), "screen")

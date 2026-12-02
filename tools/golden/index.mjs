@@ -75,6 +75,8 @@ import {
   SIMBA_SYMBOLS, NUMBER_WORDS, DEFAULT_NUMBER_LANGUAGE, RESPELL, normalizeForSpeech,
   speechSegments, unknownSymbols, lingalaSpeechCorpus
 } from '../../src/speech-normalize.js';
+import { MEDICAL_TERMS } from '../../src/medical-terms.js';
+import { soundKey, editDistance, matchMedical, applyMatch, keptWord, spellWord } from '../../src/medical.js';
 
 // Every golden is generated in UTC. The parser and the DS mapping read the
 // date through local-time getters, so a generator run on a machine in another
@@ -178,6 +180,7 @@ function currentView(q) {
     allowFuture: !!q.allowFuture,
     per: q.per ?? null,
     kind: q.kind ?? null,
+    medical: q.medical ?? null,
     hint: q.hint ?? null,
     warn: q.warn ?? null,
     options: q.options ? q.options.map(o => o.value) : null
@@ -393,6 +396,139 @@ async function goldenParse() {
   }
 
   write('parse', { now: NOW().toISOString(), cases, typed, perQuestion });
+}
+
+// ---------------------------------------------------------------------------
+// medical dictionary matching
+// ---------------------------------------------------------------------------
+
+/**
+ * The phonetic key, the matcher and the read-back spelling, over a fixed table.
+ * The Kotlin port must return the same offer (including its offsets) and the
+ * same applied, kept and spelled values for every case here.
+ */
+async function goldenMedicalMatch() {
+  const soundWords = [
+    'baclofen', 'backloafin', 'backofthem', 'gabapentin', 'gabapentine',
+    'levetiracetam', 'levatirazetam', 'methylphenidate', 'methylfenidate',
+    'penicilin', 'penicillin', 'poland', 'pollen', 'pharmacy', 'physical',
+    'Thomas', 'knife', 'write', 'chronic', 'lamb', 'autumn', 'rough', 'queen',
+    'shingle', 'check'
+  ];
+  const soundKeys = soundWords.map(word => ({ word, key: soundKey(word) }));
+
+  // { kind, input }, in this order. Covers every case tests/medical.js checks,
+  // plus punctuation, a mid-sentence match, exact multi-word terms, a case that
+  // is too ambiguous to offer, and an allergy answer that names a drug.
+  const table = [
+    { kind: 'drug', input: 'Back loafin' },
+    { kind: 'drug', input: 'back of them' },
+    { kind: 'drug', input: 'backloafen' },
+    { kind: 'drug', input: 'gabapentine' },
+    { kind: 'drug', input: 'levatirazetam' },
+    { kind: 'drug', input: 'methylfenidate' },
+    { kind: 'allergy', input: 'penicilin' },
+    { kind: 'allergy', input: 'Poland' },
+    { kind: 'drug', input: 'Baclofen' },
+    { kind: 'drug', input: 'I take baclofen daily' },
+    { kind: 'drug', input: 'none' },
+    { kind: 'drug', input: 'blue' },
+    { kind: 'drug', input: 'Lioresal' },
+    { kind: 'drug', input: 'Tylenol' },
+    { kind: 'drug', input: 'I take back loafin twice' },
+    { kind: 'condition', input: 'cerebral palsy' },
+    { kind: 'condition', input: 'serebral palsy' },
+    { kind: 'condition', input: 'I have diabetes' },
+    { kind: 'condition', input: 'autisim' },
+    { kind: 'drug', input: 'back loafin.' },
+    { kind: 'drug', input: 'gabapentine,' },
+    { kind: 'drug', input: 'metforman' },
+    { kind: 'drug', input: 'amoxicilin' },
+    { kind: 'drug', input: 'prednison' },
+    { kind: 'drug', input: 'warferin' },
+    { kind: 'drug', input: 'insullin' },
+    { kind: 'drug', input: 'sertralene' },
+    { kind: 'drug', input: 'lisinipril' },
+    { kind: 'drug', input: 'atorvastatine' },
+    { kind: 'drug', input: 'omeprazol' },
+    { kind: 'drug', input: 'trazadone' },
+    { kind: 'drug', input: 'clonazapam' },
+    { kind: 'drug', input: 'oxycodone' },
+    { kind: 'drug', input: 'oxycontin' },
+    { kind: 'drug', input: 'cluoxetine' },
+    { kind: 'condition', input: 'epilepsi' },
+    { kind: 'condition', input: 'fibromialgia' },
+    { kind: 'condition', input: 'multiple sclerosis' },
+    { kind: 'allergy', input: 'peanuts' },
+    { kind: 'allergy', input: 'pennuts' },
+    { kind: 'allergy', input: 'shell fish' },
+    { kind: 'allergy', input: 'dustmites' },
+    { kind: 'drug', input: '' },
+    { kind: 'drug', input: '12345' },
+    { kind: 'drug', input: null },
+    { kind: 'unknown', input: 'back loafin' },
+    { kind: 'drug', input: 'levee tiracetam' },
+    { kind: 'condition', input: 'down syndrom' },
+    { kind: 'condition', input: 'bipoler disorder' },
+    { kind: 'drug', input: 'albuterol inhaler' },
+    { kind: 'drug', input: 'gabapentin 300 mg' },
+    // A known name split in the wrong place: offered at distance 0.
+    { kind: 'drug', input: 'Gaba pentin' },
+    { kind: 'drug', input: 'Baclo fen' },
+    // What Whisper base.en wrote for the eval clips (tests/fixtures/speech).
+    { kind: 'drug', input: 'Backlo fan' },
+    { kind: 'drug', input: 'Backliffin' },
+    { kind: 'drug', input: 'Gaba Penton' },
+    { kind: 'drug', input: 'Levittaracetam' },
+    { kind: 'drug', input: 'Levetaracetam' },
+    // Lists: the word already right is left alone, the other is still offered.
+    { kind: 'allergy', input: 'penicilin and peanuts' },
+    { kind: 'allergy', input: 'Peanuts, penicilin' },
+    { kind: 'allergy', input: 'Peanuts and penicillin' },
+    // Scope: a drug allergy finds drugs; a condition is never an allergy.
+    { kind: 'drug', input: 'codiene' },
+    { kind: 'allergy', input: 'codiene' },
+    { kind: 'allergy', input: 'Smoke' },
+    // A plural or singular of a known term is the same answer.
+    { kind: 'condition', input: 'Migraines' },
+    { kind: 'allergy', input: 'Peanut' },
+    { kind: 'allergy', input: 'tree nut' },
+    // Multi-word terms: exact, and offered (spelled word by word).
+    { kind: 'condition', input: 'retinitis pigmentosa' },
+    { kind: 'condition', input: 'retinitis pigmentossa' },
+    { kind: 'condition', input: 'Diabetic' },
+    // A false offer the permissive bounds allow; "no" keeps the answer.
+    { kind: 'drug', input: 'Stool softener' },
+    // An accented letter stays inside its word and folds to ASCII for
+    // matching; the offsets are UTF-16 in both ports.
+    { kind: 'drug', input: 'Bāclofen' },
+    { kind: 'drug', input: 'Gabapentína' },
+    { kind: 'condition', input: 'Sjögren' },
+    // What the ordinary read-back spells, and what it must not.
+    { kind: 'drug', input: 'Zorblax 10 milligrams' },
+    { kind: 'drug', input: "I don't know" },
+    { kind: 'allergy', input: "I'm allergic to latex" }
+  ];
+
+  // `kept` is the word the ordinary read-back spells; the spelled fields are
+  // what the turn speaks and shows: the whole term when there is an offer,
+  // else the kept word.
+  const cases = table.map(({ kind, input }) => {
+    const offer = typeof input === 'string' ? matchMedical(input, { kind }) : null;
+    const kept = keptWord(input);
+    const spelled = offer ? offer.term : kept;
+    return {
+      kind,
+      input,
+      offer,
+      applied: offer ? applyMatch(input, offer) : null,
+      kept,
+      spelledSpeech: spelled ? spellWord(spelled, 'speech') : null,
+      spelledScreen: spelled ? spellWord(spelled, 'screen') : null
+    };
+  });
+
+  write('medmatch', { termCount: MEDICAL_TERMS.length, soundKeys, cases });
 }
 
 // ---------------------------------------------------------------------------
@@ -1213,6 +1349,7 @@ async function goldenTranscripts() {
 async function main() {
   await goldenI18n();
   await goldenParse();
+  await goldenMedicalMatch();
   await goldenChoice();
   await goldenWalks();
   await goldenPdf();

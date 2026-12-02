@@ -1,0 +1,47 @@
+# A medication name the transcriber turns into two words ("back loafin") is
+# matched against the pinned dictionary by sound and spelling. The offer is
+# only ever offered: saying yes commits the dictionary spelling, Baclofen.
+scenario: a medical match is offered and accepted
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  # Walk to the review screen: form choice, then everything else skipped.
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  # Add a medication from the review screen.
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+      spoken: "Adding a new medication"
+  - say: back loafin
+  - expect:
+      readback: open
+      question: "Did you mean baclofen"
+      spoken: "I heard Back loafin\. Did you mean baclofen, B A C L O F E N"
+  - say: yes
+  - expect:
+      question: "Why do you take it"
+  - say: skip
+  - expect:
+      question: "provider prescribed it"
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Baclofen
+            reason: null
+            prescribed_by: null

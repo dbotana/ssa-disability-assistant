@@ -467,7 +467,7 @@ export const SECTIONS = [
         itemLabel: 'condition',
         entryIsFirstField: true,
         fields: [
-          { id: 'name', prompt: 'What is the name of this condition?', type: 'text', required: true, hint: 'If you have cancer, please include the stage and type.' }
+          { id: 'name', prompt: 'What is the name of this condition?', type: 'text', required: true, medical: 'condition', hint: 'If you have cancer, please include the stage and type.' }
         ]
       },
       {
@@ -480,7 +480,7 @@ export const SECTIONS = [
         repeatPrompt: 'Do you have another diagnosis to list?',
         itemLabel: 'diagnosis',
         fields: [
-          { id: 'name', prompt: 'What is the diagnosis?', type: 'text', required: true }
+          { id: 'name', prompt: 'What is the diagnosis?', type: 'text', required: true, medical: 'condition' }
         ]
       },
       {
@@ -499,9 +499,9 @@ export const SECTIONS = [
     title: 'Allergies, diet, and developmental diagnosis',
     forms: ['ds'],
     questions: [
-      { id: 'medication_allergies', prompt: 'Do you have any medication allergies? Tell me what they are, or say none.', type: 'text' },
-      { id: 'food_allergies', prompt: 'Any food allergies? Tell me what they are, or say none.', type: 'text' },
-      { id: 'environmental_allergies', prompt: 'Any environmental allergies, such as pollen, dust, or animals? Tell me what they are, or say none.', type: 'text' },
+      { id: 'medication_allergies', prompt: 'Do you have any medication allergies? Tell me what they are, or say none.', type: 'text', medical: 'allergy' },
+      { id: 'food_allergies', prompt: 'Any food allergies? Tell me what they are, or say none.', type: 'text', medical: 'allergy' },
+      { id: 'environmental_allergies', prompt: 'Any environmental allergies, such as pollen, dust, or animals? Tell me what they are, or say none.', type: 'text', medical: 'allergy' },
       { id: 'dietary_restrictions', prompt: 'Do you have any dietary restrictions? Tell me what they are, or say none.', type: 'text' },
       { id: 'has_idd_dx', prompt: 'Have you been diagnosed with an intellectual disability, a developmental disability, or autism?', type: 'yesno' },
       { id: 'idd_dx_date', prompt: 'About when were you diagnosed? A month and year is fine.', type: 'monthyear', askIf: { eq: ['has_idd_dx', true] },
@@ -515,7 +515,7 @@ export const SECTIONS = [
         repeatPrompt: 'Did the evaluation confirm another diagnosis?',
         itemLabel: 'confirmed diagnosis',
         fields: [
-          { id: 'name', prompt: 'What is the confirmed diagnosis?', type: 'text', required: true }
+          { id: 'name', prompt: 'What is the confirmed diagnosis?', type: 'text', required: true, medical: 'condition' }
         ]
       }
     ]
@@ -575,7 +575,7 @@ export const SECTIONS = [
         repeatPrompt: 'Do you have another medication to add?',
         itemLabel: 'medication',
         fields: [
-          { id: 'name', prompt: 'What is the name of this medication?', type: 'text', verbatim: 'name', required: true },
+          { id: 'name', prompt: 'What is the name of this medication?', type: 'text', verbatim: 'name', medical: 'drug', required: true },
           { id: 'reason', prompt: 'Why do you take it?', type: 'text', hint: 'If you are not sure, you can say skip.' },
           { id: 'prescribed_by', prompt: 'Which provider prescribed it?', type: 'text', verbatim: 'name' }
         ]
@@ -993,6 +993,15 @@ export const SENSITIVE_TYPES = new Set(['ssn', 'routing', 'account']);
  * There is no `translate` flag. tests/schema-data.js lints `verbatim`.
  */
 export const VERBATIM_KINDS = new Set(['name', 'place', 'identifier']);
+
+/**
+ * The questions a spoken answer is matched against the pinned medical
+ * dictionary (data/medical/terms.tsv). The value names which kinds of term the
+ * question looks in: a drug name, a condition, or an allergy (which also finds
+ * drugs). A match is offered in the read-back, never
+ * substituted. tests/schema-data.js lints this flag.
+ */
+export const MEDICAL_KINDS = new Set(['drug', 'condition', 'allergy']);
 
 /** Section id -> title, for progress announcements. */
 export const SECTION_TITLES = Object.fromEntries(SECTIONS.map(s => [s.id, s.title]));

@@ -1,0 +1,44 @@
+# The user refuses the dictionary spelling. "No" keeps what was said — it does
+# not re-ask the question — and says so, and the answer moves on as spoken.
+scenario: a medical match is offered and refused
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+  - say: back loafin
+  - expect:
+      readback: open
+      spoken: "I heard Back loafin\. Did you mean baclofen, B A C L O F E N"
+  - say: "no"
+  - expect:
+      readback: closed
+      spoken: "I kept Back loafin"
+      question: "Why do you take it"
+  - say: skip
+  - expect:
+      question: "provider prescribed it"
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Back loafin
+            reason: null
+            prescribed_by: null

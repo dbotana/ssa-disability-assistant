@@ -21,6 +21,8 @@ data class Question(
     val per: String? = null,
     /** number: "year" for a question asking for a year. */
     val kind: String? = null,
+    /** The medical dictionary kind this answer is offered against, or null. */
+    val medical: String? = null,
     val section: String? = null,
     val sectionTitle: String? = null,
     val loopId: String? = null,

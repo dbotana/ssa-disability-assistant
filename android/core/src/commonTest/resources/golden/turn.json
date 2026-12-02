@@ -504,6 +504,117 @@
       }
     },
     {
+      "scenario": "a medical match is offered and accepted",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new medication.",
+        "What is the name of this medication?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "Why do you take it?",
+        "Which provider prescribed it?",
+        "Do you have another medication to add?",
+        "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "announced": [
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "medications": [
+          {
+            "name": "Baclofen",
+            "reason": null,
+            "prescribed_by": null
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "a medical match is offered and refused",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new medication.",
+        "What is the name of this medication?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "I kept Back loafin. To fix it later, say change.",
+        "Why do you take it?",
+        "Which provider prescribed it?",
+        "Do you have another medication to add?",
+        "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "announced": [
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "I kept Back loafin. To fix it later, say change.",
+        "I added medication 1. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "medications": [
+          {
+            "name": "Back loafin",
+            "reason": null,
+            "prescribed_by": null
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "a medical word with no match is read back spelled",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "I heard adult disability starter kit. Is that correct?",
+        "Your answers are ready. 11 required answers are still blank: Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both? What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new medication.",
+        "What is the name of this medication?",
+        "I heard Zorblax. Zorblax is spelled Z O R B L A X. Is that correct?",
+        "Why do you take it?",
+        "Which provider prescribed it?",
+        "Do you have another medication to add?",
+        "I heard no. Is that correct?"
+      ],
+      "announced": [
+        "I heard adult disability starter kit. Is that correct?",
+        "Your answers are ready. 11 required answers are still blank: Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both? What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "I heard Zorblax. Zorblax is spelled Z O R B L A X. Is that correct?",
+        "I heard no. Is that correct?"
+      ],
+      "answers": {
+        "medications": [
+          {
+            "name": "Zorblax",
+            "reason": null,
+            "prescribed_by": null
+          }
+        ]
+      }
+    },
+    {
       "scenario": "mixed channels",
       "languages": {
         "input": "en",

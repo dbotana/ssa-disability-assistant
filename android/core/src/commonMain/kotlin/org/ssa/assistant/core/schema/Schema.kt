@@ -1,6 +1,7 @@
 package org.ssa.assistant.core.schema
 
 import org.ssa.assistant.core.readResource
+import org.ssa.assistant.core.MedicalTerm
 import org.ssa.assistant.core.Option
 import org.ssa.assistant.core.Question
 import org.ssa.assistant.core.json.Json
@@ -37,6 +38,8 @@ data class Schema(
     val worksheet: Json.Obj = Json.Obj(),
     /** The language table, catalogues and lexicons (the `i18n` export). */
     val i18n: Json.Obj = Json.Obj(),
+    /** The pinned medical dictionary (data/medical/terms.tsv, via `medicalTerms`). */
+    val medicalTerms: List<MedicalTerm> = emptyList(),
 )
 
 /** What a form's PDF says about itself — TEMPLATE, FILE_PREFIX, TITLE, ADDENDUM in its JS spec. */
@@ -89,7 +92,14 @@ object SchemaLoader {
                 )
             },
             worksheet = obj["worksheet"]?.asObject() ?: Json.Obj(),
-            i18n = obj["i18n"]?.asObject() ?: Json.Obj()
+            i18n = obj["i18n"]?.asObject() ?: Json.Obj(),
+            medicalTerms = (obj["medicalTerms"]?.asArray()?.items ?: emptyList()).map {
+                val o = it.asObject() ?: throw IllegalArgumentException("medicalTerms entry is not an object")
+                MedicalTerm(
+                    term = o["term"]?.asString() ?: throw IllegalArgumentException("medicalTerms entry has no term"),
+                    kind = o["kind"]?.asString() ?: throw IllegalArgumentException("medicalTerms entry has no kind")
+                )
+            }
         )
     }
 }
@@ -290,6 +300,7 @@ fun questionFromSchema(f: Json.Obj): Question = Question(
     allowFuture = jsTruthy(f["allowFuture"]),
     per = f["per"]?.asString(),
     kind = f["kind"]?.asString(),
+    medical = f["medical"]?.asString(),
     section = f["section"]?.asString(),
     sectionTitle = f["sectionTitle"]?.asString(),
     loopId = f["loopId"]?.asString(),
