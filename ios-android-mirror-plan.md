@@ -5913,6 +5913,107 @@ code before the finishing pass's fixes); the iOS app tests (`xcodebuild test` in
 XCFramework was rebuilt); `node tests/ios-audit.js` after that build; and the TalkBack/VoiceOver
 check of the offer read-back.
 
+### Medical terms, items 3 and 4 (2026-12-02): spelling fallback, c/k/s, Whisper prompt
+
+Run record: `agent-loop-runs/2026-12-02-0913-read-agents-md-first-continue-todo/`. Earlier
+implement steps stopped (interrupted, then three errors); the work below was finished from the
+files they left and verified end to end.
+
+**What changed.** JS first, then the port. The shells needed no source change for the spelling or
+the first letter; they were rebuilt and tested.
+
+- **Spelling by voice.** `src/spell.js` ↔ `core/.../Spell.kt`: `parseSpelling`, `applySpelling`,
+  `spelledValue`, `spellLetters`, `MAX_SPELLED = 40`. English letter names, digits, "double u",
+  "b as in boy", `space`/`dash`/`apostrophe`, `scratch that`/`delete`, `done` and `cancel`; any
+  other token is split into its characters, so a helper typing the whole word spells it too.
+  `SpellGoldenTest` reads the new `spell.json` (38 cases). The turn overlay lives in
+  `src/turn.js` ↔ `TurnController.kt`: `Pending.spelling`, one shared `speakReadBack()` for the
+  offer and ordinary read-backs, `spell_hint`, the `spell` command (last in `LOCAL_COMMANDS`),
+  and the spelling meaning of `acceptReadBack`/`rejectReadBack`. It starts only from an open
+  read-back on a `medical` question in English. Every utterance reads the whole spelling back
+  ("B A C", then "B A C L O F E N"); `done` asks "You spelled … Is that correct?" and only yes
+  writes it, replacing the whole answer. No, `cancel`, the No button, N/Escape or Back discard it
+  and re-read the original read-back, where an offer is still open. Seven strings went to
+  `src/i18n/messages.js`; the French and Lingala drafts are in the catalogues for the owner's
+  review. Four shared scenarios: `spell-accepted.yaml`, `spell-cancelled.yaml`,
+  `spell-rejected.yaml`, `spell-typed.yaml`.
+- **One small turn fix.** `onKey` now handles an open read-back before the `panel !==
+  'interview'` early return, in both ports. A read-back opened from Review (a correction or a new
+  list item) keeps the review panel underneath, and its hint already offered Space/N there, but
+  the keys used to be ignored. This is what makes the accepted/cancelled/typed scenarios' Space
+  and N steps work.
+- **c/k/s first letter.** `src/medical.js` ↔ `Medical.kt`: a differing first letter is allowed
+  only among c, k and s, with at least six letters on both sides and a sound key at most one edit
+  apart; every other gate is unchanged. "serebral palsy", "klonazepam", "kaptopril", "sirrhosis",
+  "selecoxib", "karbamazepine" and "kasein" are now offered; "kulfa", "cotabol", "skoliosis" and
+  already-right words are not. `tools/medical-false-offers.mjs` measures exact versus cks:
+  **in-repo total new 0, lost 0**; `/usr/share/dict/words` **7 new, 0 lost** (condition 2,
+  allergy 5, drug 0), listed in TODO.md.
+- **Whisper prompt.** Measurement tooling only (`promptPrefix`, `transcribePrompted` in
+  `tools/stt-common.mjs`; `--prompt=none|v1|v2|v3` in `tools/stt-eval.mjs`). Baseline 3/8 kept
+  as heard and 8/8 after matching; `none` 3/8 and 8/8; `v1` 3/8 and 8/8; `v2` 2/8 and 7/8;
+  `v3` 2/8 and 8/8. Nothing beat the baseline, so nothing ships and TODO.md's item stays open
+  with the numbers. No non-medical clip changed in any run.
+- **Parity artifacts.** New `spell.json`; regenerated `medmatch.json` (the c/k/s cases),
+  `turn.json` and `appstate.json` (the four scenarios and the spelling overlay), `i18n.json` and
+  `tools/schema.json` (the seven strings). The four scenario hashes were appended to
+  `android/core/turn-scenarios.SHA256SUMS`; the `schema.json` line of
+  `ios/App/SsaResources.SHA256SUMS` was re-pinned. `tools/golden/index.mjs` and
+  `tools/export-schema.mjs` were run twice and gave identical hashes.
+
+**Commands and results** (each on its own, from the directory shown):
+
+```sh
+# repository root
+for f in tests/*.js; do node "$f"; done     # 30 files, 29 pass; tests/audio-manifest.js fails only
+                                            # on the known too_long clip
+node tools/smoke.mjs                        # Smoke test passed.
+node tools/medical-false-offers.mjs         # total new 0, lost 0
+node tools/medical-false-offers.mjs /usr/share/dict/words   # in-repo new 0, lost 0; total new 7, lost 0
+node tools/stt-eval.mjs                     # 12/17 kept; 3/8 medical as heard; 8/8 after matching; exit 0
+node tools/stt-eval.mjs --prompt=none       # 3/8 and 8/8, exit 0
+node tools/stt-eval.mjs --prompt=v1         # 3/8 and 8/8, exit 0
+node tools/stt-eval.mjs --prompt=v2         # 2/8 and 7/8, exit 1
+node tools/stt-eval.mjs --prompt=v3         # 2/8 and 8/8, exit 0
+TZ=UTC node tools/golden/index.mjs          # twice, exit 1 only on the too_long clip; hashes identical
+node tools/export-schema.mjs                # twice; the second pass changed no byte
+node tests/vendor-integrity.js              # all checks passed
+node tests/i18n.js                          # all checks passed
+DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs
+#   exit 1: stops at index.mjs's too_long exit; would also fail on uncommitted goldens
+# android/
+TZ=UTC ./gradlew :core:jvmTest              # 162 tests, 0 failures (SpellGoldenTest included)
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata   # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#   143 tests, 0 failures
+TZ=UTC ./gradlew :models:jvmTest            # 74 tests, 0 failures
+TZ=UTC ./gradlew :app:assembleDebug         # BUILD SUCCESSFUL
+./tools/audit-permissions.sh app/build/outputs/apk/debug/app-debug.apk $(find app/build/intermediates/merged_manifest -name AndroidManifest.xml)
+#   permission audit clean (4 artifacts)
+./tools/audit-native.sh app/build/outputs/apk/debug/app-debug.apk   # native audit clean (6 libraries in 1 APKs)
+./gradlew :ui:assembleSsaCoreDebugXCFramework   # BUILD SUCCESSFUL
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest   # 162 tests, 0 failed
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   first run 8 tests, 1 failure: AppModelsTest.theSpokenVoiceIsOffline ("no offline English voice
+#   on this device", the known first-boot TTS failure); that class passed on rerun and the second
+#   full run was 8 tests, 0 failed, BUILD SUCCESSFUL in 8m 44s
+# ios/CoreCrypto/
+xcodebuild test -scheme CoreCrypto-Package -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath .build/xcode
+#   ** TEST SUCCEEDED **
+# repository root
+python3 ios/tools/gen-xcodeproj.py --check  # xcodeproj up to date
+# ios/App/
+xcodebuild test -project SsaAssistant.xcodeproj -scheme SsaAssistant -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build
+#   ** TEST SUCCEEDED **
+# repository root
+node tests/ios-audit.js                     # ios-audit: all checks passed
+```
+
+**Not run:** the Galaxy S22 instrument classes: `adb devices -l` listed only `emulator-5554`, so
+`R3CW50LGK6D` was not attached. Hearing the offer and the spelling flow with TalkBack/VoiceOver.
+A real-voice spelling and STT evaluation (the fixtures are synthetic `say` voices; there are no
+spelled-letter recordings).
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,

@@ -298,11 +298,167 @@
     {
       "kind": "condition",
       "input": "serebral palsy",
+      "offer": {
+        "heard": "serebral palsy",
+        "term": "cerebral palsy",
+        "start": 0,
+        "end": 14,
+        "distance": 1
+      },
+      "applied": "cerebral palsy",
+      "kept": "serebral",
+      "spelledSpeech": "C E R E B R A L, P A L S Y",
+      "spelledScreen": "C-E-R-E-B-R-A-L P-A-L-S-Y"
+    },
+    {
+      "kind": "drug",
+      "input": "klonazepam",
+      "offer": {
+        "heard": "klonazepam",
+        "term": "clonazepam",
+        "start": 0,
+        "end": 10,
+        "distance": 1
+      },
+      "applied": "clonazepam",
+      "kept": "klonazepam",
+      "spelledSpeech": "C L O N A Z E P A M",
+      "spelledScreen": "C-L-O-N-A-Z-E-P-A-M"
+    },
+    {
+      "kind": "drug",
+      "input": "Klonazepam",
+      "offer": {
+        "heard": "Klonazepam",
+        "term": "clonazepam",
+        "start": 0,
+        "end": 10,
+        "distance": 1
+      },
+      "applied": "Clonazepam",
+      "kept": "Klonazepam",
+      "spelledSpeech": "C L O N A Z E P A M",
+      "spelledScreen": "C-L-O-N-A-Z-E-P-A-M"
+    },
+    {
+      "kind": "drug",
+      "input": "kaptopril",
+      "offer": {
+        "heard": "kaptopril",
+        "term": "captopril",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "captopril",
+      "kept": "kaptopril",
+      "spelledSpeech": "C A P T O P R I L",
+      "spelledScreen": "C-A-P-T-O-P-R-I-L"
+    },
+    {
+      "kind": "condition",
+      "input": "sirrhosis",
+      "offer": {
+        "heard": "sirrhosis",
+        "term": "cirrhosis",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "cirrhosis",
+      "kept": "sirrhosis",
+      "spelledSpeech": "C I R R H O S I S",
+      "spelledScreen": "C-I-R-R-H-O-S-I-S"
+    },
+    {
+      "kind": "drug",
+      "input": "selecoxib",
+      "offer": {
+        "heard": "selecoxib",
+        "term": "celecoxib",
+        "start": 0,
+        "end": 9,
+        "distance": 1
+      },
+      "applied": "celecoxib",
+      "kept": "selecoxib",
+      "spelledSpeech": "C E L E C O X I B",
+      "spelledScreen": "C-E-L-E-C-O-X-I-B"
+    },
+    {
+      "kind": "drug",
+      "input": "karbamazepine",
+      "offer": {
+        "heard": "karbamazepine",
+        "term": "carbamazepine",
+        "start": 0,
+        "end": 13,
+        "distance": 1
+      },
+      "applied": "carbamazepine",
+      "kept": "karbamazepine",
+      "spelledSpeech": "C A R B A M A Z E P I N E",
+      "spelledScreen": "C-A-R-B-A-M-A-Z-E-P-I-N-E"
+    },
+    {
+      "kind": "allergy",
+      "input": "kasein",
+      "offer": {
+        "heard": "kasein",
+        "term": "casein",
+        "start": 0,
+        "end": 6,
+        "distance": 1
+      },
+      "applied": "casein",
+      "kept": "kasein",
+      "spelledSpeech": "C A S E I N",
+      "spelledScreen": "C-A-S-E-I-N"
+    },
+    {
+      "kind": "allergy",
+      "input": "kulfa",
       "offer": null,
       "applied": null,
-      "kept": "serebral",
-      "spelledSpeech": "S E R E B R A L",
-      "spelledScreen": "S-E-R-E-B-R-A-L"
+      "kept": "kulfa",
+      "spelledSpeech": "K U L F A",
+      "spelledScreen": "K-U-L-F-A"
+    },
+    {
+      "kind": "drug",
+      "input": "cotabol",
+      "offer": null,
+      "applied": null,
+      "kept": "cotabol",
+      "spelledSpeech": "C O T A B O L",
+      "spelledScreen": "C-O-T-A-B-O-L"
+    },
+    {
+      "kind": "condition",
+      "input": "skoliosis",
+      "offer": null,
+      "applied": null,
+      "kept": "skoliosis",
+      "spelledSpeech": "S K O L I O S I S",
+      "spelledScreen": "S-K-O-L-I-O-S-I-S"
+    },
+    {
+      "kind": "condition",
+      "input": "scoliosis",
+      "offer": null,
+      "applied": null,
+      "kept": "scoliosis",
+      "spelledSpeech": "S C O L I O S I S",
+      "spelledScreen": "S-C-O-L-I-O-S-I-S"
+    },
+    {
+      "kind": "drug",
+      "input": "sertraline",
+      "offer": null,
+      "applied": null,
+      "kept": "sertraline",
+      "spelledSpeech": "S E R T R A L I N E",
+      "spelledScreen": "S-E-R-T-R-A-L-I-N-E"
     },
     {
       "kind": "condition",

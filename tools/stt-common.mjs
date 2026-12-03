@@ -70,3 +70,30 @@ export function matchedValue({ value, medical }) {
   const m = matchMedical(value, { kind: medical });
   return { offered: m?.term ?? null, value: m ? applyMatch(value, m) : value };
 }
+
+/**
+ * The decoder prefix a Whisper prompt is biased with: [<|startofprev|>, ...
+ * prompt ids, <|startoftranscript|>, <|notimestamps|>]. Ids come from
+ * models/<model>/generation_config.json (whisper-base.en: prev_sot_token_id
+ * 50360, decoder_start_token_id 50257, no_timestamps_token_id 50362). An empty
+ * prompt is the plain start prefix.
+ */
+export function promptPrefix(tokenizer, gen, prompt) {
+  if (!prompt) return [gen.decoder_start_token_id, gen.no_timestamps_token_id];
+  const ids = tokenizer.encode(` ${prompt.trim()}`, { add_special_tokens: false });
+  const prefix = [gen.prev_sot_token_id, ...ids, gen.decoder_start_token_id, gen.no_timestamps_token_id];
+  if (prefix.length > 224) throw new Error(`prompt too long: ${prefix.length} ids`);
+  return prefix;
+}
+
+/**
+ * One clip of 30 s or less, decoded through model.generate with an explicit
+ * decoder prefix. `decoder_input_ids` is a plain number[]: Whisper's generate()
+ * uses init_tokens.length for the begin-suppress processor.
+ */
+export async function transcribePrompted(asr, audio, prefix) {
+  const { input_features } = await asr.processor(audio);
+  const out = await asr.model.generate({ inputs: input_features, decoder_input_ids: prefix });
+  const ids = out.tolist()[0].map(Number).slice(prefix.length);
+  return asr.tokenizer.decode(ids, { skip_special_tokens: true }).trim();
+}

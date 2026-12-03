@@ -22,7 +22,8 @@ const LOCAL_COMMANDS = [
   [/^(save|save and quit|quit|stop for now)$/, 'save_quit'],
   [/^(start over|restart|start again)$/, 'restart'],
   [/^(help|\?|what can i say)$/, 'help'],
-  [/^(finish|done|finish early|that is all|thats all|i am done|im done)$/, 'finish']
+  [/^(finish|done|finish early|that is all|thats all|i am done|im done)$/, 'finish'],
+  [/^(spell|spell it|spell that|spell the word|letter by letter)$/, 'spell']
 ];
 
 /** Politeness and hesitation around a spoken command; carries no meaning. */

@@ -23,6 +23,7 @@ import { localCommand } from './commands.js';
 import { SECTIONS, SENSITIVE_TYPES } from './schema.js';
 import { repairWithheldList } from './store.js';
 import { matchMedical, applyMatch, keptWord, spellWord } from './medical.js';
+import { parseSpelling, applySpelling, spelledValue, spellLetters } from './spell.js';
 import * as defaultI18n from './i18n/index.js';
 
 export const MIN_CAPTURE_MS = 350;
@@ -159,7 +160,11 @@ export function createTurnController(ports) {
   let revealSensitive = false;
 
   // The one overlay a value read-back opens, awaiting yes or no.
-  let pending = null;              // { question, value } awaiting confirmation
+  // { question, value, proposal?, typed?, spelling? }, where
+  // spelling = { spelled: string, confirm: string | null } while the user
+  // spells the answer by voice. Keeping it inside `pending` means every
+  // existing `pending = null` also ends a spelling.
+  let pending = null;
   // Correction state. Exactly one of these is active at a time.
   let correcting = null;           // { target, question, restore }
   let choosing = null;             // { candidates }
@@ -387,25 +392,146 @@ export function createTurnController(ports) {
   }
 
   /**
+   * Spelling a word by voice is offered only on a medical question, only in
+   * English, and only while a read-back is open (so there is a word to spell).
+   */
+  const canSpell = q => !!q?.medical && inputLang() === 'en';
+
+  /**
+   * Speak and show the open read-back: the offer when there is one, otherwise
+   * the parsed value (with the kept word spelled, on a medical question). The
+   * `spell_hint` goes on the end when the read-back has a word to spell.
+   */
+  async function speakReadBack(prefix = null) {
+    const q = pending.question;
+    const { value, proposal, typed } = pending;
+    let spoken;
+    if (proposal) {
+      // Every word of the term is spelled: it is exactly what "yes" writes.
+      const vars = (style) => ({
+        heard: proposal.heard,
+        term: proposal.term,
+        spelled: spellWord(proposal.term, style)
+      });
+      const key = typed ? 'readback_suggest_typed' : 'readback_suggest';
+      spoken = msg(key, vars('speech'));
+      questionTextContent = msg(key, vars('screen'), 'screen');
+    } else {
+      const word = q.medical ? keptWord(value) : null;
+      const key = typed
+        ? (word ? 'readback_typed_spelled' : 'readback_typed')
+        : (word ? 'readback_heard_spelled' : 'readback_heard');
+      const vars = (style, format) => word
+        ? { value: format(value, q.type, q.options), word, spelled: spellWord(word, style) }
+        : { value: format(value, q.type, q.options) };
+      spoken = msg(key, vars('speech', speakValue));
+      questionTextContent = msg(key, vars('screen', screenValue), 'screen');
+    }
+    const hint = canSpell(q) && (proposal || keptWord(value)) ? msg('spell_hint') : null;
+    hintTextContent = hint
+      ? `${msg('accept_hint', {}, 'screen')} ${msg('spell_hint', {}, 'screen')}`
+      : msg('accept_hint', {}, 'screen');
+    announce(prefix ? `${prefix} ${spoken}` : spoken);
+    await speakSegments([prefix, spoken, hint]);
+    emit({});
+    resumeListening();
+  }
+
+  /**
    * Open the offer read-back. It opens even when confirm-each-answer is off and
    * on a typed question without `confirm`: an offer must never be silent.
    */
-  async function openOffer(q, value, offer, key) {
-    pending = { question: q, value, proposal: offer };
-    // Every word of the term is spelled: it is exactly what "yes" writes.
-    const vars = (style) => ({
-      heard: offer.heard,
-      term: offer.term,
-      spelled: spellWord(offer.term, style)
-    });
-    const readBack = msg(key, vars('speech'));
-    questionTextContent = msg(key, vars('screen'), 'screen');
-    hintTextContent = msg('accept_hint', {}, 'screen');
-    announce(readBack);
-    // Through speakSegments, so `repeat` replays the offer.
-    await speakSegments([readBack]);
-    emit({});
+  async function openOffer(q, value, offer, typed) {
+    pending = { question: q, value, proposal: offer, typed };
+    await speakReadBack();
+  }
+
+  // -- spelling a word by voice ------------------------------------------------
+  //
+  // Starts only from an open read-back on a medical question with English
+  // input: "spell", "spell it", "spell that", "spell the word" or "letter by
+  // letter". Every utterance is applied to the spelling and the whole spelling
+  // so far is read back. Nothing is written until "yes" on the confirm line;
+  // the spelled value then replaces the whole answer. "No", "cancel", the No
+  // button, the N key and Back all discard it and re-read the original
+  // read-back, where any dictionary offer is still open. While spelling,
+  // "done" ends the letters and never finishes the interview.
+
+  async function startSpelling() {
+    pending.spelling = { spelled: '', confirm: null };
+    questionTextContent = msg('spell_empty', {}, 'screen');
+    hintTextContent = msg('spell_start', {}, 'screen');
+    announce(msg('spell_start'));
+    await speakSegments([msg('spell_start')]);
     resumeListening();
+  }
+
+  async function showSpelled() {
+    const { spelled } = pending.spelling;
+    const any = spelled.trim() !== '';
+    const spoken = any ? spellLetters(spelled, 'speech') : msg('spell_empty');
+    questionTextContent = any ? spellLetters(spelled, 'screen') : msg('spell_empty', {}, 'screen');
+    hintTextContent = msg('spell_start', {}, 'screen');
+    announce(spoken);
+    await speakSegments([spoken]);
+    resumeListening();
+  }
+
+  async function finishLetters() {
+    const value = spelledValue(pending.spelling.spelled);
+    if (!value) { await showSpelled(); return; }
+    pending.spelling.confirm = value;
+    const spoken = msg('spell_confirm', { spelled: spellLetters(value, 'speech') });
+    questionTextContent = msg('spell_confirm', { spelled: spellLetters(value, 'screen') }, 'screen');
+    hintTextContent = msg('accept_hint', {}, 'screen');
+    announce(spoken);
+    await speakSegments([spoken]);
+    resumeListening();
+  }
+
+  async function commitSpelling() {
+    const value = pending.spelling.confirm;
+    cancelListening();
+    pending = null;
+    commit(value);            // no dictionary match is run again: the user confirmed exact letters
+  }
+
+  async function cancelSpelling() {
+    cancelListening();
+    pending.spelling = null;
+    await speakReadBack(msg('spell_cancelled'));
+  }
+
+  async function spellingCommand(cmd) {
+    if (cmd === 'back') { await cancelSpelling(); return; }
+    if (cmd === 'spell') { await startSpelling(); return; }
+    if (cmd === 'help') { announce(msg('spell_start')); await speakSegments([msg('spell_start')]); resumeListening(); return; }
+    await runCommand(cmd);   // `repeat` replays the last spelling line; anything else closes the read-back as today
+  }
+
+  async function handleSpelling(text) {
+    const sp = pending.spelling;
+    const ops = parseSpelling(text);
+    const end = ops.find(o => o.t === 'done' || o.t === 'cancel')?.t ?? null;
+    if (sp.confirm != null) {
+      const yn = parse({ ...pending.question, type: 'yesno', prompt: 'Is that correct?' }, text, { readBack: true });
+      if (yn?.value === true) { await commitSpelling(); return; }
+      if (yn?.value === false || end === 'cancel') { await cancelSpelling(); return; }
+      const cmd = command(text);
+      if (cmd) { await spellingCommand(cmd); return; }
+      await reask(out(say.REASK.yesno));
+      return;
+    }
+    // Control words win over commands: "done" here is not the finish command.
+    if (end === null) {
+      const cmd = command(text);
+      if (cmd) { await spellingCommand(cmd); return; }
+    }
+    if (!ops.length) { await reask(msg('spell_unclear')); return; }
+    sp.spelled = applySpelling(sp.spelled, ops);
+    if (end === 'cancel') { await cancelSpelling(); return; }
+    if (end === 'done') { await finishLetters(); return; }
+    await showSpelled();
   }
 
   // -- starting ------------------------------------------------------------------
@@ -642,6 +768,10 @@ export function createTurnController(ports) {
    * separate read-back of the raw transcript.
    */
   async function handleTranscript(transcript) {
+    // While the user spells a medical answer, every word belongs to the
+    // spelling, including "done" (which is also the finish command).
+    if (pending?.spelling) { await handleSpelling(transcript); return; }
+
     // "Which answer would you like to change?" is matched by correct.js, not
     // by the answer parser.
     if (inCorrectionPrompt()) { statusText = ''; await handleFieldName(transcript); return; }
@@ -695,35 +825,14 @@ export function createTurnController(ports) {
     // A known-sounding medical word gets its dictionary spelling offered before
     // the ordinary read-back, and offered even when confirmation is off.
     const offer = medicalOffer(q, result.value);
-    if (offer) { await openOffer(q, result.value, offer, 'readback_suggest'); return; }
+    if (offer) { await openOffer(q, result.value, offer, false); return; }
 
     // One confirmation, for everything the user spoke (or for the fields that
     // demand it). The read-back speaks the parsed value, digit by digit where
     // that is how a misheard digit is caught.
     if (q.confirm || confirmEachAnswer) {
-      pending = { question: q, value: result.value };
-      const spelling = q.medical ? keptWord(result.value) : null;
-      const readBack = spelling
-        ? msg('readback_heard_spelled', {
-          value: speakValue(result.value, q.type, q.options),
-          word: spelling,
-          spelled: spellWord(spelling, 'speech')
-        })
-        : msg('readback_heard', { value: speakValue(result.value, q.type, q.options) });
-      questionTextContent = spelling
-        ? msg('readback_heard_spelled', {
-          value: screenValue(result.value, q.type, q.options),
-          word: spelling,
-          spelled: spellWord(spelling, 'screen')
-        }, 'screen')
-        : msg('readback_heard', { value: screenValue(result.value, q.type, q.options) }, 'screen');
-      hintTextContent = msg('accept_hint', {}, 'screen');
-      announce(readBack);
-      // Through speakSegments, so `repeat` replays the read-back rather than
-      // the question it is about.
-      await speakSegments([readBack]);
-      emit({});
-      resumeListening();
+      pending = { question: q, value: result.value, typed: false };
+      await speakReadBack();
       return;
     }
 
@@ -760,6 +869,11 @@ export function createTurnController(ports) {
 
   async function acceptReadBack() {
     if (!readBackOpen()) return;
+    if (pending.spelling) {
+      if (pending.spelling.confirm != null) await commitSpelling();
+      else await finishLetters();
+      return;
+    }
     cancelListening();
     const { value, proposal } = pending;
     pending = null;
@@ -768,6 +882,7 @@ export function createTurnController(ports) {
 
   async function rejectReadBack() {
     if (!readBackOpen()) return;
+    if (pending.spelling) { await cancelSpelling(); return; }
     cancelListening();
     if (pending.proposal) {
       // "Keep what was said if the user says no" (TODO.md): the answer is kept,
@@ -825,6 +940,7 @@ export function createTurnController(ports) {
     busy = true;
     try {
       if (pending) {
+        if (pending.spelling) { await handleSpelling(t); return; }
         const yn = parse({ ...pending.question, type: 'yesno', prompt: 'Is that correct?' }, t, { readBack: true });
         if (yn?.value === true) { await acceptReadBack(); return; }
         if (yn?.value === false) { await rejectReadBack(); return; }
@@ -847,6 +963,8 @@ export function createTurnController(ports) {
 
   /** A typed answer: parsed locally, or taken as written for free text. */
   async function handleTypedDirect(text) {
+    if (pending?.spelling) { await handleSpelling(text); return; }
+
     const cmd = command(text);
     if (cmd) { await runCommand(cmd); return; }
 
@@ -879,29 +997,10 @@ export function createTurnController(ports) {
       return;
     }
     const offer = medicalOffer(q, result.value);
-    if (offer) { await openOffer(q, result.value, offer, 'readback_suggest_typed'); return; }
+    if (offer) { await openOffer(q, result.value, offer, true); return; }
     if (q.confirm) {
-      pending = { question: q, value: result.value };
-      const spelling = q.medical ? keptWord(result.value) : null;
-      const readBack = spelling
-        ? msg('readback_typed_spelled', {
-          value: speakValue(result.value, q.type, q.options),
-          word: spelling,
-          spelled: spellWord(spelling, 'speech')
-        })
-        : msg('readback_typed', { value: speakValue(result.value, q.type, q.options) });
-      questionTextContent = spelling
-        ? msg('readback_typed_spelled', {
-          value: screenValue(result.value, q.type, q.options),
-          word: spelling,
-          spelled: spellWord(spelling, 'screen')
-        }, 'screen')
-        : msg('readback_typed', { value: screenValue(result.value, q.type, q.options) }, 'screen');
-      hintTextContent = msg('accept_hint', {}, 'screen');
-      announce(readBack);
-      await speakSegments([readBack]);
-      emit({});
-      resumeListening();
+      pending = { question: q, value: result.value, typed: true };
+      await speakReadBack();
       return;
     }
     commit(result.value);
@@ -917,6 +1016,12 @@ export function createTurnController(ports) {
       announce(lastSpoken);
       await speakSegments(lastSegments.length ? lastSegments : [lastSpoken]);
       resumeListening();
+      return;
+    }
+
+    if (cmd === 'spell') {
+      if (pending && canSpell(pending.question)) await startSpelling();
+      else await reask(msg('spell_not_here'));
       return;
     }
 
@@ -1637,9 +1742,11 @@ export function createTurnController(ports) {
 
   async function onKey(code, { typing = false } = {}) {
     touchActivity();
-    if (panel !== 'interview' || introducing) return;
+    if (introducing) return;
 
-    // While an answer is being read back the space bar keeps it.
+    // While an answer is being read back the space bar keeps it. The read-back
+    // can be open with the review panel underneath it (a correction, or a new
+    // list item), and the hint offers Space and N there too.
     if (!typing && readBackOpen()) {
       if (code === 'Space' || code === 'Enter') {
         await acceptReadBack();
@@ -1650,6 +1757,8 @@ export function createTurnController(ports) {
         return { rejected: true };
       }
     }
+
+    if (panel !== 'interview') return;
 
     if (code === 'Space' && !typing && !voiceDisabled) {
       return { startTalk: true };

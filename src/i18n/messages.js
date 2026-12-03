@@ -44,6 +44,15 @@ export const MESSAGES = {
   accept_hint: 'Press the space bar to keep it, or N to answer again. '
     + 'You can also say yes or no.',
 
+  // -- spelling a medical answer by voice -------------------------------------
+  spell_hint: 'To spell it yourself, say spell it.',
+  spell_start: 'Spell your answer one letter at a time. Say space between words. Say done when you finish, or cancel to stop.',
+  spell_confirm: 'You spelled {spelled}. Is that correct?',
+  spell_cancelled: 'Spelling cancelled. Nothing was changed.',
+  spell_empty: 'No letters yet. Say a letter, or say cancel.',
+  spell_unclear: 'I did not catch a letter. Say the next letter, or say done.',
+  spell_not_here: 'You can spell a word only while I read back a medical answer, in English.',
+
   // -- where am I -------------------------------------------------------------
   where_section: 'You are in section {number} of {count}, {title}.',
   where_start: 'You are at the start, choosing which form to fill out.',

@@ -1,0 +1,71 @@
+# A medical word the dictionary cannot help with is spelled letter by letter
+# by voice. The whole spelling is read back after every utterance, and nothing
+# is written until yes.
+scenario: a medical answer is spelled by voice and accepted
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  # Walk to the review screen: form choice, then everything else skipped.
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  # Add a medication from the review screen.
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+      spoken: "Adding a new medication"
+
+  # The offer read-back carries the extra sentence that spelling exists.
+  - say: back loafin
+  - expect:
+      readback: open
+      question: "Did you mean baclofen"
+      hint: "say spell it"
+      spoken: "Did you mean baclofen.*To spell it yourself, say spell it"
+
+  # Spelling starts from the open read-back and reads the letters back.
+  - say: spell it
+  - expect:
+      spoken: "Spell your answer one letter at a time"
+  - say: b a c
+  - expect:
+      spoken: "B A C"
+  - say: l o f e n
+  - expect:
+      readback: open
+      spoken: "B A C L O F E N"
+
+  # "done" here ends the letters and never finishes the interview.
+  - say: done
+  - expect:
+      readback: open
+      spoken: "You spelled B A C L O F E N\. Is that correct"
+      unspoken: "Your answers are ready"
+
+  # Only yes writes it, replacing the whole answer.
+  - say: "yes"
+  - expect:
+      question: "Why do you take it"
+  - say: skip
+  - expect:
+      question: "provider prescribed it"
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Baclofen
+            reason: null
+            prescribed_by: null

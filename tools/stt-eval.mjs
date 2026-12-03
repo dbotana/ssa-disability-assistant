@@ -24,16 +24,28 @@
 // trusting a number from this — but never of a real SSN.
 
 import { readFile, readdir } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { LANGUAGES } from '../src/i18n/languages.js';
-import { PIPELINE_OPTIONS, asrOptions, readWav, loadIsFiller, keptValue, matchedValue } from './stt-common.mjs';
+import { SECTIONS } from '../src/schema.js';
+import {
+  PIPELINE_OPTIONS, asrOptions, readWav, loadIsFiller, keptValue, matchedValue,
+  promptPrefix, transcribePrompted
+} from './stt-common.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(ROOT, 'tests', 'fixtures', 'speech');
-const MODEL = process.argv[2] ?? 'whisper-base.en';
-const LANG = process.argv[3] ?? 'en';
+const args = process.argv.slice(2);
+const positional = args.filter(a => !a.startsWith('--'));
+const promptArg = args.find(a => a.startsWith('--prompt='))?.slice(9) ?? null;
+const MODEL = positional[0] ?? 'whisper-base.en';
+const LANG = positional[1] ?? 'en';
+if (promptArg != null && MODEL !== 'whisper-base.en') {
+  console.error(`--prompt needs whisper-base.en; ${MODEL} has no measured prompt.`);
+  process.exit(2);
+}
 if (!LANGUAGES[LANG]) { console.error(`Unknown language ${LANG}.`); process.exit(2); }
 const MULTILINGUAL = !MODEL.endsWith('.en');
 if (!MULTILINGUAL && LANG !== 'en') {
@@ -41,6 +53,25 @@ if (!MULTILINGUAL && LANG !== 'en') {
   process.exit(2);
 }
 const ASR_OPTS = asrOptions(MODEL, LANG);
+
+// The prompts measured by tools/stt-eval.mjs --prompt=<name>. None may name a
+// clip's own drug: these are generic medicines, not the answer being tested.
+const DRUG_PROMPT = SECTIONS.flatMap(s => s.questions).flatMap(q => q.fields ?? [q])
+  .find(f => f.medical === 'drug')?.prompt ?? '';
+const PROMPTS = {
+  none: '',
+  v1: DRUG_PROMPT,
+  v2: `${DRUG_PROMPT} Metformin, lisinopril, atorvastatin, levothyroxine, amlodipine, omeprazole, metoprolol, losartan.`,
+  v3: `${DRUG_PROMPT} Metformin, lisinopril, atorvastatin, levothyroxine, amlodipine, omeprazole, metoprolol, losartan, `
+    + 'simvastatin, sertraline, albuterol, hydrochlorothiazide, furosemide, prednisone, insulin, warfarin, '
+    + 'montelukast, escitalopram, trazodone, pantoprazole.'
+};
+const promptName = promptArg ?? null;
+if (promptName != null && !(promptName in PROMPTS)) {
+  console.error(`Unknown --prompt=${promptName}; use one of ${Object.keys(PROMPTS).join(', ')}.`);
+  process.exit(2);
+}
+const PROMPT = promptName != null ? PROMPTS[promptName] : null;
 
 const expected = JSON.parse(await readFile(join(FIXTURES, 'expected.json'), 'utf8'));
 // English fixtures have no prefix, and none starts with fr-/ln-.
@@ -76,6 +107,16 @@ let t0 = performance.now();
 const asr = await pipeline('automatic-speech-recognition', MODEL, { ...PIPELINE_OPTIONS });
 console.log(`${MODEL} (${LANG}): loaded in ${Math.round(performance.now() - t0)} ms\n`);
 
+// The explicit decoder prefix, only for the measured prompt experiment.
+const gen = promptName != null
+  ? JSON.parse(readFileSync(join(ROOT, 'models', MODEL, 'generation_config.json'), 'utf8'))
+  : null;
+let promptIds = null;
+if (promptName != null) {
+  promptIds = promptPrefix(asr.tokenizer, gen, PROMPT);
+  console.log(`prompt: ${promptName} (${promptIds.length} ids)\n`);
+}
+
 let pass = 0;
 const times = [];
 let medicalClips = 0;
@@ -91,7 +132,11 @@ for (const file of files) {
 
   const audio = readWav(await readFile(join(FIXTURES, file)));
   t0 = performance.now();
-  const { text } = await asr(audio, ASR_OPTS);
+  // Only the drug clips are prompted: every other clip goes through the app's
+  // unchanged pipeline call, so a prompt cannot change them.
+  const text = promptName != null && want.medical === 'drug'
+    ? await transcribePrompted(asr, audio, promptIds)
+    : (await asr(audio, ASR_OPTS)).text;
   const ms = performance.now() - t0;
   times.push(ms);
 

@@ -1,0 +1,985 @@
+{
+  "maxSpelled": 40,
+  "cases": [
+    {
+      "start": "",
+      "input": "b a c l o f e n",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "f"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        }
+      ],
+      "spelled": "baclofen",
+      "value": "Baclofen",
+      "speech": "B A C L O F E N",
+      "screen": "B A C L O F E N"
+    },
+    {
+      "start": "",
+      "input": "B. A. C. L. O. F. E. N.",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "f"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        }
+      ],
+      "spelled": "baclofen",
+      "value": "Baclofen",
+      "speech": "B A C L O F E N",
+      "screen": "B A C L O F E N"
+    },
+    {
+      "start": "",
+      "input": "B-A-C-L-O-F-E-N",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "f"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        }
+      ],
+      "spelled": "baclofen",
+      "value": "Baclofen",
+      "speech": "B A C L O F E N",
+      "screen": "B A C L O F E N"
+    },
+    {
+      "start": "",
+      "input": "baclofen",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "f"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        }
+      ],
+      "spelled": "baclofen",
+      "value": "Baclofen",
+      "speech": "B A C L O F E N",
+      "screen": "B A C L O F E N"
+    },
+    {
+      "start": "",
+      "input": "BACLOFEN",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "f"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        }
+      ],
+      "spelled": "baclofen",
+      "value": "Baclofen",
+      "speech": "B A C L O F E N",
+      "screen": "B A C L O F E N"
+    },
+    {
+      "start": "",
+      "input": "bee ay see",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        }
+      ],
+      "spelled": "bac",
+      "value": "Bac",
+      "speech": "B A C",
+      "screen": "B A C"
+    },
+    {
+      "start": "",
+      "input": "see e are e bee are ay el space pee ay el ess why",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "r"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "r"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "space"
+        },
+        {
+          "t": "letter",
+          "v": "p"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "l"
+        },
+        {
+          "t": "letter",
+          "v": "s"
+        },
+        {
+          "t": "letter",
+          "v": "y"
+        }
+      ],
+      "spelled": "cerebral palsy",
+      "value": "Cerebral palsy",
+      "speech": "C E R E B R A L, P A L S Y",
+      "screen": "C E R E B R A L / P A L S Y"
+    },
+    {
+      "start": "",
+      "input": "double u",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "w"
+        }
+      ],
+      "spelled": "w",
+      "value": "W",
+      "speech": "W",
+      "screen": "W"
+    },
+    {
+      "start": "",
+      "input": "double you",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "w"
+        }
+      ],
+      "spelled": "w",
+      "value": "W",
+      "speech": "W",
+      "screen": "W"
+    },
+    {
+      "start": "",
+      "input": "b as in boy",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        }
+      ],
+      "spelled": "b",
+      "value": "B",
+      "speech": "B",
+      "screen": "B"
+    },
+    {
+      "start": "",
+      "input": "b 1 2",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "1"
+        },
+        {
+          "t": "letter",
+          "v": "2"
+        }
+      ],
+      "spelled": "b12",
+      "value": "B12",
+      "speech": "B 1 2",
+      "screen": "B 1 2"
+    },
+    {
+      "start": "",
+      "input": "b one two",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "1"
+        },
+        {
+          "t": "letter",
+          "v": "2"
+        }
+      ],
+      "spelled": "b12",
+      "value": "B12",
+      "speech": "B 1 2",
+      "screen": "B 1 2"
+    },
+    {
+      "start": "",
+      "input": "c o v i d dash 1 9",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "v"
+        },
+        {
+          "t": "letter",
+          "v": "i"
+        },
+        {
+          "t": "letter",
+          "v": "d"
+        },
+        {
+          "t": "dash"
+        },
+        {
+          "t": "letter",
+          "v": "1"
+        },
+        {
+          "t": "letter",
+          "v": "9"
+        }
+      ],
+      "spelled": "covid-19",
+      "value": "Covid-19",
+      "speech": "C O V I D dash 1 9",
+      "screen": "C O V I D - 1 9"
+    },
+    {
+      "start": "",
+      "input": "c r o h n apostrophe s",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "letter",
+          "v": "r"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "h"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        },
+        {
+          "t": "apostrophe"
+        },
+        {
+          "t": "letter",
+          "v": "s"
+        }
+      ],
+      "spelled": "crohn's",
+      "value": "Crohn's",
+      "speech": "C R O H N apostrophe S",
+      "screen": "C R O H N ' S"
+    },
+    {
+      "start": "",
+      "input": "um b uh a",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        }
+      ],
+      "spelled": "ba",
+      "value": "Ba",
+      "speech": "B A",
+      "screen": "B A"
+    },
+    {
+      "start": "",
+      "input": "the letter z",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "z"
+        }
+      ],
+      "spelled": "z",
+      "value": "Z",
+      "speech": "Z",
+      "screen": "Z"
+    },
+    {
+      "start": "",
+      "input": "capital b",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        }
+      ],
+      "spelled": "b",
+      "value": "B",
+      "speech": "B",
+      "screen": "B"
+    },
+    {
+      "start": "",
+      "input": "Sjögren",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "s"
+        },
+        {
+          "t": "letter",
+          "v": "j"
+        },
+        {
+          "t": "letter",
+          "v": "o"
+        },
+        {
+          "t": "letter",
+          "v": "g"
+        },
+        {
+          "t": "letter",
+          "v": "r"
+        },
+        {
+          "t": "letter",
+          "v": "e"
+        },
+        {
+          "t": "letter",
+          "v": "n"
+        }
+      ],
+      "spelled": "sjogren",
+      "value": "Sjogren",
+      "speech": "S J O G R E N",
+      "screen": "S J O G R E N"
+    },
+    {
+      "start": "",
+      "input": "b a c done l o f",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "b"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "c"
+        },
+        {
+          "t": "done"
+        }
+      ],
+      "spelled": "bac",
+      "value": "Bac",
+      "speech": "B A C",
+      "screen": "B A C"
+    },
+    {
+      "start": "",
+      "input": "done",
+      "ops": [
+        {
+          "t": "done"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "finished",
+      "ops": [
+        {
+          "t": "done"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "that's it",
+      "ops": [
+        {
+          "t": "done"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "im done",
+      "ops": [
+        {
+          "t": "done"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "I am done",
+      "ops": [
+        {
+          "t": "done"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "cancel",
+      "ops": [
+        {
+          "t": "cancel"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "never mind",
+      "ops": [
+        {
+          "t": "cancel"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "I don't know",
+      "ops": [
+        {
+          "t": "cancel"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "bac",
+      "input": "scratch that",
+      "ops": [
+        {
+          "t": "back"
+        }
+      ],
+      "spelled": "ba",
+      "value": "Ba",
+      "speech": "B A",
+      "screen": "B A"
+    },
+    {
+      "start": "bac",
+      "input": "backspace backspace",
+      "ops": [
+        {
+          "t": "back"
+        },
+        {
+          "t": "back"
+        }
+      ],
+      "spelled": "b",
+      "value": "B",
+      "speech": "B",
+      "screen": "B"
+    },
+    {
+      "start": "b",
+      "input": "delete",
+      "ops": [
+        {
+          "t": "back"
+        }
+      ],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "space space a",
+      "ops": [
+        {
+          "t": "space"
+        },
+        {
+          "t": "space"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        }
+      ],
+      "spelled": "a",
+      "value": "A",
+      "speech": "A",
+      "screen": "A"
+    },
+    {
+      "start": "",
+      "input": "okay yes",
+      "ops": [],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "",
+      "ops": [],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "???",
+      "ops": [],
+      "spelled": "",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "",
+      "input": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "ops": [
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        },
+        {
+          "t": "letter",
+          "v": "a"
+        }
+      ],
+      "spelled": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "value": "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "speech": "A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A",
+      "screen": "A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A A"
+    },
+    {
+      "start": " a  b ",
+      "input": "",
+      "ops": [],
+      "spelled": " a  b ",
+      "value": "A b",
+      "speech": "A, B",
+      "screen": "A / B"
+    },
+    {
+      "start": "  ",
+      "input": "",
+      "ops": [],
+      "spelled": "  ",
+      "value": null,
+      "speech": "",
+      "screen": ""
+    },
+    {
+      "start": "-",
+      "input": "",
+      "ops": [],
+      "spelled": "-",
+      "value": null,
+      "speech": "dash",
+      "screen": "-"
+    }
+  ]
+}

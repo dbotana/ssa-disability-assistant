@@ -16,9 +16,13 @@ import org.ssa.assistant.core.Option
 import org.ssa.assistant.core.Phrases
 import org.ssa.assistant.core.Question
 import org.ssa.assistant.core.applyMatch
+import org.ssa.assistant.core.applySpelling
 import org.ssa.assistant.core.keptWord
 import org.ssa.assistant.core.matchMedical
+import org.ssa.assistant.core.parseSpelling
+import org.ssa.assistant.core.spellLetters
 import org.ssa.assistant.core.spellWord
+import org.ssa.assistant.core.spelledValue
 import org.ssa.assistant.core.engine.Engine
 import org.ssa.assistant.core.js.js
 import org.ssa.assistant.core.js.jsTrim
@@ -210,8 +214,19 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private var revealSensitive = false
 
     // The one overlay a value read-back opens, awaiting yes or no.
+    // { question, value, proposal?, typed?, spelling? }, where spelling is
+    // { spelled, confirm } while the user spells the answer by voice. Keeping
+    // it inside `pending` means every existing `pending = null` also ends a
+    // spelling.
     private var pending: Pending? = null
-    private data class Pending(val question: Question, val value: Any?, val proposal: MedicalMatch? = null)
+    private class Spelling(var spelled: String = "", var confirm: String? = null)
+    private data class Pending(
+        val question: Question,
+        val value: Any?,
+        val proposal: MedicalMatch? = null,
+        val typed: Boolean = false,
+        var spelling: Spelling? = null,
+    )
 
     // Correction state. Exactly one of these is active at a time.
     private var correcting: Correction? = null
@@ -488,22 +503,175 @@ class TurnController(private val ports: Ports, schema: Schema) {
      * Open the offer read-back. It opens even when confirm-each-answer is off and
      * on a typed question without `confirm`: an offer must never be silent.
      */
-    private suspend fun openOffer(q: Question, value: Any?, offer: MedicalMatch, key: String) {
-        pending = Pending(q, value, offer)
-        // Every word of the term is spelled: it is exactly what "yes" writes.
-        fun vars(style: String) = mapOf(
-            "heard" to offer.heard,
-            "term" to offer.term,
-            "spelled" to spellWord(offer.term, style)
-        )
-        val readBack = msg(key, vars("speech"))
-        questionTextContent = msg(key, vars("screen"), "screen")
-        hintTextContent = msg("accept_hint", emptyMap(), "screen")
-        ports.announce(readBack, false)
-        // Through awaitSpeakSegments, so `repeat` replays the offer.
-        awaitSpeakSegments(listOf(readBack))
+    private suspend fun openOffer(q: Question, value: Any?, offer: MedicalMatch, typed: Boolean) {
+        pending = Pending(q, value, offer, typed)
+        speakReadBack()
+    }
+
+    /**
+     * Spelling a word by voice is offered only on a medical question, only in
+     * English, and only while a read-back is open (so there is a word to spell).
+     */
+    private fun canSpell(q: Question?): Boolean = q?.medical != null && inputLang() == "en"
+
+    /**
+     * Speak and show the open read-back: the offer when there is one, otherwise
+     * the parsed value (with the kept word spelled, on a medical question). The
+     * `spell_hint` goes on the end when the read-back has a word to spell.
+     */
+    private suspend fun speakReadBack(prefix: String? = null) {
+        val p = pending ?: return
+        val q = p.question
+        val value = p.value
+        val proposal = p.proposal
+        val typed = p.typed
+        val spoken: String
+        if (proposal != null) {
+            // Every word of the term is spelled: it is exactly what "yes" writes.
+            fun vars(style: String) = mapOf(
+                "heard" to proposal.heard,
+                "term" to proposal.term,
+                "spelled" to spellWord(proposal.term, style)
+            )
+            val key = if (typed) "readback_suggest_typed" else "readback_suggest"
+            spoken = msg(key, vars("speech"))
+            questionTextContent = msg(key, vars("screen"), "screen")
+        } else {
+            val word = if (q.medical != null) keptWord(value as? String) else null
+            val key = when {
+                typed && word != null -> "readback_typed_spelled"
+                typed -> "readback_typed"
+                word != null -> "readback_heard_spelled"
+                else -> "readback_heard"
+            }
+            fun vars(style: String, format: (Any?, String, List<Option>?) -> String) = if (word != null) mapOf(
+                "value" to format(value, q.type, q.options),
+                "word" to word,
+                "spelled" to spellWord(word, style),
+            ) else mapOf("value" to format(value, q.type, q.options))
+            spoken = msg(key, vars("speech", ::speakValue))
+            questionTextContent = msg(key, vars("screen", ::screenValue), "screen")
+        }
+        val hint = if (canSpell(q) && (proposal != null || keptWord(value as? String) != null)) {
+            msg("spell_hint")
+        } else {
+            null
+        }
+        hintTextContent = if (hint != null) {
+            "${msg("accept_hint", emptyMap(), "screen")} ${msg("spell_hint", emptyMap(), "screen")}"
+        } else {
+            msg("accept_hint", emptyMap(), "screen")
+        }
+        ports.announce(if (prefix != null) "$prefix $spoken" else spoken, false)
+        awaitSpeakSegments(listOfNotNull(prefix, spoken, hint))
         emit()
         resumeListening()
+    }
+
+    // -- spelling a word by voice ------------------------------------------------
+    //
+    // Starts only from an open read-back on a medical question with English
+    // input: "spell", "spell it", "spell that", "spell the word" or "letter by
+    // letter". Every utterance is applied to the spelling and the whole spelling
+    // so far is read back. Nothing is written until "yes" on the confirm line;
+    // the spelled value then replaces the whole answer. "No", "cancel", the No
+    // button, the N key and Back all discard it and re-read the original
+    // read-back, where any dictionary offer is still open. While spelling,
+    // "done" ends the letters and never finishes the interview.
+
+    private suspend fun startSpelling() {
+        val p = pending ?: return
+        p.spelling = Spelling()
+        questionTextContent = msg("spell_empty", emptyMap(), "screen")
+        hintTextContent = msg("spell_start", emptyMap(), "screen")
+        ports.announce(msg("spell_start"), false)
+        awaitSpeakSegments(listOf(msg("spell_start")))
+        resumeListening()
+    }
+
+    private suspend fun showSpelled() {
+        val spelled = pending?.spelling?.spelled ?: return
+        val any = spelled.trim().isNotEmpty()
+        val spoken = if (any) spellLetters(spelled, "speech") else msg("spell_empty")
+        questionTextContent = if (any) spellLetters(spelled, "screen") else msg("spell_empty", emptyMap(), "screen")
+        hintTextContent = msg("spell_start", emptyMap(), "screen")
+        ports.announce(spoken, false)
+        awaitSpeakSegments(listOf(spoken))
+        resumeListening()
+    }
+
+    private suspend fun finishLetters() {
+        val p = pending ?: return
+        val sp = p.spelling ?: return
+        val value = spelledValue(sp.spelled)
+        if (value == null) { showSpelled(); return }
+        sp.confirm = value
+        val spoken = msg("spell_confirm", mapOf("spelled" to spellLetters(value, "speech")))
+        questionTextContent = msg(
+            "spell_confirm",
+            mapOf("spelled" to spellLetters(value, "screen")),
+            "screen",
+        )
+        hintTextContent = msg("accept_hint", emptyMap(), "screen")
+        ports.announce(spoken, false)
+        awaitSpeakSegments(listOf(spoken))
+        resumeListening()
+    }
+
+    private suspend fun commitSpelling() {
+        val value = pending?.spelling?.confirm ?: return
+        cancelListening()
+        pending = null
+        // No dictionary match is run again: the user confirmed exact letters.
+        commit(value)
+    }
+
+    private suspend fun cancelSpelling() {
+        cancelListening()
+        pending?.spelling = null
+        speakReadBack(msg("spell_cancelled"))
+    }
+
+    private suspend fun spellingCommand(cmd: String) {
+        when (cmd) {
+            "back" -> { cancelSpelling(); return }
+            "spell" -> { startSpelling(); return }
+            "help" -> {
+                ports.announce(msg("spell_start"), false)
+                awaitSpeakSegments(listOf(msg("spell_start")))
+                resumeListening()
+                return
+            }
+        }
+        // `repeat` replays the last spelling line; anything else closes the
+        // read-back as today.
+        runCommand(cmd)
+    }
+
+    private suspend fun handleSpelling(text: String) {
+        val p = pending ?: return
+        val sp = p.spelling ?: return
+        val ops = parseSpelling(text)
+        val end = ops.firstOrNull { it.t == "done" || it.t == "cancel" }?.t
+        if (sp.confirm != null) {
+            val yn = parse(p.question.copy(type = "yesno", prompt = "Is that correct?"), text, readBack = true)
+            if (yn?.value == true) { commitSpelling(); return }
+            if (yn?.value == false || end == "cancel") { cancelSpelling(); return }
+            val cmd = command(text)
+            if (cmd != null) { spellingCommand(cmd); return }
+            reask(out(say("REASK", "yesno")))
+            return
+        }
+        // Control words win over commands: "done" here is not the finish command.
+        if (end == null) {
+            val cmd = command(text)
+            if (cmd != null) { spellingCommand(cmd); return }
+        }
+        if (ops.isEmpty()) { reask(msg("spell_unclear")); return }
+        sp.spelled = applySpelling(sp.spelled, ops)
+        if (end == "cancel") { cancelSpelling(); return }
+        if (end == "done") { finishLetters(); return }
+        showSpelled()
     }
 
     // -- starting ------------------------------------------------------------------
@@ -760,6 +928,10 @@ class TurnController(private val ports: Ports, schema: Schema) {
      * Handle one answer: extract, validate, confirm once, commit.
      */
     private suspend fun handleTranscript(transcript: String) {
+        // While the user spells a medical answer, every word belongs to the
+        // spelling, including "done" (which is also the finish command).
+        if (pending?.spelling != null) { handleSpelling(transcript); return }
+
         // "Which answer would you like to change?" is matched by correct.js,
         // not by the answer parser.
         if (inCorrectionPrompt()) { statusText = ""; handleFieldName(transcript); return }
@@ -811,39 +983,14 @@ class TurnController(private val ports: Ports, schema: Schema) {
         // A known-sounding medical word gets its dictionary spelling offered
         // before the ordinary read-back, and offered even when confirmation is off.
         val offer = medicalOffer(q, result.value)
-        if (offer != null) { openOffer(q, result.value, offer, "readback_suggest"); return }
+        if (offer != null) { openOffer(q, result.value, offer, typed = false); return }
 
         // One confirmation, for everything the user spoke (or for the fields
         // that demand it). The read-back speaks the parsed value, digit by
         // digit where that is how a misheard digit is caught.
         if (q.confirm || confirmEachAnswer) {
-            pending = Pending(q, result.value)
-            val spelling = if (q.medical != null) keptWord(result.value as? String) else null
-            val readBackKey = if (spelling != null) "readback_heard_spelled" else "readback_heard"
-            val readBack = msg(
-                readBackKey,
-                if (spelling != null) mapOf(
-                    "value" to speakValue(result.value, q.type, q.options),
-                    "word" to spelling,
-                    "spelled" to spellWord(spelling, "speech"),
-                ) else mapOf("value" to speakValue(result.value, q.type, q.options)),
-            )
-            questionTextContent = msg(
-                readBackKey,
-                if (spelling != null) mapOf(
-                    "value" to screenValue(result.value, q.type, q.options),
-                    "word" to spelling,
-                    "spelled" to spellWord(spelling, "screen"),
-                ) else mapOf("value" to screenValue(result.value, q.type, q.options)),
-                "screen",
-            )
-            hintTextContent = msg("accept_hint", emptyMap(), "screen")
-            ports.announce(readBack, false)
-            // Through speakSegments, so `repeat` replays the read-back rather
-            // than the question it is about.
-            awaitSpeakSegments(listOf(readBack))
-            emit()
-            resumeListening()
+            pending = Pending(q, result.value, typed = false)
+            speakReadBack()
             return
         }
 
@@ -881,6 +1028,11 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun acceptReadBack() {
         if (!readBackOpen()) return
+        val sp = pending!!.spelling
+        if (sp != null) {
+            if (sp.confirm != null) commitSpelling() else finishLetters()
+            return
+        }
         cancelListening()
         val p = pending!!
         pending = null
@@ -889,6 +1041,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     suspend fun rejectReadBack() {
         if (!readBackOpen()) return
+        if (pending!!.spelling != null) { cancelSpelling(); return }
         cancelListening()
         val p = pending!!
         if (p.proposal != null) {
@@ -943,6 +1096,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         busy = true
         try {
             if (pending != null) {
+                if (pending!!.spelling != null) { handleSpelling(t); return }
                 val yn = parse(pending!!.question.copy(type = "yesno", prompt = "Is that correct?"), t, readBack = true)
                 if (yn?.value == true) { acceptReadBack(); return }
                 if (yn?.value == false) { rejectReadBack(); return }
@@ -965,6 +1119,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     /** A typed answer: parsed locally, or taken as written for free text. */
     private suspend fun handleTypedDirect(text: String) {
+        if (pending?.spelling != null) { handleSpelling(text); return }
+
         val cmd = command(text)
         if (cmd != null) { runCommand(cmd); return }
 
@@ -997,33 +1153,10 @@ class TurnController(private val ports: Ports, schema: Schema) {
             return
         }
         val offer = medicalOffer(q, result.value)
-        if (offer != null) { openOffer(q, result.value, offer, "readback_suggest_typed"); return }
+        if (offer != null) { openOffer(q, result.value, offer, typed = true); return }
         if (q.confirm) {
-            pending = Pending(q, result.value)
-            val spelling = if (q.medical != null) keptWord(result.value as? String) else null
-            val readBackKey = if (spelling != null) "readback_typed_spelled" else "readback_typed"
-            val readBack = msg(
-                readBackKey,
-                if (spelling != null) mapOf(
-                    "value" to speakValue(result.value, q.type, q.options),
-                    "word" to spelling,
-                    "spelled" to spellWord(spelling, "speech"),
-                ) else mapOf("value" to speakValue(result.value, q.type, q.options)),
-            )
-            questionTextContent = msg(
-                readBackKey,
-                if (spelling != null) mapOf(
-                    "value" to screenValue(result.value, q.type, q.options),
-                    "word" to spelling,
-                    "spelled" to spellWord(spelling, "screen"),
-                ) else mapOf("value" to screenValue(result.value, q.type, q.options)),
-                "screen",
-            )
-            hintTextContent = msg("accept_hint", emptyMap(), "screen")
-            ports.announce(readBack, false)
-            awaitSpeakSegments(listOf(readBack))
-            emit()
-            resumeListening()
+            pending = Pending(q, result.value, typed = true)
+            speakReadBack()
             return
         }
         commit(result.value)
@@ -1039,6 +1172,12 @@ class TurnController(private val ports: Ports, schema: Schema) {
             ports.announce(lastSpoken, false)
             awaitSpeakSegments(if (lastSegments.isNotEmpty()) lastSegments else listOf(lastSpoken))
             resumeListening()
+            return
+        }
+
+        if (cmd == "spell") {
+            if (pending != null && canSpell(pending!!.question)) startSpelling()
+            else reask(msg("spell_not_here"))
             return
         }
 
@@ -1851,9 +1990,12 @@ class TurnController(private val ports: Ports, schema: Schema) {
      */
     suspend fun onKey(code: String, typing: Boolean = false): Json.Obj? {
         touchActivity()
-        if (panel != "interview" || introducing) return null
+        if (introducing) return null
 
-        // While an answer is being read back the space bar keeps it.
+        // While an answer is being read back the space bar keeps it. The
+        // read-back can be open with the review panel underneath it (a
+        // correction, or a new list item), and the hint offers Space and N there
+        // too.
         if (!typing && readBackOpen()) {
             if (code == "Space" || code == "Enter") {
                 acceptReadBack()
@@ -1864,6 +2006,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 return Json.Obj().also { it["rejected"] = Json.True }
             }
         }
+
+        if (panel != "interview") return null
 
         if (code == "Space" && !typing && !voiceDisabled) {
             return Json.Obj().also { it["startTalk"] = Json.True }

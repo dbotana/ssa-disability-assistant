@@ -797,6 +797,14 @@ export default {
   "{what} is blank right now.": "{what} est vide pour l'instant.",
   "{what} is now {value}.": "{what} est maintenant {value}.",
   "{where} About {percent} percent done, {time} left at the pace you have been going.": "{where} Environ {percent} pour cent terminé, {time} restant au rythme que vous avez suivi.",
-  "{where} About {percent} percent done.": "{where} Environ {percent} pour cent terminé."
+  "{where} About {percent} percent done.": "{where} Environ {percent} pour cent terminé.",
+  // Draft for the owner's review (2026-12-02): the seven spelling strings.
+  "To spell it yourself, say spell it.": "Pour l'épeler vous-même, dites spell it.",
+  "Spell your answer one letter at a time. Say space between words. Say done when you finish, or cancel to stop.": "Épelez votre réponse une lettre à la fois, en anglais. Dites space entre les mots. Dites done quand vous avez fini, ou cancel pour arrêter.",
+  "You spelled {spelled}. Is that correct?": "Vous avez épelé {spelled}. Est-ce correct ?",
+  "Spelling cancelled. Nothing was changed.": "Épellation annulée. Rien n'a été modifié.",
+  "No letters yet. Say a letter, or say cancel.": "Pas encore de lettre. Dites une lettre, ou dites cancel.",
+  "I did not catch a letter. Say the next letter, or say done.": "Je n'ai pas compris de lettre. Dites la lettre suivante, ou dites done.",
+  "You can spell a word only while I read back a medical answer, in English.": "Vous pouvez épeler un mot seulement pendant que je relis une réponse médicale, en anglais."
 }
 };

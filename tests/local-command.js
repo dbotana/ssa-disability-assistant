@@ -62,6 +62,9 @@ hit('one more time', 'repeat');
 hit('skip it', 'skip');
 hit('leave it blank', 'skip');
 hit('i am done', 'finish');
+hit('spell', 'spell');
+hit('spell it', 'spell');
+hit('letter by letter', 'spell');
 
 // -- real answers must never be swallowed ---------------------------------
 //
@@ -88,6 +91,7 @@ miss('pass out sometimes');
 miss('I pass out when I stand up too fast');
 miss('my previous employer');
 miss('the next appointment is in June');
+miss('spell baclofen');
 
 // Plain answers that share no vocabulary with the command list.
 miss('yes');

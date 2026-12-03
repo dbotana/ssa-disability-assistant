@@ -30,7 +30,8 @@ private val LOCAL_COMMANDS = listOf(
     js("^(save|save and quit|quit|stop for now)$") to "save_quit",
     js("^(start over|restart|start again)$") to "restart",
     js("^(help|\\?|what can i say)$") to "help",
-    js("^(finish|done|finish early|that is all|thats all|i am done|im done)$") to "finish"
+    js("^(finish|done|finish early|that is all|thats all|i am done|im done)$") to "finish",
+    js("^(spell|spell it|spell that|spell the word|letter by letter)$") to "spell"
 )
 
 /** Politeness and hesitation around a spoken command; carries no meaning. */

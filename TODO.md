@@ -2142,8 +2142,43 @@ list must be pinned and listed in the checksums):
       `WhisperConfig` builds its prompt only from `decoder_start_token_id` and no-timestamps
       today, so this needs decoder support. Measure whether it helps base.en without hurting the
       other questions; the prompt has a token budget.
-- [ ] **Spelling by voice as a fallback.** Let the user spell a word letter by letter ("b a c l o f
+      **Measured 2026-12-02, not shipped.** `tools/stt-common.mjs` gained `promptPrefix()` and
+      `transcribePrompted()`, and `tools/stt-eval.mjs` gained `--prompt=none|v1|v2|v3`; the
+      prompt experiment runs only the `drug` clips through `model.generate` with
+      `[<|startofprev|>, …prompt ids, <|startoftranscript|>, <|notimestamps|>]` and leaves every
+      other clip on the app's pipeline call. Same-day baseline: **3/8 medical clips kept as
+      heard, 8/8 right after matching**, 12/17 overall. `none` (the direct-generate control)
+      gave 3/8 and 8/8. `v1` (the drug question's own sentence) gave 3/8 and 8/8. `v2` (the
+      sentence plus eight generics) gave **2/8 and 7/8**, and regressed both methylphenidate
+      clips ("Metal fenidate", "Methophanidate"). `v3` (twenty generics) gave **2/8 and 8/8**.
+      No candidate kept more medical clips as heard than the baseline, so none qualifies; no app
+      code, model golden or prompt module was changed. Every non-medical clip kept the same value
+      in all five runs.
+- [x] **Spelling by voice as a fallback.** Let the user spell a word letter by letter ("b a c l o f
       e n"), and read every letter back. This needs a letter parser, JS first.
+      **Done, 2026-12-02.** `src/spell.js` (port: `core/.../Spell.kt`) parses English letter
+      names, digits, "double u", "b as in boy", `space`, `dash`, `apostrophe`, `scratch that` /
+      `delete`, `done` and `cancel`, and also splits any other token into its characters (so
+      "BACLOFEN" or a whole typed word spells itself). `applySpelling()` starts from the letters
+      so far, stops at `done`/`cancel`, and caps the spelling at 40 characters. It starts only
+      from an open read-back on a `medical` question with English input, said as `spell`,
+      `spell it`, `spell that`, `spell the word` or `letter by letter`; the offer read-back and
+      the ordinary medical read-back both add "To spell it yourself, say spell it." Anywhere
+      else it answers "You can spell a word only while I read back a medical answer, in English."
+      The whole spelling is read back after every utterance ("B A C", then "B A C L O F E N"),
+      so every letter and every deletion is heard; `repeat` replays it and `help` repeats the
+      instructions. `done` spells the value back with "You spelled B A C L O F E N. Is that
+      correct?"; only yes writes it, and the spelled value replaces the whole answer, with no
+      second dictionary match. No, `cancel`, the No button, the N key or Back discards it and
+      re-reads the original read-back, where an offer is still open. While spelling, `done` never
+      finishes the interview. The Yes button, Space or Enter means `done` while collecting
+      letters and `yes` while confirming. Seven strings are in `src/i18n/messages.js`; the four
+      shared scenarios are `spell-accepted.yaml`, `spell-cancelled.yaml`, `spell-rejected.yaml`
+      and `spell-typed.yaml`, and `spell.json` pins the parser for both ports.
+      The read-back keys (Space/Enter, N/Escape) now work whenever a read-back is open, including
+      on the review panel underneath a correction or a new list item; the hint already offered
+      them there, but `onKey` used to return early on that panel first. That is the one
+      behavioural fix beyond the spelling overlay itself.
 - [x] **Spell names out in the read-back.** On these questions, the read-back should spell the kept
       word, so a blind user hears a mistake that sounds right when said as a word.
       **Done, 2026-12-02.** When there is no offer, the ordinary read-back on a `medical` question
@@ -2166,16 +2201,32 @@ list must be pinned and listed in the checksums):
   synthetic voices only. Real voices and the S22's microphone may do worse.
 
 **Known limits of the matcher (2026-12-02):**
-- [ ] The first letter must match, so "serebral palsy" or "klonazepam" gets no offer.
-      Allowing c/k/s at the start is a possible follow-up.
+- [x] The first letter had to match, so "serebral palsy" or "klonazepam" got no offer.
+      **Done, 2026-12-02.** The first letter may now differ only among c, k and s. Such a pair
+      also needs at least six letters on both sides and a sound key at most one edit apart
+      (instead of two); the second-letter, ratio and edit-distance gates are unchanged, and it
+      applies to `drug`, `condition` and `allergy` alike. So "serebral palsy" → "cerebral palsy",
+      "klonazepam" → "clonazepam", "kaptopril" → "captopril", "sirrhosis" → "cirrhosis",
+      "selecoxib" → "celecoxib", "karbamazepine" → "carbamazepine" and "kasein" → "casein" are
+      offered, while "kulfa" (five letters), "cotabol" (two sound-key edits), "skoliosis"
+      (second letter) and already-right words stay unoffered. `tools/medical-false-offers.mjs`
+      compares `firstLetter: 'exact'` with the shipped `'cks'` rule. Its in-repo sources (the
+      answer fixtures, the speech fixture values, `translationCorpus()` and a built-in everyday
+      list) give **total new 0, lost 0**. `/usr/share/dict/words` gives **7 new, 0 lost**
+      (drug 0, condition 2, allergy 5): `sanger → cancer`, `siriasis → cirrhosis`, and
+      `challis`, `cheapish`, `chiefish`, `childish`, `chillish → shellfish`. Those are the
+      measured false offers of the relaxed first letter; none is in the app's own English.
+      `medmatch.json` pins every new offer.
 - [ ] One offer per answer. In a list with two misspelled words, only the closest is offered. The
       other stays as heard, and the user can say "change" later.
 - [ ] The bounds are permissive on purpose: "Stool softener" is offered as "sotalol", and
       "Diabetic" as "diabetes". A "no" keeps the answer.
 - [ ] Brand names ("Lioresal", "Tylenol") are not in the list and are not mapped to generics.
-- [ ] **Lingala wording needs the owner's review:** the five new read-back strings in
-      `src/i18n/catalog/ln.strings.js` are drafts modelled on the existing "Nayokaki {value}.
-      Ezali malamu?". The French ones use "changer", the existing `correct` word.
+- [ ] **Lingala wording needs the owner's review:** the five read-back strings and the seven
+      `spell_*` strings in `src/i18n/catalog/ln.strings.js` are drafts modelled on the existing
+      "Nayokaki {value}. Ezali malamu?". The French ones use "changer", the existing `correct`
+      word; the seven French spelling drafts are in `fr.strings.js`. Neither catalogue is
+      approved. The spelling command words stay English, because spelling is English-only input.
 - [ ] A larger list (RxTerms) needs its licence checked and recorded in `data/medical/SOURCE.md`
       first.
 
@@ -2185,10 +2236,77 @@ too_long clip), smoke, goldens stable over two passes, `:core:jvmTest` 160/0,
 `:core:iosSimulatorArm64Test` 141/0, `:models:jvmTest` 74/0, `:app:assembleDebug` with both
 audits clean, and `:core-device` on ssa35 160/0. `check.mjs` fails until the goldens are committed
 (and on the too_long clip).
-- [ ] **Still to run:** `:app:connectedDebugAndroidTest` on ssa35 (the emulator exited mid-run;
-      6 of 8 ran, 4 passed, and both failures were the emulator's: the first-boot TTS voice and
-      "device offline"); the S22 `am instrument` classes on the final code; `xcodebuild test` for
-      `ios/App/` and `node tests/ios-audit.js`; and hearing the offer with TalkBack/VoiceOver.
+- [ ] **Still to run for items 1, 2 and 5:** the ssa35 app suite, the S22 runs, the `ios/App`
+      tests and `node tests/ios-audit.js`, and the TalkBack/VoiceOver listen were carried out with
+      items 3 and 4 on 2026-12-02 (next run record): ssa35 8/8 on the second full run, the iOS
+      app tests and audit passed, and the S22 was not attached. The TalkBack/VoiceOver listen
+      stays open.
+
+**Run record (items 3 and 4, 2026-12-02).** Each command ran on its own. From the repository
+root:
+
+```sh
+for f in tests/*.js; do node "$f"; done
+# 30 files: 29 pass. Only tests/audio-manifest.js fails, on the known missing too_long clip.
+node tools/smoke.mjs                                   # Smoke test passed.
+node tools/medical-false-offers.mjs                    # total new 0, lost 0 (in-repo gate)
+node tools/medical-false-offers.mjs /usr/share/dict/words
+#   in-repo new 0, lost 0 (the gate); total new 7, lost 0. The seven NEW lines are in the
+#   first-letter limit above (condition 2, allergy 5, drug 0).
+node tools/stt-eval.mjs                                # 12/17 kept, 3/8 medical as heard, 8/8 after matching, exit 0
+node tools/stt-eval.mjs --prompt=none                  # 3/8 and 8/8, exit 0
+node tools/stt-eval.mjs --prompt=v1                    # 3/8 and 8/8, exit 0
+node tools/stt-eval.mjs --prompt=v2                    # 2/8 and 7/8, exit 1 (two methylphenidate clips regressed)
+node tools/stt-eval.mjs --prompt=v3                    # 2/8 and 8/8, exit 0
+TZ=UTC node tools/golden/index.mjs                     # twice; exit 1 only for the too_long clip; identical hashes both passes
+node tools/export-schema.mjs                           # twice; the second pass changed no byte
+shasum -a 256 android/core/src/commonTest/resources/golden/*.json tools/schema.json   # identical both passes
+node tests/vendor-integrity.js                         # all checks passed
+node tests/i18n.js                                     # all checks passed
+DEVELOPER_DIR=/Library/Developer/CommandLineTools node tools/golden/check.mjs
+#   exit 1: it stops at its first step because index.mjs exits 1 for the too_long clip; it would
+#   also fail on the uncommitted goldens until the owner commits.
+```
+
+From `android/` (Gradle and the devices):
+
+```sh
+TZ=UTC ./gradlew :core:jvmTest                         # 162 tests, 41 classes, 0 failures (SpellGoldenTest 2)
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources ./gradlew :core:iosSimulatorArm64Test
+#   BUILD SUCCESSFUL, 143 tests in 38 classes, 0 failures
+TZ=UTC ./gradlew :models:jvmTest                       # BUILD SUCCESSFUL, 74 tests in 20 classes, 0 failures
+TZ=UTC ./gradlew :app:assembleDebug                    # BUILD SUCCESSFUL
+./tools/audit-permissions.sh app/build/outputs/apk/debug/app-debug.apk $(find app/build/intermediates/merged_manifest -name AndroidManifest.xml)
+#   permission audit clean (4 artifacts)
+./tools/audit-native.sh app/build/outputs/apk/debug/app-debug.apk   # native audit clean (6 libraries in 1 APKs)
+./gradlew :ui:assembleSsaCoreDebugXCFramework          # BUILD SUCCESSFUL
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :core-device:connectedDebugAndroidTest
+#   162 tests on ssa35, 0 failed; BUILD SUCCESSFUL
+ANDROID_SERIAL=emulator-5554 TZ=UTC ./gradlew :app:connectedDebugAndroidTest -Pssa.appTestBuildType=debug
+#   first run: 8 tests, 1 failure (AppModelsTest.theSpokenVoiceIsOffline: "no offline English voice
+#   on this device", the known first-boot TTS failure); the class alone passed on rerun, and the
+#   second full run finished 8 tests with 0 failed, BUILD SUCCESSFUL in 8m 44s.
+```
+
+From `ios/CoreCrypto/` and `ios/App/`:
+
+```sh
+xcodebuild test -scheme CoreCrypto-Package -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath .build/xcode
+#   ** TEST SUCCEEDED ** (CoreCryptoTests 4, 1 skipped, 0 failures; NetworkGuardTests 2, 0 failures)
+xcodebuild test -project SsaAssistant.xcodeproj -scheme SsaAssistant -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build
+#   ** TEST SUCCEEDED ** (6 tests + 2 tests, 0 failures)
+python3 ios/tools/gen-xcodeproj.py --check             # xcodeproj up to date
+node tests/ios-audit.js                                # ios-audit: all checks passed
+```
+
+**Not run, and why:** the Galaxy S22 runs (`R3CW50LGK6D`). `adb devices -l` printed
+`List of devices attached` and only the one line
+`emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:1`;
+`R3CW50LGK6D` was absent, so no `am instrument` command could run. Hearing the
+offer, the spelling hint and the whole spelling flow with TalkBack and VoiceOver. A real-voice
+spelling and STT evaluation: the speech fixtures are synthetic `say` voices and there are no
+spelled-letter recordings.
 
 ## Important feature: move back and forth, change answers, skip and come back (owner, 2026-11-30)
 

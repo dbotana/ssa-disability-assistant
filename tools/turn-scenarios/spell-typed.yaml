@@ -1,0 +1,60 @@
+# Spelling by typing: the offer read-back asks for a typed yes or no, the
+# whole word can be typed at once, and Space keeps each step.
+scenario: a medical answer is spelled by typing
+steps:
+  - start:
+      mode: text
+      confirm: false
+
+  - type: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - type: add another medication
+  - expect:
+      question: "name of this medication"
+      spoken: "Adding a new medication"
+
+  - type: back loafin
+  - expect:
+      readback: open
+      spoken: "Did you mean baclofen"
+      hint: "say spell it"
+
+  - type: spell it
+  - expect:
+      spoken: "Spell your answer one letter at a time"
+
+  # A helper typing the whole word spells it, letter by letter.
+  - type: baclofen
+  - expect:
+      spoken: "B A C L O F E N"
+
+  # Space means done while collecting letters, then yes while confirming.
+  - press: Space
+  - expect:
+      spoken: "You spelled B A C L O F E N"
+  - press: Space
+  - expect:
+      question: "Why do you take it"
+
+  - type: skip
+  - expect:
+      question: "provider prescribed it"
+  - type: skip
+  - expect:
+      question: "another medication"
+  - type: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Baclofen
+            reason: null
+            prescribed_by: null

@@ -798,6 +798,14 @@ export default {
   "{what} is blank right now.": "{what} ezali pamba sikoyo.",
   "{what} is now {value}.": "{what} ezali sikoyo {value}.",
   "{where} About {percent} percent done, {time} left at the pace you have been going.": "{where} Pene na {percent} pour cent esili, {time} etikali na rythme oyo ozalaki na yango.",
-  "{where} About {percent} percent done.": "{where} Pene na {percent} pour cent esili."
+  "{where} About {percent} percent done.": "{where} Pene na {percent} pour cent esili.",
+  // Draft for the owner's review (2026-12-02): the seven spelling strings.
+  "To spell it yourself, say spell it.": "Mpo na kokoma yango yo moko, loba spell it.",
+  "Spell your answer one letter at a time. Say space between words. Say done when you finish, or cancel to stop.": "Koma eyano na yo lɛta moko moko, na lingɛlɛsi. Loba space kati na maloba. Loba done soki osilisi, to cancel mpo na kotika.",
+  "You spelled {spelled}. Is that correct?": "Okomaki {spelled}. Ezali malamu?",
+  "Spelling cancelled. Nothing was changed.": "Kokoma lɛta etikami. Eloko moko ebongwani te.",
+  "No letters yet. Say a letter, or say cancel.": "Lɛta moko te naino. Loba lɛta moko, to loba cancel.",
+  "I did not catch a letter. Say the next letter, or say done.": "Nayokaki lɛta te. Loba lɛta oyo elandi, to loba done.",
+  "You can spell a word only while I read back a medical answer, in English.": "Okoki kokoma liloba lɛta na lɛta kaka ntango nazali kotanga eyano ya monganga, na lingɛlɛsi."
 }
 };

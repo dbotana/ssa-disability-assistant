@@ -1,0 +1,60 @@
+# A spelling can be cancelled at any point: the letters are discarded and the
+# original read-back (with its dictionary offer still open) comes back.
+scenario: a spelling is cancelled and the offer survives
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+      spoken: "Adding a new medication"
+
+  - say: back loafin
+  - expect:
+      readback: open
+      spoken: "Did you mean baclofen"
+  - say: spell it
+  - say: b a c
+  - say: cancel
+  - expect:
+      readback: open
+      spoken: "Spelling cancelled\. Nothing was changed\..*Did you mean baclofen"
+
+  # The No key cancels a spelling too, and the offer is still open after it.
+  - say: spell it
+  - say: x
+  - press: KeyN
+  - expect:
+      readback: open
+      spoken: "Spelling cancelled"
+
+  # Saying no to the offer keeps what was said.
+  - say: "no"
+  - expect:
+      spoken: "I kept Back loafin"
+  - say: skip
+  - expect:
+      question: "provider prescribed it"
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Back loafin
+            reason: null
+            prescribed_by: null

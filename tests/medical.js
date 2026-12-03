@@ -80,6 +80,43 @@ for (const [value, kind, term] of [
   eq(`offers ${JSON.stringify(value)} (${kind})`, termOf(value, kind), term);
 }
 
+// -- c, k and s at the start (TODO.md item, 2026-12-02) ------------------------
+//
+// A transcriber writes the c sound as c, k or s, so the first letter may differ
+// among the three when both words are long enough and the sound keys are at
+// most one edit apart. Every other gate still applies.
+
+for (const [value, kind, term] of [
+  ['serebral palsy', 'condition', 'cerebral palsy'],
+  ['klonazepam', 'drug', 'clonazepam'],
+  ['kaptopril', 'drug', 'captopril'],
+  ['sirrhosis', 'condition', 'cirrhosis'],
+  ['selecoxib', 'drug', 'celecoxib'],
+  ['karbamazepine', 'drug', 'carbamazepine'],
+  ['kasein', 'allergy', 'casein']
+]) {
+  eq(`offers ${JSON.stringify(value)} (${kind}) with a c/k/s first letter`, termOf(value, kind), term);
+}
+
+{
+  const m = offer('serebral palsy', 'condition');
+  eq('the c/k/s offer reports the heard words', [m.heard, m.start, m.end], ['serebral palsy', 0, 14]);
+}
+eq('applyMatch capitalizes a relaxed match',
+  applyMatch('Klonazepam', offer('Klonazepam', 'drug')), 'Clonazepam');
+
+for (const [value, kind] of [
+  ['kulfa', 'allergy'],        // five letters: too short for the relaxed rule
+  ['cotabol', 'drug'],         // sound key two edits from sotalol
+  ['skoliosis', 'condition'],  // second letter: scoliosis is already right
+  ['scoliosis', 'condition'],  // already a known term
+  ['sertraline', 'drug']       // already a known term
+]) {
+  eq(`does not offer ${JSON.stringify(value)} (${kind})`, offer(value, kind), null);
+}
+eq('an exact first letter does not offer serebral palsy',
+  matchMedical('serebral palsy', { kind: 'condition', firstLetter: 'exact' }), null);
+
 // -- no offer ------------------------------------------------------------------
 
 for (const [value, kind] of [

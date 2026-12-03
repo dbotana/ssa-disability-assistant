@@ -77,6 +77,9 @@ import {
 } from '../../src/speech-normalize.js';
 import { MEDICAL_TERMS } from '../../src/medical-terms.js';
 import { soundKey, editDistance, matchMedical, applyMatch, keptWord, spellWord } from '../../src/medical.js';
+import {
+  MAX_SPELLED, parseSpelling, applySpelling, spelledValue, spellLetters
+} from '../../src/spell.js';
 
 // Every golden is generated in UTC. The parser and the DS mapping read the
 // date through local-time getters, so a generator run on a machine in another
@@ -438,6 +441,19 @@ async function goldenMedicalMatch() {
     { kind: 'drug', input: 'I take back loafin twice' },
     { kind: 'condition', input: 'cerebral palsy' },
     { kind: 'condition', input: 'serebral palsy' },
+    // c, k and s at the start (TODO.md item, 2026-12-02).
+    { kind: 'drug', input: 'klonazepam' },
+    { kind: 'drug', input: 'Klonazepam' },
+    { kind: 'drug', input: 'kaptopril' },
+    { kind: 'condition', input: 'sirrhosis' },
+    { kind: 'drug', input: 'selecoxib' },
+    { kind: 'drug', input: 'karbamazepine' },
+    { kind: 'allergy', input: 'kasein' },
+    { kind: 'allergy', input: 'kulfa' },
+    { kind: 'drug', input: 'cotabol' },
+    { kind: 'condition', input: 'skoliosis' },
+    { kind: 'condition', input: 'scoliosis' },
+    { kind: 'drug', input: 'sertraline' },
     { kind: 'condition', input: 'I have diabetes' },
     { kind: 'condition', input: 'autisim' },
     { kind: 'drug', input: 'back loafin.' },
@@ -529,6 +545,76 @@ async function goldenMedicalMatch() {
   });
 
   write('medmatch', { termCount: MEDICAL_TERMS.length, soundKeys, cases });
+}
+
+// ---------------------------------------------------------------------------
+// spelling a word letter by letter
+// ---------------------------------------------------------------------------
+
+/**
+ * The letter parser, the applied spelling and its spoken and screen forms,
+ * over the table tests/spell.js checks. The Kotlin port must return the same
+ * ops, spelling, value and both styles for every case.
+ */
+async function goldenSpell() {
+  const table = [
+    { input: 'b a c l o f e n' },
+    { input: 'B. A. C. L. O. F. E. N.' },
+    { input: 'B-A-C-L-O-F-E-N' },
+    { input: 'baclofen' },
+    { input: 'BACLOFEN' },
+    { input: 'bee ay see' },
+    { input: 'see e are e bee are ay el space pee ay el ess why' },
+    { input: 'double u' },
+    { input: 'double you' },
+    { input: 'b as in boy' },
+    { input: 'b 1 2' },
+    { input: 'b one two' },
+    { input: 'c o v i d dash 1 9' },
+    { input: 'c r o h n apostrophe s' },
+    { input: 'um b uh a' },
+    { input: 'the letter z' },
+    { input: 'capital b' },
+    { input: 'Sjögren' },
+    { input: 'b a c done l o f' },
+    { input: 'done' },
+    { input: 'finished' },
+    { input: "that's it" },
+    { input: 'im done' },
+    { input: 'I am done' },
+    { input: 'cancel' },
+    { input: 'never mind' },
+    { input: "I don't know" },
+    { start: 'bac', input: 'scratch that' },
+    { start: 'bac', input: 'backspace backspace' },
+    { start: 'b', input: 'delete' },
+    { input: 'space space a' },
+    { input: 'okay yes' },
+    { input: '' },
+    { input: '???' },
+    { input: Array.from({ length: MAX_SPELLED + 5 }, () => 'a').join(' ') },
+    // Values with no spelling ops at all, so spelledValue itself is pinned.
+    { start: ' a  b ', input: '' },
+    { start: '  ', input: '' },
+    { start: '-', input: '' }
+  ];
+
+  write('spell', {
+    maxSpelled: MAX_SPELLED,
+    cases: table.map(({ start = '', input }) => {
+      const ops = parseSpelling(input);
+      const spelled = applySpelling(start, ops);
+      return {
+        start,
+        input,
+        ops,
+        spelled,
+        value: spelledValue(spelled),
+        speech: spellLetters(spelled, 'speech'),
+        screen: spellLetters(spelled, 'screen')
+      };
+    })
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1350,6 +1436,7 @@ async function main() {
   await goldenI18n();
   await goldenParse();
   await goldenMedicalMatch();
+  await goldenSpell();
   await goldenChoice();
   await goldenWalks();
   await goldenPdf();

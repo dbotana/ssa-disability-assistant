@@ -54,6 +54,13 @@ private fun editBound(length: Int): Int = when {
     else -> MAX_EDITS_SHORT
 }
 
+// A transcriber writes the c sound with c, k or s ("serebral palsy",
+// "klonazepam"), so the first letter may differ among these three. Such a pair
+// needs six letters on both sides and a sound key one edit away at most.
+private val FIRST_SOUND: Set<Char> = setOf('c', 'k', 's')
+private const val RELAXED_MIN_LETTERS = 6
+private const val RELAXED_MAX_KEY_EDITS = 1
+
 // Sound classes: each family sounds and looks alike to a transcriber.
 private val SOUND_CLASSES: Map<Char, Char> = mapOf(
     'b' to '1', 'f' to '1', 'p' to '1', 'v' to '1',
@@ -222,13 +229,22 @@ fun matchMedical(value: String, kind: String, terms: List<MedicalTerm>): Medical
         if (w.letters.length < 5) continue
         if ((w.first..w.last).any { it in settled }) continue
         for ((term, termLetters) in byLetters) {
-            if (w.letters[0] != termLetters[0]) continue
+            // A transcriber writes the c sound with c, k or s ("serebral
+            // palsy", "klonazepam"), so the first letter may differ among
+            // these three. Such a pair needs six letters on both sides and a
+            // sound key one edit away at most.
+            val sameFirst = w.letters[0] == termLetters[0]
+            val relaxed = !sameFirst &&
+                FIRST_SOUND.contains(w.letters[0]) && FIRST_SOUND.contains(termLetters[0])
+            if (!sameFirst && !relaxed) continue
+            if (relaxed && (w.letters.length < RELAXED_MIN_LETTERS || termLetters.length < RELAXED_MIN_LETTERS)) continue
             if (w.letters.length >= 6 && termLetters.length >= 6 && w.letters[1] != termLetters[1]) continue
             val ratio = w.letters.length.toDouble() / termLetters.length.toDouble()
             if (ratio < 0.6 || ratio > 1.6) continue
             val distance = editDistance(w.letters, termLetters)
             if (distance > editBound(maxOf(w.letters.length, termLetters.length))) continue
-            if (editDistance(soundKey(w.letters), soundKey(termLetters)) > 2) continue
+            val keyEdits = if (relaxed) RELAXED_MAX_KEY_EDITS else 2
+            if (editDistance(soundKey(w.letters), soundKey(termLetters)) > keyEdits) continue
             candidates.add(Candidate(w.start, w.end, term, distance))
         }
     }

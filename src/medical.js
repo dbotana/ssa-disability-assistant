@@ -151,13 +151,23 @@ function tokensOf(value) {
   return tokens;
 }
 
+// A transcriber writes the c sound with c, k or s ("serebral palsy",
+// "klonazepam"), so the first letter may differ among these three. Such a
+// pair needs six letters on both sides and a sound key one edit away at most.
+const FIRST_SOUND = new Set(['c', 'k', 's']);
+const RELAXED_MIN_LETTERS = 6;
+const RELAXED_MAX_KEY_EDITS = 1;
+
 /**
  * Match `value` against the dictionary, or return null when there is nothing to
  * offer. Scope is set by the question's `medical` kind.
  *
+ * `firstLetter: 'exact'` keeps the first letter exact and is for measurement
+ * only (tools/medical-false-offers.mjs); the app always uses the default.
+ *
  * @returns {{ heard: string, term: string, start: number, end: number, distance: number } | null}
  */
-export function matchMedical(value, { kind, terms = MEDICAL_TERMS } = {}) {
+export function matchMedical(value, { kind, terms = MEDICAL_TERMS, firstLetter = 'cks' } = {}) {
   if (typeof value !== 'string') return null;
   const scope = scopeFor(kind);
   if (!scope) return null;
@@ -207,13 +217,17 @@ export function matchMedical(value, { kind, terms = MEDICAL_TERMS } = {}) {
     for (let i = w.first; i <= w.last; i++) if (settled.has(i)) overlaps = true;
     if (overlaps) continue;
     for (const t of byLetters) {
-      if (w.letters[0] !== t.letters[0]) continue;
+      const sameFirst = w.letters[0] === t.letters[0];
+      const relaxed = !sameFirst && firstLetter === 'cks'
+        && FIRST_SOUND.has(w.letters[0]) && FIRST_SOUND.has(t.letters[0]);
+      if (!sameFirst && !relaxed) continue;
+      if (relaxed && (w.letters.length < RELAXED_MIN_LETTERS || t.letters.length < RELAXED_MIN_LETTERS)) continue;
       if (w.letters.length >= 6 && t.letters.length >= 6 && w.letters[1] !== t.letters[1]) continue;
       const ratio = w.letters.length / t.letters.length;
       if (ratio < 0.6 || ratio > 1.6) continue;
       const distance = editDistance(w.letters, t.letters);
       if (distance > editBound(Math.max(w.letters.length, t.letters.length))) continue;
-      if (editDistance(soundKey(w.letters), soundKey(t.letters)) > 2) continue;
+      if (editDistance(soundKey(w.letters), soundKey(t.letters)) > (relaxed ? RELAXED_MAX_KEY_EDITS : 2)) continue;
       candidates.push({ start: w.start, end: w.end, term: t.term, distance });
     }
   }

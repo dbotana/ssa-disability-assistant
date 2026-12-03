@@ -1,0 +1,78 @@
+# Spelling an answer the dictionary does not know, with a mistake corrected,
+# then rejected: the original read-back comes back and yes keeps it.
+scenario: a spelling is corrected and then rejected
+steps:
+  - start:
+      mode: voice
+      confirm: true
+
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Your answers are ready"
+
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+      spoken: "Adding a new medication"
+
+  # Spelling cannot start before a read-back: there is no word to spell yet.
+  - say: spell it
+  - expect:
+      question: "name of this medication"
+      spoken: "You can spell a word only"
+
+  # The ordinary medical read-back spells the word too.
+  - say: zorblax
+  - expect:
+      readback: open
+      spoken: "Zorblax is spelled Z O R B L A X"
+
+  - say: spell it
+  - say: z o r b l a x
+  - expect:
+      spoken: "Z O R B L A X"
+
+  # Help repeats the spelling instructions without ending the spelling.
+  - say: help
+  - expect:
+      readback: open
+      spoken: "Spell your answer one letter at a time"
+
+  # "scratch that" deletes the last letter, and the whole spelling is read back.
+  - say: scratch that
+  - expect:
+      spoken: "Z O R B L A"
+
+  - say: done
+  - expect:
+      spoken: "You spelled Z O R B L A\. Is that correct"
+
+  # No discards the spelling and re-reads the original answer.
+  - say: "no"
+  - expect:
+      readback: open
+      spoken: "Spelling cancelled.*I heard Zorblax"
+
+  - say: "yes"
+  - expect:
+      question: "Why do you take it"
+  - say: skip
+  - expect:
+      question: "provider prescribed it"
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: "no I do not"
+  - expect:
+      panel: review
+      answers:
+        medications:
+          -
+            name: Zorblax
+            reason: null
+            prescribed_by: null
