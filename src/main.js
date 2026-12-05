@@ -98,7 +98,6 @@ function boot() {
     textSubmit: el('text-submit'),
     summary: el('summary'),
     reviewIntro: el('review-intro'),
-    confirmAnswers: el('confirm-answers'),
     readbackControls: el('readback-controls'),
     acceptReadback: el('accept-readback'),
     rejectReadback: el('reject-readback'),
@@ -282,7 +281,7 @@ async function startOnce(resume) {
 
 async function start(resume) {
   const mode = document.querySelector('input[name="mode"]:checked').value;
-  const confirmEachAnswer = ui.confirmAnswers?.checked !== false;
+  const readback = document.querySelector('input[name="readback"]:checked')?.value ?? 'spoken';
   const revealSensitive = ui.showSensitive?.checked === true;
 
   // The saved session, and the key that protects what is saved from here on.
@@ -307,7 +306,7 @@ async function start(resume) {
       announce(msg, true);
       makeTurn(saved);
       await turn.start({
-        mode: 'text', confirm: confirmEachAnswer, reveal: revealSensitive, saved, languages
+        mode: 'text', readback, reveal: revealSensitive, saved, languages
       });
       return;
     }
@@ -326,8 +325,8 @@ async function start(resume) {
   }
 
   makeTurn(saved);
-  await turn.start({ mode, confirm: confirmEachAnswer, reveal: revealSensitive, saved, languages });
-  turn.setConfirmEachAnswer(confirmEachAnswer);
+  await turn.start({ mode, readback, reveal: revealSensitive, saved, languages });
+  turn.setReadbackStyle(readback);
 }
 
 /**

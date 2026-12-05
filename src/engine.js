@@ -64,14 +64,65 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
    * askIf for a loop field, evaluated against its own item — an empty one
    * when there is none yet, so the rule still reads item scope and never the
    * answer set by accident.
+   *
+   * A `reuse` field is asked only while none of the fields it would copy has
+   * a value here, and only when there is an earlier item to copy from. That
+   * keeps a session resumed from before the reuse question from being sent
+   * back to it: its items have no same_place, but address/phone are already
+   * set or null. The field has no askIf, so the prune pass never touches it.
    */
-  function shouldAsk(q, scope) {
+  function shouldAsk(q, scope, loop = null) {
+    if (q.reuse) {
+      const item = scope ?? {};
+      if (!q.reuse.fields.every(id => item[id] === undefined)) return false;
+      if (!loop || !reuseCandidate(loop.node, loop.itemIndex)) return false;
+    }
     if (q.askIf == null) return true;
     try {
       return !!evalRule(q.askIf, { answers: state.answers, item: scope ?? {} });
     } catch {
       return true; // a throwing predicate must never strand the interview
     }
+  }
+
+  /** Fold a name the way two spellings of one place should meet. */
+  function foldName(value) {
+    return String(value ?? '')
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/\p{M}+/gu, '')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .replace(/\s+/g, ' ');
+  }
+
+  /**
+   * The earlier item a `reuse` field would copy from, or null.
+   *
+   * The pool is the earlier items of this loop with at least one non-empty
+   * value among the field's `reuse.fields`. When this item names its `match`
+   * field, the latest earlier item with the same folded name wins; otherwise
+   * the latest pooled item does.
+   */
+  function reuseCandidate(node, itemIndex) {
+    const field = node.fields.find(f => f.reuse);
+    if (!field || itemIndex == null) return null;
+    const items = itemsOf(node);
+    if (!Array.isArray(items) || itemIndex > items.length) return null;
+    const { fields, match } = field.reuse;
+    const hasValue = item => fields.some(id => item?.[id] != null && item[id] !== '');
+    const pool = [];
+    for (let i = 0; i < itemIndex && i < items.length; i++) {
+      if (hasValue(items[i])) pool.push({ index: i, item: items[i] });
+    }
+    if (!pool.length) return null;
+    const named = match ? foldName(items[itemIndex]?.[match]) : '';
+    if (named) {
+      for (let i = pool.length - 1; i >= 0; i--) {
+        if (foldName(pool[i].item[match]) === named) return pool[i];
+      }
+    }
+    return pool[pool.length - 1];
   }
 
   // -- pacing ---------------------------------------------------------------
@@ -172,12 +223,18 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
   /**
    * From cursor.fieldIndex, walk forward to the first field whose askIf holds.
    * Returns true if positioned on one, false if the item's fields are done.
+   *
+   * A field already copied by a "same place" yes is skipped here and only
+   * here: fill, summary, prune and the resume search see the copied values as
+   * ordinary answers.
    */
   function positionAtAskableField(node) {
     const item = currentItem() ?? {};
+    const reused = f => node.fields.some(rf => rf.reuse && item[rf.id] === true
+      && rf.reuse.fields.includes(f.id) && item[f.id] !== undefined);
     while (state.cursor.fieldIndex < node.fields.length) {
       const f = node.fields[state.cursor.fieldIndex];
-      if (shouldAsk(f, item)) return true;
+      if (shouldAsk(f, item, { node, itemIndex: state.cursor.loopIndex }) && !reused(f)) return true;
       state.cursor.fieldIndex += 1;
     }
     return false;
@@ -214,7 +271,8 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       const last = items.length - 1;
       if (last < 0) continue;
       const item = items[last] ?? {};
-      const fi = node.fields.findIndex(f => item[f.id] === undefined && shouldAsk(f, item));
+      const fi = node.fields.findIndex(f => item[f.id] === undefined
+        && shouldAsk(f, item, { node, itemIndex: last }));
       if (fi >= 0) return { node: i, phase: 'field', loopIndex: last, fieldIndex: fi };
     }
     return { node: nodes.length, phase: null, loopIndex: 0, fieldIndex: 0 };
@@ -333,9 +391,20 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
 
     const f = node.fields[state.cursor.fieldIndex];
     if (!f) return null;
+    const reuseFrom = f.reuse
+      ? (() => {
+          const cand = reuseCandidate(node, state.cursor.loopIndex);
+          if (!cand) return null;
+          return {
+            label: f.reuse.match ? cand.item[f.reuse.match] ?? null : null,
+            values: Object.fromEntries(f.reuse.fields.map(id => [id, cand.item[id] ?? null]))
+          };
+        })()
+      : null;
     return {
       id: f.id,
       prompt: f.prompt,
+      shortPrompt: f.shortPrompt ?? null,
       type: f.type,
       required: !!f.required,
       confirm: !!f.confirm,
@@ -352,6 +421,7 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       loopPhase: 'field',
       itemLabel: node.itemLabel,
       itemNumber: state.cursor.loopIndex + 1,
+      reuseFrom,
       path: [node.id, state.cursor.loopIndex, f.id]
     };
   }
@@ -390,7 +460,17 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
 
     const item = currentItem();
     const f = node.fields[state.cursor.fieldIndex];
-    if (item && f) item[f.id] = value;
+    if (item && f) {
+      item[f.id] = value;
+      // A "yes" on a reuse question copies the earlier item's values. They
+      // are values, not links: changing provider 1 later leaves provider 2
+      // alone. A later change to "no" also leaves the copies in place; the
+      // user changes the address or phone directly, as with any answer.
+      if (f.reuse && value === true) {
+        const cand = reuseCandidate(node, state.cursor.loopIndex);
+        if (cand) for (const id of f.reuse.fields) item[id] = cand.item[id] ?? null;
+      }
+    }
     state.cursor.fieldIndex += 1;
     if (!positionAtAskableField(node)) returnToEntry(node);
     return current();
@@ -419,7 +499,15 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       // Discard the answer we are about to re-ask, so askIf re-evaluates clean.
       if (q.loopPhase === 'field') {
         const item = currentItem();
-        if (item) delete item[q.id];
+        if (item) {
+          const field = nodeAt(state.cursor.node)?.fields?.find(f => f.id === q.id);
+          // Stepping back over a "same place" yes withdraws the copies with
+          // it. A "no" made no copies, so the address and phone the user
+          // entered stay.
+          const reuseYes = !!field?.reuse && item[q.id] === true;
+          delete item[q.id];
+          if (reuseYes) for (const id of field.reuse.fields) delete item[id];
+        }
       } else if (q.loopPhase === 'entry') {
         const node = nodeAt(state.cursor.node);
         const items = state.answers[node.id];
@@ -517,7 +605,14 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       if (!node.fields.some(f => f.id === questionId)) return false;
       const items = state.answers[loopId];
       if (!Array.isArray(items) || !items[loopIndex]) return false;
+      const field = node.fields.find(f => f.id === questionId);
       items[loopIndex][questionId] = value;
+      // A correction that turns a reuse question to "yes" copies again; a
+      // change to "no" leaves the copied values in place.
+      if (field?.reuse && value === true) {
+        const cand = reuseCandidate(node, loopIndex);
+        if (cand) for (const id of field.reuse.fields) items[loopIndex][id] = cand.item[id] ?? null;
+      }
       pruneInactive();
       return true;
     }
@@ -610,7 +705,8 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       items.forEach((item, idx) => {
         if (!item) return;
         for (const f of node.fields) {
-          if (state.skipped.includes(f.id) && item[f.id] === null && shouldAsk(f, item)) {
+          if (state.skipped.includes(f.id) && item[f.id] === null
+              && shouldAsk(f, item, { node, itemIndex: idx })) {
             out.push({ id: f.id, prompt: f.prompt, loopId: node.id, loopIndex: idx });
           }
         }
@@ -763,15 +859,15 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
       const items = Array.isArray(state.answers[node.id]) ? state.answers[node.id] : null;
 
       // Fields of an item, counting only those its own answers keep askable.
-      const fieldsFor = item =>
-        node.fields.reduce((n, f) => n + (shouldAsk(f, item ?? {}) ? 1 : 0), 0);
+      const fieldsFor = (item, idx) => node.fields.reduce((n, f) =>
+        n + (shouldAsk(f, item ?? {}, idx == null ? null : { node, itemIndex: idx }) ? 1 : 0), 0);
 
       // Each item costs its entry prompt plus its fields. An entry prompt that
       // doubles as the first field makes the first item one question cheaper;
       // "another one?" is still a question of its own.
       const entryCost = 1;
       const firstFree = node.entryIsFirstField ? 1 : 0;
-      const itemCost = (item, idx) => entryCost + fieldsFor(item) - (idx === 0 ? firstFree : 0);
+      const itemCost = (item, idx) => entryCost + fieldsFor(item, idx) - (idx === 0 ? firstFree : 0);
 
       if (past) {
         // Settled: however many items it ended up with, plus the entry prompt
@@ -803,7 +899,7 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
         const cost = itemCost(item, idx);
         total += cost;
         if (idx < openIndex || cursor.phase === 'entry') answered += cost;
-        else if (idx === openIndex) answered += cost - fieldsFor(item) + fieldsAnsweredIn(node, item);
+        else if (idx === openIndex) answered += cost - fieldsFor(item, idx) + fieldsAnsweredIn(node, item, idx);
       });
 
       if (cursor.phase === 'entry') {
@@ -820,10 +916,10 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
   }
 
   /** Fields of the open item the cursor has already walked past. */
-  function fieldsAnsweredIn(node, item) {
+  function fieldsAnsweredIn(node, item, itemIndex) {
     let n = 0;
     for (let i = 0; i < state.cursor.fieldIndex && i < node.fields.length; i++) {
-      if (shouldAsk(node.fields[i], item ?? {})) n += 1;
+      if (shouldAsk(node.fields[i], item ?? {}, { node, itemIndex })) n += 1;
     }
     return n;
   }
@@ -863,7 +959,7 @@ export function createEngine(sections = SECTIONS, savedState = null, { now = nul
         items.forEach((item, idx) => {
           for (const f of node.fields) {
             if (!f.required) continue;
-            if (!shouldAsk(f, item)) continue;
+            if (!shouldAsk(f, item, { node, itemIndex: idx })) continue;
             if (item[f.id] == null || item[f.id] === '') {
               missing.push({ id: f.id, prompt: f.prompt, loopId: node.id, loopIndex: idx });
             }

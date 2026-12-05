@@ -32,15 +32,19 @@ export function buildReport(answers, { form = null, lang = 'en' } = {}) {
 
       if (q.type === 'loop') {
         const items = Array.isArray(answers[q.id]) ? answers[q.id] : [];
+        // A `reuse` field is not a form field: the PDFs never print it, and
+        // the Review table leaves it out. Its columns are derived from the
+        // fields it copies.
+        const fields = q.fields.filter(f => !f.reuse);
         blocks.push({
           kind: 'table',
           id: q.id,
           label: translate(q.itemLabel, lang),
-          columns: q.fields.map(f => ({
+          columns: fields.map(f => ({
             id: f.id, label: translate(shortLabel(f.prompt, f.id), lang), type: f.type, options: f.options
           })),
           rows: items.map(item =>
-            q.fields.map(f => present(item[f.id], f.type, f.options, lang))
+            fields.map(f => present(item[f.id], f.type, f.options, lang))
           ),
           empty: items.length === 0
         });

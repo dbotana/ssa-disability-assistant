@@ -82,7 +82,8 @@ ok('boot wired the keyboard', docListeners.has('keydown') && docListeners.has('k
 ok('read-back controls start hidden', nodes['readback-controls'].hidden === true);
 ok('accept button is wired', listeners.has('accept-readback:click'));
 ok('reject button is wired', listeners.has('reject-readback:click'));
-ok('confirm checkbox exists', !!nodes['confirm-answers']);
+ok('the three read-back choices exist',
+  ['readback-spoken', 'readback-screen', 'readback-off'].every(id => !!nodes[id]));
 
 // Start the interview, then drive the keys the way a user would.
 listeners.get('start-button:click')({});

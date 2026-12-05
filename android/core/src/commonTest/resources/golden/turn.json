@@ -674,6 +674,109 @@
       }
     },
     {
+      "scenario": "provider reuse",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new provider.",
+        "What is the name of this provider or facility?",
+        "What is the address for this provider or facility?",
+        "What is the phone number for this provider or facility?",
+        "What date did you first see this provider? If this was a hospital stay, give me the admission date.",
+        "What date did you last see this provider? If this was a hospital stay, give me the discharge date. You can say still seeing them.",
+        "Do you have another doctor, hospital, or clinic to add?",
+        "Provider 2.",
+        "Name of the provider or facility?",
+        "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue, Boston, Massachusetts, 6 1 7, 5 5 5, 0 1 0 0.",
+        "Is this one at the same address and phone number?",
+        "And the address?",
+        "And the phone number?",
+        "First visit, or admission date?",
+        "Last visit, or discharge date? You can say still seeing them.",
+        "Do you have another doctor, hospital, or clinic to add?",
+        "Provider 3.",
+        "Name of the provider or facility?",
+        "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue, Boston, Massachusetts, 6 1 7, 5 5 5, 0 1 0 0.",
+        "Is this one at the same address and phone number?",
+        "First visit, or admission date?",
+        "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue, Boston, Massachusetts, 6 1 7, 5 5 5, 0 1 0 0.",
+        "Going back.",
+        "Is this one at the same address and phone number?",
+        "First visit, or admission date?",
+        "Last visit, or discharge date? You can say still seeing them.",
+        "Do you have another doctor, hospital, or clinic to add?",
+        "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "announced": [
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "providers": [
+          {
+            "name": "Boston Children's Hospital",
+            "address": "300 Longwood Avenue, Boston, Massachusetts",
+            "phone": "6175550100",
+            "first_seen": "2021-03",
+            "last_seen": "present"
+          },
+          {
+            "name": "Maine Medical Center",
+            "same_place": false,
+            "address": "1 Maine Medical Center Drive, Portland, Maine",
+            "phone": "2075550102",
+            "first_seen": "2022-06",
+            "last_seen": "present"
+          },
+          {
+            "name": "Boston Children's Hospital",
+            "same_place": true,
+            "address": "300 Longwood Avenue, Boston, Massachusetts",
+            "phone": "6175550100",
+            "first_seen": "2024-01",
+            "last_seen": "2024-02"
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "screen read-back",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "I heard adult disability starter kit. Is that correct?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Social Security number is blank right now. What should it be instead?",
+        "What is your Social Security number?",
+        "I heard 9 8 7, 6 5, 4 3 2 1. Is that correct?",
+        "Social Security number is now 9 8 7, 6 5, 4 3 2 1. 9 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "announced": [
+        "I heard adult disability starter kit. Is that correct?",
+        "I heard adult disability starter kit. Is that correct?",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "I heard 9 8 7, 6 5, 4 3 2 1. Is that correct?",
+        "Social Security number is now 9 8 7, 6 5, 4 3 2 1. 9 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "ssn": "987654321"
+      }
+    },
+    {
       "scenario": "deleting a marriage after a resume keeps the withheld numbers on the right spouse",
       "spoken": [
         "You are in section 6 of 20, Your medications. About 32 percent done.",
@@ -1169,6 +1272,172 @@
       }
     },
     {
+      "scenario": "short prompt repeat over other prompts",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new provider.",
+        "What is the name of this provider or facility?",
+        "What is the address for this provider or facility?",
+        "What is the phone number for this provider or facility?",
+        "What date did you first see this provider? If this was a hospital stay, give me the admission date.",
+        "What date did you last see this provider? If this was a hospital stay, give me the discharge date. You can say still seeing them.",
+        "Do you have another doctor, hospital, or clinic to add?",
+        "Provider 2.",
+        "Name of the provider or facility?",
+        "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue, Boston, Massachusetts, 6 1 7, 5 5 5, 0 1 0 0.",
+        "Is this one at the same address and phone number?",
+        "And the address?",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "And the address?",
+        "No changes made. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back."
+      ],
+      "announced": [
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "No changes made. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are. Press a download button to save your filled form, or press read my answers to hear everything back."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "providers": [
+          {
+            "name": "Boston Children's Hospital",
+            "address": "300 Longwood Avenue, Boston, Massachusetts",
+            "phone": "6175550100",
+            "first_seen": "2021-03",
+            "last_seen": "present"
+          },
+          {
+            "name": "Maine Medical Center",
+            "same_place": false
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "short prompts",
+      "spoken": [
+        "Voice mode. Hold the space bar while you answer, and let go when you are done. When I read an answer back, tap the space bar to keep it, or press N to answer again. You can type an answer instead at any point, and speaking still works afterwards. Say repeat, go back, or skip at any time.",
+        "Choosing your form.",
+        "Which form are we filling out today: Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both?",
+        "Section 2 of 20.",
+        "Basic information about you.",
+        "What is your legal first name?",
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Press a download button to save your filled form, or press read my answers to hear everything back.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new provider.",
+        "What is the name of this provider or facility?",
+        "What is the address for this provider or facility?",
+        "What is the phone number for this provider or facility?",
+        "What date did you first see this provider? If this was a hospital stay, give me the admission date.",
+        "What date did you last see this provider? If this was a hospital stay, give me the discharge date. You can say still seeing them.",
+        "Do you have another doctor, hospital, or clinic to add?",
+        "Provider 2.",
+        "Name of the provider or facility?",
+        "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue, Boston, Massachusetts, 6 1 7, 5 5 5, 0 1 0 0.",
+        "Is this one at the same address and phone number?",
+        "And the address?",
+        "What is the address for this provider or facility?",
+        "And the phone number?",
+        "First visit, or admission date?",
+        "Last visit, or discharge date? You can say still seeing them.",
+        "Do you have another doctor, hospital, or clinic to add?",
+        "I added 2 entries. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Right now Address for provider 2 is 1 Maine Medical Center Drive, Portland, Maine. What should it be instead?",
+        "What is the address for this provider or facility?",
+        "Address for provider 2 is now 2 Maine Medical Center Drive, Portland, Maine. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Adding a new medication.",
+        "What is the name of this medication?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "To spell it yourself, say spell it.",
+        "Why do you take it?",
+        "Which provider prescribed it?",
+        "Do you have another medication to add?",
+        "Medication 2.",
+        "Name of the medication?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "To spell it yourself, say spell it.",
+        "Why do you take it?",
+        "Who prescribed it?",
+        "Do you have another medication to add?",
+        "Medication 3.",
+        "Name of the medication?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "Why do you take it?",
+        "Who prescribed it?",
+        "Do you have another medication to add?",
+        "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "announced": [
+        "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "What is the address for this provider or facility?",
+        "I added 2 entries. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "Address for provider 2 is now 2 Maine Medical Center Drive, Portland, Maine. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "Which answer would you like to change? You can name the field, for example, my phone number, or the second provider's address. You can add a new entry, by saying something like add another condition, or remove a whole entry, by saying remove that last provider. Say never mind to go back.",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
+        "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms."
+      ],
+      "answers": {
+        "forms": "ssa",
+        "providers": [
+          {
+            "name": "Boston Children's Hospital",
+            "address": "300 Longwood Avenue, Boston, Massachusetts",
+            "phone": "6175550100",
+            "first_seen": "2021-03",
+            "last_seen": "present"
+          },
+          {
+            "name": "Maine Medical Center",
+            "same_place": false,
+            "address": "2 Maine Medical Center Drive, Portland, Maine",
+            "phone": "2075550102",
+            "first_seen": "2022-06",
+            "last_seen": "present"
+          }
+        ],
+        "medications": [
+          {
+            "name": "Baclofen",
+            "reason": null,
+            "prescribed_by": null
+          },
+          {
+            "name": "Baclofen",
+            "reason": null,
+            "prescribed_by": null
+          },
+          {
+            "name": "Baclofen",
+            "reason": null,
+            "prescribed_by": null
+          }
+        ]
+      }
+    },
+    {
       "scenario": "the skipped questions are offered before review",
       "spoken": [
         "Typing mode. I will ask a question, you type the answer and press Enter. The hold to talk button is still there whenever you would rather speak. You can type skip, back, or repeat at any time.",
@@ -1268,7 +1537,6 @@
         "X",
         "Spelling cancelled. Nothing was changed.",
         "I heard Back loafin. Did you mean baclofen, B A C L O F E N?",
-        "To spell it yourself, say spell it.",
         "I kept Back loafin. To fix it later, say change.",
         "Why do you take it?",
         "Which provider prescribed it?",

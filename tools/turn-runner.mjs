@@ -11,8 +11,11 @@
 // real event loop.
 //
 // Steps:
-//   start:  { mode, confirm, resume? }   begin the interview. `resume` starts
-//                                        from a saved session instead:
+//   start:  { mode, confirm, readback?, resume? }  begin the interview.
+//                                        `readback` is spoken|screen|off;
+//                                        absent means confirm chooses spoken
+//                                        (true) or off (false). `resume`
+//                                        starts from a saved session instead:
 //                                        { fixture, answers } — the answers
 //                                        of tests/fixtures/answers/<fixture>
 //                                        plus `answers`, walked to the first
@@ -328,6 +331,7 @@ async function runController(name, steps, factory, { app = false } = {}) {
     return {
       mode: o.mode ?? 'voice',
       confirm: o.confirm ?? true,
+      ...(o.readback ? { readback: o.readback } : {}),
       ...(Object.keys(langs).length ? { languages: langs } : {}),
       ...(o.resume ? { saved: savedSession(o.resume) } : {})
     };

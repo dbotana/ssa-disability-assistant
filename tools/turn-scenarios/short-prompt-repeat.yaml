@@ -1,0 +1,52 @@
+# Repeat gets the full prompt only right after the short prompt was spoken.
+#
+# With provider 2's address under the cursor, "which answer?" and Review are
+# not that question. Repeat there replays what was said, as it did before
+# short prompts, and does not put the provider question in the live region.
+scenario: short prompt repeat over other prompts
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  # Walk to the review screen and add providers from there.
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+
+  - command: correct
+  - say: add another provider
+  - say: Boston Children's Hospital
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: 617 555 0100
+  - say: March 2021
+  - say: still seeing them
+  - say: yes
+  - say: Maine Medical Center
+  - say: no
+  - expect:
+      question: "What is the address for this provider or facility"
+      spoken: "And the address"
+
+  # "Which answer?" opens over provider 2's address.
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - command: repeat
+  - expect:
+      announced: "Which answer"
+      unspoken: "What is the address for this provider"
+  - say: never mind
+  - expect:
+      panel: review
+
+  # Finish early, with provider 2's address still under the cursor.
+  - command: finish
+  - expect:
+      panel: review
+      spoken: "Press a download button"
+  - command: repeat
+  - expect:
+      spoken: "Press a download button"
+      unspoken: "address for this provider"

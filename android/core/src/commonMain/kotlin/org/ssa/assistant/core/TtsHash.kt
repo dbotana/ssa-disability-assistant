@@ -70,7 +70,7 @@ object TtsCorpus {
             for (q in section["questions"]?.asArray()?.items.orEmpty().mapNotNull { it.asObject() }) {
                 for (key in listOf("prompt", "warn", "hint", "entryPrompt", "repeatPrompt")) add(q[key]?.asString())
                 for (f in q["fields"]?.asArray()?.items.orEmpty().mapNotNull { it.asObject() }) {
-                    for (key in listOf("prompt", "warn", "hint")) add(f[key]?.asString())
+                    for (key in listOf("prompt", "shortPrompt", "warn", "hint")) add(f[key]?.asString())
                 }
                 val label = q["itemLabel"]?.asString()
                 if (label != null) {

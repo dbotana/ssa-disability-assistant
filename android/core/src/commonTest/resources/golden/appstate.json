@@ -1849,6 +1849,216 @@
       }
     },
     {
+      "scenario": "provider reuse",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Adding a provider — Your doctors, hospitals, and clinics",
+        "questionText": "Do you have another doctor, hospital, or clinic to add?",
+        "hintText": "",
+        "statusText": "Recorded: no",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "35% done",
+        "reviewIntro": "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "answers": {
+          "forms": "ssa",
+          "providers": [
+            {
+              "name": "Boston Children's Hospital",
+              "address": "300 Longwood Avenue, Boston, Massachusetts",
+              "phone": "6175550100",
+              "first_seen": "2021-03",
+              "last_seen": "present"
+            },
+            {
+              "name": "Maine Medical Center",
+              "same_place": false,
+              "address": "1 Maine Medical Center Drive, Portland, Maine",
+              "phone": "2075550102",
+              "first_seen": "2022-06",
+              "last_seen": "present"
+            },
+            {
+              "name": "Boston Children's Hospital",
+              "same_place": true,
+              "address": "300 Longwood Avenue, Boston, Massachusetts",
+              "phone": "6175550100",
+              "first_seen": "2024-01",
+              "last_seen": "2024-02"
+            }
+          ]
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "medical_tests",
+          "sectionTitle": "Medical tests",
+          "sectionNumber": 5,
+          "sectionCount": 20,
+          "answered": 29,
+          "remaining": 55,
+          "total": 84,
+          "percent": 35,
+          "rawPercent": 35,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "Do you have another doctor, hospital, or clinic to add?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: no",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Adding a provider — Your doctors, hospitals, and clinics",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "35% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "screen read-back",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Changing an answer — Basic information about you",
+        "questionText": "I heard 9 8 7, 6 5, 4 3 2 1. Is that correct?",
+        "hintText": "Press the space bar to keep it, or N to answer again. You can also say yes or no.",
+        "statusText": "",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "10% done",
+        "reviewIntro": "Social Security number is now 9 8 7, 6 5, 4 3 2 1. 9 required answers are still blank. You can change another answer, or download your forms.",
+        "answers": {
+          "forms": "ssa",
+          "ssn": "987654321"
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "identity",
+          "sectionTitle": "Basic information about you",
+          "sectionNumber": 2,
+          "sectionCount": 20,
+          "answered": 1,
+          "remaining": 70,
+          "total": 71,
+          "percent": 10,
+          "rawPercent": 1,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "I heard 9 8 7, 6 5, 4 3 2 1. Is that correct?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "Press the space bar to keep it, or N to answer again. You can also say yes or no.",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Changing an answer — Basic information about you",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "Social Security number is now 9 8 7, 6 5, 4 3 2 1. 9 required answers are still blank. You can change another answer, or download your forms.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "10% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
       "scenario": "deleting a marriage after a resume keeps the withheld numbers on the right spouse",
       "uiState": {
         "panel": "review",
@@ -2544,6 +2754,237 @@
           "progressText": [
             {
               "text": "100% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "short prompt repeat over other prompts",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Changing an answer",
+        "questionText": "Which answer would you like to change?",
+        "hintText": "Name a field, such as \"my date of birth\" or \"the first job's employer\". To put a new entry on a list, say \"add another condition\". To delete a whole entry, say \"remove the second provider\".",
+        "statusText": "",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "24% done",
+        "reviewIntro": "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+        "answers": {
+          "forms": "ssa",
+          "providers": [
+            {
+              "name": "Boston Children's Hospital",
+              "address": "300 Longwood Avenue, Boston, Massachusetts",
+              "phone": "6175550100",
+              "first_seen": "2021-03",
+              "last_seen": "present"
+            },
+            {
+              "name": "Maine Medical Center",
+              "same_place": false
+            }
+          ]
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "medical_providers",
+          "sectionTitle": "Your doctors, hospitals, and clinics",
+          "sectionNumber": 4,
+          "sectionCount": 20,
+          "answered": 19,
+          "remaining": 60,
+          "total": 79,
+          "percent": 24,
+          "rawPercent": 24,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "Which answer would you like to change?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "Name a field, such as \"my date of birth\" or \"the first job's employer\". To put a new entry on a list, say \"add another condition\". To delete a whole entry, say \"remove the second provider\".",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Changing an answer",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "Your answers are ready. 10 required answers are still blank: What is your legal first name? What is your legal last name? What is your date of birth? Say the month, the day, and then the year. What city were you born in? What state or province were you born in? What country were you born in? What is your Social Security number? What month and year did your condition begin to limit your ability to work? Do you receive workers' compensation or another disability benefit? Do you give permission for Social Security to request your medical records directly from your providers? You can change an answer, or download your forms as they are.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "24% done",
+              "lang": "en"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenario": "short prompts",
+      "uiState": {
+        "panel": "review",
+        "sectionLabel": "Adding a medication — Your medications",
+        "questionText": "Do you have another medication to add?",
+        "hintText": "",
+        "statusText": "Recorded: no",
+        "readbackOpen": false,
+        "inputMasked": false,
+        "voiceDisabled": false,
+        "starting": false,
+        "progressText": "44% done",
+        "reviewIntro": "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms.",
+        "answers": {
+          "forms": "ssa",
+          "providers": [
+            {
+              "name": "Boston Children's Hospital",
+              "address": "300 Longwood Avenue, Boston, Massachusetts",
+              "phone": "6175550100",
+              "first_seen": "2021-03",
+              "last_seen": "present"
+            },
+            {
+              "name": "Maine Medical Center",
+              "same_place": false,
+              "address": "2 Maine Medical Center Drive, Portland, Maine",
+              "phone": "2075550102",
+              "first_seen": "2022-06",
+              "last_seen": "present"
+            }
+          ],
+          "medications": [
+            {
+              "name": "Baclofen",
+              "reason": null,
+              "prescribed_by": null
+            },
+            {
+              "name": "Baclofen",
+              "reason": null,
+              "prescribed_by": null
+            },
+            {
+              "name": "Baclofen",
+              "reason": null,
+              "prescribed_by": null
+            }
+          ]
+        },
+        "revealSensitive": false,
+        "languages": {
+          "input": "en",
+          "output": "en",
+          "screen": "en",
+          "fill": "en"
+        },
+        "sttUnavailable": false,
+        "lane": "voice",
+        "focus": "fix",
+        "section": {
+          "section": "workers_comp",
+          "sectionTitle": "Workers' compensation",
+          "sectionNumber": 7,
+          "sectionCount": 20,
+          "answered": 37,
+          "remaining": 47,
+          "total": 84,
+          "percent": 44,
+          "rawPercent": 44,
+          "secondsRemaining": null
+        },
+        "missing": "What is your legal first name? | What is your legal last name? | What is your date of birth? Say the month, the day, and then the year. | What city were you born in? | What state or province were you born in? | What country were you born in? | What is your Social Security number? | What month and year did your condition begin to limit your ability to work? | Do you receive workers' compensation or another disability benefit? | Do you give permission for Social Security to request your medical records directly from your providers?",
+        "controls": {
+          "talk": false,
+          "text": false,
+          "yes": false,
+          "no": false,
+          "options": [],
+          "back": false,
+          "skip": false
+        },
+        "exportList": [
+          "ssa"
+        ],
+        "runs": {
+          "questionText": [
+            {
+              "text": "Do you have another medication to add?",
+              "lang": "en"
+            }
+          ],
+          "hintText": [
+            {
+              "text": "",
+              "lang": "en"
+            }
+          ],
+          "statusText": [
+            {
+              "text": "Recorded: no",
+              "lang": "en"
+            }
+          ],
+          "sectionLabel": [
+            {
+              "text": "Adding a medication — Your medications",
+              "lang": "en"
+            }
+          ],
+          "reviewIntro": [
+            {
+              "text": "I added 3 entries. 10 required answers are still blank. You can change another answer, or download your forms.",
+              "lang": "en"
+            }
+          ],
+          "progressText": [
+            {
+              "text": "44% done",
               "lang": "en"
             }
           ]

@@ -1,0 +1,114 @@
+# Short prompts from the second loop item on, and the spell hint's first two
+# outings. The screen always shows the full prompt.
+scenario: short prompts
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  # Walk to the review screen and add providers from there.
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+
+  - command: correct
+  - say: add another provider
+  - expect:
+      question: "name of this provider"
+
+  # Provider 1 has the full prompts: it is the first item.
+  - say: Boston Children's Hospital
+  - expect:
+      question: "What is the address for this provider or facility"
+      spoken: "What is the address for this provider or facility"
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: 617 555 0100
+  - say: March 2021
+  - say: still seeing them
+  - expect:
+      question: "another doctor, hospital, or clinic"
+
+  # Provider 2 hears the short name and address. The screen keeps the full
+  # prompts.
+  - say: yes
+  - expect:
+      question: "What is the name of this provider or facility"
+      spoken: "Name of the provider or facility"
+  - say: Maine Medical Center
+  - expect:
+      question: "same address and phone"
+  - say: no
+  - expect:
+      question: "What is the address for this provider or facility"
+      spoken: "And the address"
+      unspoken: "What is the address for this provider"
+  - command: repeat
+  - expect:
+      spoken: "What is the address for this provider or facility"
+      question: "What is the address for this provider or facility"
+  - say: 1 Maine Medical Center Drive, Portland, Maine
+  - say: 207 555 0102
+  - say: June 2022
+  - say: still seeing them
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: no
+  - expect:
+      panel: review
+
+  # A correction from Review is not a short prompt either.
+  - command: correct
+  - expect:
+      question: "Which answer"
+  - say: change the second provider's address
+  - expect:
+      question: "What is the address for this provider or facility"
+      spoken: "What is the address for this provider or facility"
+  - say: 2 Maine Medical Center Drive, Portland, Maine
+  - expect:
+      panel: review
+
+  # Three medical offers. The first two read-backs say how to spell; the
+  # third only shows it.
+  - command: correct
+  - say: add another medication
+  - expect:
+      question: "name of this medication"
+  - say: back loafin
+  - expect:
+      readback: open
+      spoken: "To spell it yourself"
+  - say: yes
+  - say: skip
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: yes
+  - expect:
+      question: "name of this medication"
+  - say: back loafin
+  - expect:
+      readback: open
+      spoken: "To spell it yourself"
+  - say: yes
+  - say: skip
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: yes
+  - expect:
+      question: "name of this medication"
+  - say: back loafin
+  - expect:
+      readback: open
+      unspoken: "To spell it yourself"
+      spoken: "Did you mean baclofen"
+  - say: yes
+  - say: skip
+  - say: skip
+  - expect:
+      question: "another medication"
+  - say: no
+  - expect:
+      panel: review

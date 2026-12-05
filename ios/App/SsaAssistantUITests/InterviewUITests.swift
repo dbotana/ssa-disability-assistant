@@ -27,10 +27,20 @@ final class InterviewUITests: XCTestCase {
                       || app.textViews[pinName].exists, "the PIN field is not named by its description alone")
         XCTAssertFalse(app.staticTexts["PIN (optional)"].exists, "the PIN heading is read as well as the field")
         for setting in ["Listen automatically after each question",
-                        "Read each answer back before it is kept",
                         "Show Social Security and bank numbers as I type them"] {
             XCTAssertTrue(app.switches[setting].exists, "no switch named \(setting)")
             XCTAssertFalse(app.staticTexts[setting].exists, "\(setting) is read twice")
+        }
+        // The read-back choice is three radio rows, in the web's order.
+        XCTAssertTrue(app.staticTexts["Checking each answer"].exists, "the read-back group has no heading")
+        let readbackChoices = [
+            "Read each answer back and wait for me to confirm it",
+            "Show each answer on screen and wait for me to confirm it, without reading it aloud",
+            "Don't stop to check each answer",
+        ]
+        for choice in readbackChoices {
+            XCTAssertTrue(app.descendants(matching: .any)[choice].exists, "no read-back choice named \(choice)")
+            XCTAssertFalse(app.staticTexts[choice].exists, "\(choice) is read twice")
         }
         // Hands-free is on by default; this test types. Compose for iOS exports
         // the toggle as a Switch with the `selected` trait and an empty value,
@@ -39,7 +49,7 @@ final class InterviewUITests: XCTestCase {
         XCTAssertTrue(handsFree.isSelected, "hands-free is not on by default")
         handsFree.tap()
         XCTAssertFalse(handsFree.isSelected)
-        startButton.tap()
+        tapAfterScrolling("Start", in: app)
 
         // The first question is `forms`, a choice; tapping an option answers
         // it. The Starter Kit alone keeps the interview to one form, so the
@@ -163,7 +173,7 @@ final class InterviewUITests: XCTestCase {
         XCTAssertTrue(handsFree.isSelected, "hands-free is not on by default")
         handsFree.tap()
         XCTAssertFalse(handsFree.isSelected)
-        app.buttons["Start"].tap()
+        tapAfterScrolling("Start", in: app)
 
         let kit = app.buttons["Adult Disability Starter Kit"]
         XCTAssertTrue(kit.waitForExistence(timeout: 120), "the form question did not appear")
@@ -209,7 +219,21 @@ final class InterviewUITests: XCTestCase {
         XCTAssertTrue(handsFreeAgain.isSelected, "hands-free is not on by default after a relaunch")
         handsFreeAgain.tap()
         XCTAssertFalse(handsFreeAgain.isSelected)
-        resume.tap()
+        tapAfterScrolling("Resume", in: app)
         XCTAssertTrue(dateOfBirth.waitForExistence(timeout: 120), "Resume did not return to the date of birth question")
+    }
+
+    /// Setup scrolls now that it has three read-back rows. Swipe until the
+    /// named button is hittable, let the Compose scroll settle, then re-query
+    /// it: tapping the element found before the swipe uses a stale frame and
+    /// lands on whatever moved under the old point.
+    private func tapAfterScrolling(_ label: String, in app: XCUIApplication, swipes: Int = 8) {
+        var n = 0
+        while !app.buttons[label].isHittable && n < swipes {
+            app.swipeUp()
+            Thread.sleep(forTimeInterval: 0.6)
+            n += 1
+        }
+        app.buttons[label].tap()
     }
 }

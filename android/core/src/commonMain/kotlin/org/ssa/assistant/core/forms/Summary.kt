@@ -15,6 +15,7 @@ import org.ssa.assistant.core.schema.flatten
 import org.ssa.assistant.core.schema.optionsFromSchema
 import org.ssa.assistant.core.schema.jsTruthy
 import org.ssa.assistant.core.schema.nodeActive
+import org.ssa.assistant.core.schema.reuse
 import org.ssa.assistant.core.schema.sectionActive
 import org.ssa.assistant.core.formatDate
 import org.ssa.assistant.core.formatMonthYear
@@ -56,11 +57,15 @@ fun buildReport(
 
             if (node.type == "loop") {
                 val loopItems = items(answers, node.id)
+                // A `reuse` field is not a form field: the PDFs never print it,
+                // and the Review table leaves it out. Its columns are derived
+                // from the fields it copies.
+                val fields = (node.fields ?: emptyList()).filter { it.reuse == null }
                 blocks.add(Json.Obj().also { b ->
                     b["kind"] = Json.Str("table")
                     b["id"] = Json.Str(node.id ?: "")
                     b["label"] = Json.Str(i18n.translate(node.itemLabel ?: "", lang))
-                    b["columns"] = Json.Arr((node.fields ?: emptyList()).mapTo(mutableListOf()) { f ->
+                    b["columns"] = Json.Arr(fields.mapTo(mutableListOf()) { f ->
                         Json.Obj().also { c ->
                             c["id"] = f["id"] ?: Json.Null
                             c["label"] = Json.Str(i18n.translate(shortLabel(schema, f["prompt"]?.asString(), f["id"]?.asString()), lang))
@@ -70,7 +75,7 @@ fun buildReport(
                         }
                     })
                     b["rows"] = Json.Arr(loopItems.mapTo(mutableListOf()) { item ->
-                        Json.Arr((node.fields ?: emptyList()).mapTo(mutableListOf()) { f ->
+                        Json.Arr(fields.mapTo(mutableListOf()) { f ->
                             val raw = item.asObject()?.get(f["id"]?.asString())
                             Json.Str(present(raw?.let { kotlinValue(it) }, f["type"]?.asString() ?: "text", optionsFromSchema(f["options"]), lang, i18n))
                         })

@@ -71,13 +71,22 @@
       <p class="help" data-i18n="mode.help">This only sets how the interview starts. Speaking and typing are both available on every question, and you can move between them whenever you like.</p>
     </fieldset>
 
-    <div class="field">
+    <fieldset class="field">
+      <legend data-i18n="readback.legend">Checking each answer</legend>
       <label class="radio">
-        <input type="checkbox" id="confirm-answers" checked>
+        <input type="radio" name="readback" id="readback-spoken" value="spoken" checked>
         <span data-i18n="confirm.label">Read each answer back and wait for me to confirm it</span>
       </label>
-      <p class="help" data-i18n="confirm.help">With this on I repeat what I heard after every answer, and you press the space bar (or say yes) to keep it. Turn it off to move faster if you can read the screen — your Social Security number, bank numbers and dates are always read back either way, because a wrong digit there is costly.</p>
-    </div>
+      <label class="radio">
+        <input type="radio" name="readback" id="readback-screen" value="screen">
+        <span data-i18n="readback.screen">Show each answer on screen and wait for me to confirm it, without reading it aloud</span>
+      </label>
+      <label class="radio">
+        <input type="radio" name="readback" id="readback-off" value="off">
+        <span data-i18n="readback.off">Don't stop to check each answer</span>
+      </label>
+      <p class="help" data-i18n="confirm.help">Your Social Security number, bank numbers and dates are always read aloud and confirmed, whichever you choose, because a wrong digit there is costly.</p>
+    </fieldset>
 
     <div class="field">
       <label for="save-pin" data-i18n="pin.label">PIN to protect your saved answers</label>

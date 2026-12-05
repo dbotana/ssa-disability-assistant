@@ -210,7 +210,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private var voiceDisabled = false
     private var lastInputWasText = false
     private var busy = false
-    private var confirmEachAnswer = true
+    private var readbackStyle = "spoken"     // spoken | screen | off
+    private var spellHintsSpoken = 0         // the first two read-backs say "say spell it"
     private var revealSensitive = false
 
     // The one overlay a value read-back opens, awaiting yes or no.
@@ -367,8 +368,16 @@ class TurnController(private val ports: Ports, schema: Schema) {
     /**
      * Put the current question on screen and return what asking it says, or
      * null when there is no question left. Nothing is spoken or emitted here.
+     *
+     * From the second item of a loop on, the short prompt is what is spoken;
+     * the screen always shows the full one. `full` makes a repeat, a
+     * correction, the skipped pass and a withheld re-ask speak the full prompt.
      */
-    private fun showCurrent(announceSection: Boolean = false, prefix: String = ""): List<String>? {
+    private fun showCurrent(
+        announceSection: Boolean = false,
+        prefix: String = "",
+        full: Boolean = false,
+    ): List<String>? {
         pending = null
         val q = engine!!.current() ?: return null
 
@@ -415,10 +424,39 @@ class TurnController(private val ports: Ports, schema: Schema) {
                 mapOf("item" to out(titleCase(q.itemLabel ?: "")), "number" to q.itemNumber),
             ))
         }
+        // A reuse question says what it would copy, in the same voice and with
+        // the same values it would write.
+        val reuse = q.reuseFrom
+        var shownReuse = ""
+        if (!reuse?.label.isNullOrEmpty()) {
+            val node = schemaNodes.firstOrNull { it.id == q.loopId }
+            fun typeOf(id: String): String =
+                node?.fields?.firstOrNull { it["id"]?.asString() == id }?.get("type")?.asString() ?: "text"
+            fun details(format: (Any?, String, List<Option>?) -> String): String =
+                reuse.values.entries
+                    .filter { (_, v) -> v != null && v != "" }
+                    .joinToString(", ") { (id, v) -> format(v, typeOf(id), null) }
+            segments.add(msg(
+                "reuse_from",
+                mapOf("name" to out(reuse.label), "details" to details(::speakValue)),
+            ))
+            shownReuse = msg(
+                "reuse_from",
+                mapOf("name" to screen(reuse.label), "details" to details(::screenValue)),
+                "screen",
+            )
+        }
         if (prefix.isNotEmpty()) segments.add(prefix)
-        segments.add(out(q.prompt))
 
-        questionTextContent = screen(q.prompt)
+        val useShort = !full && correcting == null && revisit == null &&
+            q.loopPhase == "field" && (q.itemNumber ?: 0) > 1 && q.shortPrompt != null
+        segments.add(out(if (useShort) q.shortPrompt else q.prompt))
+
+        questionTextContent = if (shownReuse.isNotEmpty()) {
+            "$shownReuse ${screen(q.prompt)}"
+        } else {
+            screen(q.prompt)
+        }
         hintTextContent = q.hint?.let { screen(it) } ?: ""
         reviewIntro = ""
         return segments
@@ -552,17 +590,33 @@ class TurnController(private val ports: Ports, schema: Schema) {
             spoken = msg(key, vars("speech", ::speakValue))
             questionTextContent = msg(key, vars("screen", ::screenValue), "screen")
         }
-        val hint = if (canSpell(q) && (proposal != null || keptWord(value as? String) != null)) {
+        val spellHint = if (canSpell(q) && (proposal != null || keptWord(value as? String) != null)) {
             msg("spell_hint")
         } else {
             null
         }
-        hintTextContent = if (hint != null) {
+        hintTextContent = if (spellHint != null) {
             "${msg("accept_hint", emptyMap(), "screen")} ${msg("spell_hint", emptyMap(), "screen")}"
         } else {
             msg("accept_hint", emptyMap(), "screen")
         }
+        // The hint is spoken on the first two read-backs that carry it; after
+        // that it is shown only. The screen copy above never changes.
+        var hint: String? = null
+        if (spellHint != null && spellHintsSpoken < 2) {
+            hint = spellHint
+            spellHintsSpoken += 1
+        }
         ports.announce(if (prefix != null) "$prefix $spoken" else spoken, false)
+        // The screen style shows and announces the read-back but does not speak
+        // it. `repeat` replays exactly what would have been said.
+        if (readbackStyle == "screen" && !q.confirm) {
+            lastSegments = listOfNotNull(prefix, spoken, hint).filter { it.isNotEmpty() }.toMutableList()
+            lastSpoken = lastSegments.joinToString(" ")
+            emit()
+            resumeListening()
+            return
+        }
         awaitSpeakSegments(listOfNotNull(prefix, spoken, hint))
         emit()
         resumeListening()
@@ -704,6 +758,8 @@ class TurnController(private val ports: Ports, schema: Schema) {
     data class StartOptions(
         val mode: String = "voice",
         val confirm: Boolean = true,
+        /** "spoken", "screen" or "off"; absent, `confirm` means what it always did. */
+        val readback: String? = null,
         val reveal: Boolean = false,
         val saved: SavedSession? = null,
         val withheldFrom: List<Json.Obj>? = null,
@@ -717,7 +773,17 @@ class TurnController(private val ports: Ports, schema: Schema) {
         typingHold = false
         captureKind = null
         languages = (opts.languages ?: LanguageSettings()).normalize()
-        confirmEachAnswer = opts.confirm
+        // Existing callers only pass `confirm`; a scenario or the Setup screen
+        // may name the style outright. Absent, the old yes/no means what it
+        // always did.
+        readbackStyle = if (opts.readback in listOf("spoken", "screen", "off")) {
+            opts.readback!!
+        } else if (opts.confirm) {
+            "spoken"
+        } else {
+            "off"
+        }
+        spellHintsSpoken = 0
         revealSensitive = opts.reveal
         engine = ports.createEngine(opts.saved?.state, { ports.clock() / 1000.0 })
         // The numbers a resumed session did not save. `withheldFrom` overrides
@@ -988,7 +1054,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
         // One confirmation, for everything the user spoke (or for the fields
         // that demand it). The read-back speaks the parsed value, digit by
         // digit where that is how a misheard digit is caught.
-        if (q.confirm || confirmEachAnswer) {
+        if (q.confirm || readbackStyle != "off") {
             pending = Pending(q, result.value, typed = false)
             speakReadBack()
             return
@@ -1000,7 +1066,7 @@ class TurnController(private val ports: Ports, schema: Schema) {
     private suspend fun commit(value: Any?) {
         touchActivity()
         val asked = correcting?.question ?: engine!!.current()
-        statusText = if (!confirmEachAnswer && asked != null && value != null)
+        statusText = if (readbackStyle == "off" && asked != null && value != null)
             msg(
                 "recorded",
                 mapOf("value" to screenValue(value, asked.type, asked.options)),
@@ -1203,8 +1269,24 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
         when (cmd) {
             "repeat" -> {
-                ports.announce(lastSpoken, false)
-                awaitSpeakSegments(if (lastSegments.isNotEmpty()) lastSegments else listOf(lastSpoken))
+                // A short prompt is a convenience for a question asked a moment
+                // ago; "repeat that" gets the full one. Only when that short
+                // prompt is what was said last: over "which answer?" or Review,
+                // the question under the cursor is not the one being asked, and
+                // repeat replays what was said instead, as it did before short
+                // prompts.
+                val q = engine!!.current()
+                val usedShort = q != null && correcting == null && revisit == null && !inCorrectionPrompt() &&
+                    q.loopPhase == "field" && (q.itemNumber ?: 0) > 1 && q.shortPrompt != null &&
+                    lastSpoken.endsWith(out(q.shortPrompt))
+                if (usedShort) {
+                    val segments = showCurrent(full = true) ?: emptyList()
+                    ports.announce(segments.joinToString(" "), false)
+                    awaitSpeakSegments(segments)
+                } else {
+                    ports.announce(lastSpoken, false)
+                    awaitSpeakSegments(if (lastSegments.isNotEmpty()) lastSegments else listOf(lastSpoken))
+                }
                 if (mode == "handsfree") queueListen()
             }
             "back" -> {
@@ -2123,7 +2205,9 @@ class TurnController(private val ports: Ports, schema: Schema) {
 
     fun mode(): String = mode
 
-    fun setConfirmEachAnswer(v: Boolean) { confirmEachAnswer = v }
+    fun setReadbackStyle(style: String) { readbackStyle = style }
+
+    fun setConfirmEachAnswer(v: Boolean) { readbackStyle = if (v) "spoken" else "off" }
 
     fun setRevealSensitive(v: Boolean) { revealSensitive = v; emit() }
 }

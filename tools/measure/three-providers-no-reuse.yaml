@@ -1,0 +1,107 @@
+# The stakeholder's case after the reuse question, saying no to it.
+# Three providers, all at one hospital, with the address and phone said again.
+# This isolates the effect of the short prompts from the reuse itself.
+#
+# The data is synthetic. 555-01xx numbers are fictional.
+scenario: three providers without reuse
+steps:
+  - start:
+      mode: voice
+      confirm: true
+
+  - say: starter kit
+  - say: yes
+  - command: finish
+  - expect:
+      panel: review
+
+  - command: correct
+  - say: add another provider
+  - expect:
+      question: "name of this provider"
+
+  # Provider 1: Boston Children's Hospital, the full details.
+  - say: Boston Children's Hospital
+  - say: yes
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: yes
+  - say: 617 555 0100
+  - say: yes
+  - say: March 2021
+  - say: yes
+  - say: still seeing them
+  - say: yes
+
+  # Provider 2: Doctor Ana Lee, same place but says no and repeats the details.
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: yes
+  - say: yes
+  - say: Doctor Ana Lee
+  - say: yes
+  - expect:
+      question: "same address and phone"
+  - say: no
+  - say: yes
+  - expect:
+      question: "What is the address for this provider or facility"
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: yes
+  - say: 617 555 0100
+  - say: yes
+  - say: June 2022
+  - say: yes
+  - say: still seeing them
+  - say: yes
+
+  # Provider 3: the hospital again, same place but says no and repeats them.
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: yes
+  - say: yes
+  - say: Boston Children's Hospital
+  - say: yes
+  - expect:
+      question: "same address and phone"
+  - say: no
+  - say: yes
+  - expect:
+      question: "What is the address for this provider or facility"
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: yes
+  - say: 617 555 0100
+  - say: yes
+  - say: January 2024
+  - say: yes
+  - say: February 2024
+  - say: yes
+
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: no
+  - say: yes
+
+  - expect:
+      panel: review
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Doctor Ana Lee
+            same_place: false
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2022-06
+            last_seen: present
+          -
+            name: Boston Children's Hospital
+            same_place: false
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2024-01
+            last_seen: 2024-02

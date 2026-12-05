@@ -162,7 +162,9 @@ function addTo(e, loopId) {
   e.submit(false);
 
   addTo(e, 'providers');
-  e.submit('Lake Hospital'); e.submit('2 Lake Rd'); e.submit('5550002222');
+  e.submit('Lake Hospital');
+  e.submit(false);                  // not the same place as the first one
+  e.submit('2 Lake Rd'); e.submit('5550002222');
   e.submit('2022-03'); e.submit('2023-04');
 
   const items = e.answers().providers;

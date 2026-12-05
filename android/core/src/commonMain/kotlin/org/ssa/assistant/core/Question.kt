@@ -10,6 +10,8 @@ package org.ssa.assistant.core
 data class Question(
     val id: String,
     val prompt: String,
+    /** A loop field's shorter spoken prompt from the second item on, or null. */
+    val shortPrompt: String? = null,
     val type: String,
     val required: Boolean = false,
     val confirm: Boolean = false,
@@ -29,12 +31,17 @@ data class Question(
     val loopPhase: String? = null,
     val itemLabel: String? = null,
     val itemNumber: Int? = null,
+    /** A `reuse` field: what it would copy, and the earlier item's label. */
+    val reuseFrom: ReuseFrom? = null,
     /**
      * Strings and Ints, as JS has them: `[nodeId]`, `[loopId, 'entry', n]`,
      * `[loopId, n, fieldId]`.
      */
     val path: List<Any> = emptyList(),
 )
+
+/** The earlier provider a `same_place` question would copy from. */
+data class ReuseFrom(val label: String?, val values: Map<String, Any?>)
 
 /** One entry of a choice question's option list. */
 data class Option(

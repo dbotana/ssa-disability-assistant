@@ -6014,6 +6014,40 @@ node tests/ios-audit.js                     # ios-audit: all checks passed
 A real-voice spelling and STT evaluation (the fixtures are synthetic `say` voices; there are no
 spelled-letter recordings).
 
+### Milestone 2 feedback (a) and (c) (2026-12-05): the read-back choice, short prompts and provider reuse — the `core` port
+
+The JS reference, the three new scenarios and the regenerated goldens are the web run's
+(`agent-loop-runs/feature-M2-a-c.md`). The port followed them, line for line:
+
+- `Schema.kt`: a loop field's `shortPrompt` and `Reuse(fields, match)` accessors, read from the
+  raw field; `questionFromSchema` carries `shortPrompt`.
+- `Question.kt`: `shortPrompt` and `ReuseFrom(label, values)`.
+- `Engine.kt`: `reuseCandidate` with the same NFKD/case/punctuation name fold, the `reuse` rule in
+  `shouldAsk`, the copied-field skip in `positionAtAskableField`/`reusedField`, `reuseFrom` and
+  the short prompt in `buildCurrent`, the copy on a yes in `submit`/`setAnswer`, and the copy
+  removal when `back` withdraws a yes. Every progress, skipped and missing call passes the node
+  and item index its rule reads.
+- `TurnController.kt`: `readbackStyle` (`spoken`/`screen`/`off`) replacing `confirmEachAnswer`,
+  `StartOptions.readback` with the old `confirm` fallback, the gate and the "recorded" status,
+  the silent `screen` read-back (`lastSegments`/`lastSpoken` still set, `repeat` replays it),
+  the `reuse_from` prefix and short prompts in `showCurrent`, `repeat` with the full prompt, the
+  first-two-read-backs spell hint, and `setReadbackStyle` with `setConfirmEachAnswer` kept as a
+  wrapper.
+- `forms/Summary.kt` leaves `reuse` fields out of the columns and rows; `TtsHash.collect` adds
+  `shortPrompt` to the clip corpus.
+
+```sh
+# android/
+TZ=UTC ./gradlew :core:jvmTest                                # 162 tests, 0 failures
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata        # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources TZ=UTC ./gradlew :core:iosSimulatorArm64Test
+#                                                             # BUILD SUCCESSFUL
+```
+
+The first `jvmTest` run failed only `TtsGoldenTest.theKotlinCorpusIsExactlyWhatWasSynthesized`
+with the ten short prompts "clipped, never spoken by Kotlin"; adding `shortPrompt` to
+`TtsHash.collect` made it pass.
+
 ## Remaining work to reach X8 (ordered)
 
 The mirror milestones (X1–X8) are the spine. X1a, X1b and X2 (3a, 3c,

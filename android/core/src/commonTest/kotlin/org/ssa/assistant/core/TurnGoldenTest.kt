@@ -209,6 +209,7 @@ class TurnGoldenTest {
             return TurnController.StartOptions(
                 mode = (map["mode"] as? String) ?: "voice",
                 confirm = (map["confirm"] as? Boolean) ?: true,
+                readback = map["readback"] as? String,
                 saved = saved,
                 languages = merged,
             )

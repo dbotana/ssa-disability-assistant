@@ -1,0 +1,97 @@
+# The stakeholder's case, measured at the commit before the reuse question
+# (c0dacee7). Three providers, all at one hospital, entered by voice with
+# read-backs on.
+#
+# This file runs only at c0dacee7 and earlier: the reuse question added in
+# this run changes the script (a second and third provider are asked
+# same_place, and answering yes there skips the address and phone).
+#
+# The data is synthetic. 555-01xx numbers are fictional.
+scenario: three providers before reuse
+steps:
+  - start:
+      mode: voice
+      confirm: true
+
+  - say: starter kit
+  - say: yes
+  - command: finish
+  - expect:
+      panel: review
+
+  - command: correct
+  - say: add another provider
+  - expect:
+      question: "name of this provider"
+
+  # Provider 1: Boston Children's Hospital.
+  - say: Boston Children's Hospital
+  - say: yes
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: yes
+  - say: 617 555 0100
+  - say: yes
+  - say: March 2021
+  - say: yes
+  - say: still seeing them
+  - say: yes
+
+  # Provider 2: Doctor Ana Lee, the same place said again.
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: yes
+  - say: yes
+  - say: Doctor Ana Lee
+  - say: yes
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: yes
+  - say: 617 555 0100
+  - say: yes
+  - say: June 2022
+  - say: yes
+  - say: still seeing them
+  - say: yes
+
+  # Provider 3: the hospital again, the same place said again.
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: yes
+  - say: yes
+  - say: Boston Children's Hospital
+  - say: yes
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - say: yes
+  - say: 617 555 0100
+  - say: yes
+  - say: January 2024
+  - say: yes
+  - say: February 2024
+  - say: yes
+
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: no
+  - say: yes
+
+  - expect:
+      panel: review
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Doctor Ana Lee
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2022-06
+            last_seen: present
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2024-01
+            last_seen: 2024-02

@@ -60,7 +60,7 @@ class HandsFreeUiTest {
         compose.onNode(hasContentDescription("Listen automatically after each question"))
             .performScrollTo().assertIsOn()
         // No read-back: the typed answer goes straight to the next question.
-        compose.onNode(hasContentDescription("Read each answer back before it is kept"))
+        compose.onNode(hasContentDescription("Don't stop to check each answer"))
             .performScrollTo().performClick()
         compose.onNodeWithContentDescription("Start").performClick()
 

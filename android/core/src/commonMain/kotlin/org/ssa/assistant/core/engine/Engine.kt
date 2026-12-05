@@ -1,12 +1,15 @@
 package org.ssa.assistant.core.engine
 
 import org.ssa.assistant.core.js.jsRound
+import org.ssa.assistant.core.js.jsLower
+import org.ssa.assistant.core.js.jsString
 import org.ssa.assistant.core.json.Json
 import org.ssa.assistant.core.json.asArray
 import org.ssa.assistant.core.json.asObject
 import org.ssa.assistant.core.json.asString
 import org.ssa.assistant.core.json.deepCopy
 import org.ssa.assistant.core.json.treeEquals
+import org.ssa.assistant.core.nfkd
 import org.ssa.assistant.core.schema.Node
 import org.ssa.assistant.core.schema.Schema
 import org.ssa.assistant.core.schema.evalRule
@@ -14,9 +17,12 @@ import org.ssa.assistant.core.schema.flatten
 import org.ssa.assistant.core.schema.jsTruthy
 import org.ssa.assistant.core.schema.nodeActive
 import org.ssa.assistant.core.schema.questionFromSchema
+import org.ssa.assistant.core.schema.reuse
 import org.ssa.assistant.core.schema.sectionActive
+import org.ssa.assistant.core.schema.shortPrompt
 import org.ssa.assistant.core.Question
 import org.ssa.assistant.core.Option
+import org.ssa.assistant.core.ReuseFrom
 
 /**
  * Port of src/engine.js: the interview state machine. The state is the same
@@ -114,8 +120,23 @@ class Engine(
     /**
      * askIf for a loop field, evaluated against its own item — an empty one
      * when there is none yet, so the rule reads item scope, never the answers.
+     *
+     * A `reuse` field is asked only while none of the fields it would copy has
+     * a value here, and only when there is an earlier item to copy from. The
+     * field has no askIf, so the prune pass never touches it.
      */
-    private fun shouldAsk(field: Json.Obj, item: Json.Obj?): Boolean {
+    private fun shouldAsk(
+        field: Json.Obj,
+        item: Json.Obj?,
+        node: Node? = null,
+        itemIndex: Int? = null,
+    ): Boolean {
+        val reuse = field.reuse
+        if (reuse != null) {
+            val scoped = item ?: Json.Obj()
+            if (!reuse.fields.all { scoped.entries[it] == null }) return false
+            if (node == null || reuseCandidate(node, itemIndex) == null) return false
+        }
         val rule = field["askIf"]
         if (rule == null || rule === Json.Null) return true
         return try {
@@ -123,6 +144,55 @@ class Engine(
         } catch (e: Exception) {
             true
         }
+    }
+
+    /** Fold a name the way two spellings of one place should meet. */
+    private fun foldName(value: Json?): String {
+        val s = if (value == null || value === Json.Null) "" else jsString(value)
+        return nfkd(jsLower(s))
+            .replace(Regex("\\p{M}+"), "")
+            .replace(Regex("[^\\p{L}\\p{Nd}\\p{Nl}\\p{No}]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+
+    private data class ReuseCandidate(val index: Int, val item: Json.Obj)
+
+    /**
+     * The earlier item a `reuse` field would copy from, or null.
+     *
+     * The pool is the earlier items of this loop with at least one non-empty
+     * value among the field's `reuse.fields`. When this item names its `match`
+     * field, the latest earlier item with the same folded name wins; otherwise
+     * the latest pooled item does.
+     */
+    private fun reuseCandidate(node: Node, itemIndex: Int?): ReuseCandidate? {
+        val field = (node.fields ?: emptyList()).firstOrNull { it.reuse != null } ?: return null
+        if (itemIndex == null) return null
+        val items = itemsOf(node)
+        if (itemIndex > items.items.size) return null
+        val reuse = field.reuse!!
+        fun hasValue(item: Json.Obj?): Boolean = reuse.fields.any { id ->
+            val v = item?.get(id)
+            v != null && v !== Json.Null && !(v is Json.Str && v.value.isEmpty())
+        }
+        val pool = mutableListOf<ReuseCandidate>()
+        var i = 0
+        while (i < itemIndex && i < items.items.size) {
+            val item = items.items[i] as? Json.Obj
+            if (hasValue(item)) pool.add(ReuseCandidate(i, item!!))
+            i++
+        }
+        if (pool.isEmpty()) return null
+        val named = reuse.match?.let { match ->
+            foldName((items.items.getOrNull(itemIndex) as? Json.Obj)?.get(match))
+        } ?: ""
+        if (named.isNotEmpty()) {
+            for (j in pool.indices.reversed()) {
+                if (foldName(pool[j].item[reuse.match]) == named) return pool[j]
+            }
+        }
+        return pool.last()
     }
 
     private fun markAsked() { lastAskedAt = clock() }
@@ -181,11 +251,26 @@ class Engine(
         c["fieldIndex"] = Json.Num(0.0)
     }
 
+    /**
+     * Is the field already copied by a "same place" yes?
+     *
+     * A copied field is skipped here and only here: fill, summary, prune and
+     * the resume search see the copied values as ordinary answers.
+     */
+    private fun reusedField(node: Node, item: Json.Obj, f: Json.Obj): Boolean {
+        val fid = f["id"]?.asString() ?: return false
+        return (node.fields ?: emptyList()).any { rf ->
+            val reuse = rf.reuse
+            reuse != null && item[rf["id"]?.asString()] === Json.True &&
+                reuse.fields.contains(fid) && item.entries.containsKey(fid)
+        }
+    }
+
     private fun positionAtAskableField(node: Node): Boolean {
         val item = currentItem() ?: Json.Obj()
         while (cursorFieldIndex() < (node.fields?.size ?: 0)) {
             val f = node.fields!![cursorFieldIndex()]
-            if (shouldAsk(f, item)) return true
+            if (shouldAsk(f, item, node, cursorLoopIndex()) && !reusedField(node, item, f)) return true
             cursor()["fieldIndex"] = Json.Num((cursorFieldIndex() + 1).toDouble())
         }
         return false
@@ -219,7 +304,7 @@ class Engine(
             if (last < 0) continue
             val item = items.items[last] as? Json.Obj ?: Json.Obj()
             val fi = (node.fields ?: emptyList()).indexOfFirst { f ->
-                !item.entries.containsKey(f["id"]?.asString()) && shouldAsk(f, item)
+                !item.entries.containsKey(f["id"]?.asString()) && shouldAsk(f, item, node, last)
             }
             if (fi >= 0) return Position(i, "field", last, fi)
         }
@@ -279,11 +364,29 @@ class Engine(
         }
 
         val f = node.fields?.getOrNull(cursorFieldIndex()) ?: return null
+        val reuse = f.reuse
+        val reuseFrom = if (reuse == null) null else {
+            val cand = reuseCandidate(node, cursorLoopIndex())
+            if (cand == null) null else ReuseFrom(
+                label = reuse.match?.let { (cand.item[it] as? Json.Str)?.value },
+                values = reuse.fields.associateWith { id ->
+                    when (val v = cand.item[id]) {
+                        null, Json.Null -> null
+                        is Json.Str -> v.value
+                        is Json.Num -> v.value
+                        is Json.True -> true
+                        is Json.False -> false
+                        else -> null
+                    }
+                }
+            )
+        }
         return base(f).copy(
             loopId = node.id,
             loopPhase = "field",
             itemLabel = node.itemLabel,
             itemNumber = cursorLoopIndex() + 1,
+            reuseFrom = reuseFrom,
             path = listOf<Any>(node.id ?: "", cursorLoopIndex(), f["id"]?.asString() ?: "")
         )
     }
@@ -319,7 +422,18 @@ class Engine(
 
         val item = currentItem()
         val f = node.fields?.getOrNull(cursorFieldIndex())
-        if (item != null && f != null) item[f["id"]?.asString()] = Json.of(value)
+        if (item != null && f != null) {
+            item[f["id"]?.asString()] = Json.of(value)
+            // A "yes" on a reuse question copies the earlier item's values.
+            // They are values, not links: changing provider 1 later leaves
+            // provider 2 alone. A later change to "no" also leaves the copies
+            // in place; the user changes the address or phone directly.
+            val reuse = f.reuse
+            if (reuse != null && value == true) {
+                val cand = reuseCandidate(node, cursorLoopIndex())
+                if (cand != null) for (id in reuse.fields) item[id] = cand.item[id] ?: Json.Null
+            }
+        }
         cursor()["fieldIndex"] = Json.Num((cursorFieldIndex() + 1).toDouble())
         if (!positionAtAskableField(node)) returnToEntry(node)
         return current()
@@ -355,7 +469,19 @@ class Engine(
         val q = current()
         if (q != null) {
             when {
-                q.loopPhase == "field" -> currentItem()?.entries?.remove(q.id)
+                q.loopPhase == "field" -> {
+                    val item = currentItem()
+                    if (item != null) {
+                        val field = nodeAt(cursorNode())?.fields?.firstOrNull { it["id"]?.asString() == q.id }
+                        // Stepping back over a "same place" yes withdraws the
+                        // copies with it. A "no" made no copies, so the address
+                        // and phone the user entered stay.
+                        val reuse = field?.reuse
+                        val reuseYes = reuse != null && item[q.id] === Json.True
+                        item.entries.remove(q.id)
+                        if (reuseYes) for (id in reuse.fields) item.entries.remove(id)
+                    }
+                }
                 q.loopPhase == "entry" -> {
                     val node = nodeAt(cursorNode())
                     if (node != null) {
@@ -428,7 +554,15 @@ class Engine(
             if ((node.fields ?: emptyList()).none { it["id"]?.asString() == questionId }) return false
             val items = answersObj[loopId] as? Json.Arr ?: return false
             val item = items.items.getOrNull(loopIndex) as? Json.Obj ?: return false
+            val field = (node.fields ?: emptyList()).firstOrNull { it["id"]?.asString() == questionId }
             item[questionId] = Json.of(value)
+            // A correction that turns a reuse question to "yes" copies again;
+            // a change to "no" leaves the copied values in place.
+            val reuse = field?.reuse
+            if (reuse != null && value == true) {
+                val cand = reuseCandidate(node, loopIndex)
+                if (cand != null) for (id in reuse.fields) item[id] = cand.item[id] ?: Json.Null
+            }
             pruneInactive()
             return true
         }
@@ -533,7 +667,7 @@ class Engine(
                 val item = raw as? Json.Obj ?: return@forEachIndexed
                 for (f in node.fields ?: emptyList()) {
                     val fid = f["id"]?.asString() ?: continue
-                    if (isSkipped(fid) && item[fid] === Json.Null && shouldAsk(f, item)) {
+                    if (isSkipped(fid) && item[fid] === Json.Null && shouldAsk(f, item, node, idx)) {
                         out.add(Missing(fid, f["prompt"]?.asString(), node.id, idx))
                     }
                 }
@@ -643,8 +777,8 @@ class Engine(
         val cur = cursor()
         val curNode = (cur["node"] as Json.Num).value.toInt()
 
-        fun fieldsFor(node: Node, item: Json.Obj?): Int =
-            (node.fields ?: emptyList()).count { shouldAsk(it, item) }
+        fun fieldsFor(node: Node, item: Json.Obj?, idx: Int?): Int =
+            (node.fields ?: emptyList()).count { shouldAsk(it, item, node, idx) }
 
         for (i in nodes.indices) {
             val node = nodes[i]
@@ -662,7 +796,7 @@ class Engine(
             val entryCost = 1
             val firstFree = if (node.entryIsFirstField) 1 else 0
             fun itemCost(item: Json.Obj?, idx: Int): Int =
-                entryCost + fieldsFor(node, item) - (if (idx == 0) firstFree else 0)
+                entryCost + fieldsFor(node, item, idx) - (if (idx == 0) firstFree else 0)
 
             if (past) {
                 val list = items ?: Json.Arr()
@@ -687,7 +821,7 @@ class Engine(
                 total += cost
                 when {
                     idx < openIndex || cursorPhase() == "entry" -> answered += cost
-                    idx == openIndex -> answered += cost - fieldsFor(node, item) + fieldsAnsweredIn(node, item)
+                    idx == openIndex -> answered += cost - fieldsFor(node, item, idx) + fieldsAnsweredIn(node, item, idx)
                 }
             }
 
@@ -700,11 +834,11 @@ class Engine(
         return Count(answered, total)
     }
 
-    private fun fieldsAnsweredIn(node: Node, item: Json.Obj?): Int {
+    private fun fieldsAnsweredIn(node: Node, item: Json.Obj?, itemIndex: Int): Int {
         var n = 0
         var i = 0
         while (i < cursorFieldIndex() && i < (node.fields?.size ?: 0)) {
-            if (shouldAsk(node.fields!![i], item)) n += 1
+            if (shouldAsk(node.fields!![i], item, node, itemIndex)) n += 1
             i++
         }
         return n
@@ -732,7 +866,7 @@ class Engine(
                     val item = raw as? Json.Obj ?: Json.Obj()
                     for (f in node.fields ?: emptyList()) {
                         if (!jsTruthy(f["required"])) continue
-                        if (!shouldAsk(f, item)) continue
+                        if (!shouldAsk(f, item, node, idx)) continue
                         val v = item[f["id"]?.asString()]
                         if (v == null || v === Json.Null || (v is Json.Str && v.value.isEmpty())) {
                             missing.add(Missing(f["id"]?.asString() ?: "", f["prompt"]?.asString(), node.id, idx))

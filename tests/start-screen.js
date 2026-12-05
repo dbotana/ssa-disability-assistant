@@ -2,6 +2,10 @@
 // spoken, and it takes no input until the first question has been asked.
 // Runs with plain `node tests/start-screen.js`. No DOM, no microphone.
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
 import { SECTIONS } from '../src/schema.js';
 import { createEngine } from '../src/engine.js';
 import { sensitiveAnswers } from '../src/store.js';
@@ -19,6 +23,8 @@ function check(label, cond, detail = '') {
   failures++;
   console.error(`FAIL  ${label}${detail ? ` — ${detail}` : ''}`);
 }
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const settle = () => new Promise(r => setTimeout(r, 0));
 
@@ -128,6 +134,64 @@ function harness(factory, { persisting = false } = {}) {
   check('app: Talk is back after the question', after.controls.talk === true);
   check('app: the text field is back after the question', after.controls.text === true);
   check('app: the form options are back after the question', after.controls.options.length > 0);
+}
+
+// --- 3. The Setup screen offers the three read-back styles ------------------
+{
+  const html = readFileSync(join(REPO, 'index.html'), 'utf8');
+  const radios = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(m => m[0]);
+  check('three read-back radios', radios.filter(r => /name="readback"/.test(r)).length === 3,
+    JSON.stringify(radios));
+  check('spoken is checked by default',
+    /<input[^>]*id="readback-spoken"[^>]*\bchecked\b/.test(html));
+  check('the old confirm checkbox is gone', !/id="confirm-answers"/.test(html));
+  for (const value of ['spoken', 'screen', 'off']) {
+    check(`the ${value} radio carries its value`,
+      new RegExp(`<input[^>]*name="readback"[^>]*value="${value}"`).test(html));
+  }
+}
+
+// --- 4. The chosen style reaches the turn controller ------------------------
+{
+  // screen: the read-back is shown and announced, not spoken.
+  const h = harness(createTurnController);
+  const done = h.controller.start({ mode: 'voice', readback: 'screen' });
+  await h.releaseAll();
+  await done;
+  const beforeAnswer = h.spoken.length;
+  await h.controller.onTalkDown();
+  await h.controller.onTalkUp();
+  await settle();
+
+  const shown = h.controller.snapshot();
+  check('screen: the read-back opens', shown.readbackOpen === true);
+  check('screen: the read-back is on screen', /I heard/.test(shown.questionText), shown.questionText);
+  check('screen: the read-back is not spoken',
+    h.spoken.slice(beforeAnswer).every(t => !/I heard/.test(t)), JSON.stringify(h.spoken.slice(beforeAnswer)));
+
+  const beforeRepeat = h.spoken.length;
+  const repeated = h.controller.runCommand('repeat');
+  await settle();
+  await h.releaseAll();
+  await repeated;
+  check('screen: repeat speaks it', /I heard/.test(h.spoken.slice(beforeRepeat).join(' ')),
+    JSON.stringify(h.spoken.slice(beforeRepeat)));
+
+  // off: no read-back opens, and the answer commits straight away.
+  const o = harness(createTurnController);
+  const odone = o.controller.start({ mode: 'voice', readback: 'off' });
+  await o.releaseAll();
+  await odone;
+  const beforeOff = o.spoken.length;
+  await o.controller.onTalkDown();
+  await o.controller.onTalkUp();
+  await settle();
+
+  check('off: no read-back opens', o.controller.snapshot().readbackOpen === false);
+  check('off: the answer committed', o.controller.snapshot().answers.forms === 'ssa',
+    JSON.stringify(o.controller.snapshot().answers.forms));
+  check('off: nothing is read back',
+    o.spoken.slice(beforeOff).every(t => !/I heard/.test(t)), JSON.stringify(o.spoken.slice(beforeOff)));
 }
 
 if (failures) {

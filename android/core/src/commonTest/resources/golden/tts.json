@@ -73,6 +73,18 @@
       "hash": "4ab5781e15a160ae"
     },
     {
+      "text": "And the address?",
+      "hash": "c47eed88201b71de"
+    },
+    {
+      "text": "And the date?",
+      "hash": "de6f85b6e77debe7"
+    },
+    {
+      "text": "And the phone number?",
+      "hash": "895c34b8956147a8"
+    },
+    {
       "text": "Any environmental allergies, such as pollen, dust, or animals? Tell me what they are, or say none.",
       "hash": "af1207c812000287"
     },
@@ -593,6 +605,10 @@
       "hash": "4c833def56fd73ea"
     },
     {
+      "text": "First visit, or admission date?",
+      "hash": "c653ddab5da5d89a"
+    },
+    {
       "text": "For each of the next activities, tell me which fits best: A, independent. B, needs supervision. C, needs skills training. D, needs physical assistance. Or E, total care. If it is anything but independent, I will ask you to explain briefly.",
       "hash": "5d17ca9c9889b44e"
     },
@@ -841,6 +857,10 @@
       "hash": "84e449f52c299706"
     },
     {
+      "text": "Is this one at the same address and phone number?",
+      "hash": "89d4d5d0b952cd93"
+    },
+    {
       "text": "Is your mailing address different from your street address?",
       "hash": "524cd053aebf5681"
     },
@@ -911,6 +931,10 @@
     {
       "text": "Last section. I need your bank routing and account numbers for direct deposit. They are saved only on this device, and they are never sent to Social Security. You can say skip to leave them blank, or type them instead of saying them.",
       "hash": "b8cc76e8a357786e"
+    },
+    {
+      "text": "Last visit, or discharge date? You can say still seeing them.",
+      "hash": "a27354d79f0ec45b"
     },
     {
       "text": "Laundry. Which fits best?",
@@ -1027,6 +1051,18 @@
     {
       "text": "Mobility, meaning getting around. Which fits best?",
       "hash": "d293376c88f63256"
+    },
+    {
+      "text": "Name of the medication?",
+      "hash": "0639ff97dbd65fc4"
+    },
+    {
+      "text": "Name of the provider or facility?",
+      "hash": "a85137b1be7a7516"
+    },
+    {
+      "text": "Name of the test?",
+      "hash": "1c06d0304a542447"
     },
     {
       "text": "Next I need your Social Security number. It is saved only on this device, and it is never sent to Social Security. You can say skip to leave it blank, or type it instead of saying it.",
@@ -2033,8 +2069,16 @@
       "hash": "23424a717aa3c9d3"
     },
     {
+      "text": "Who ordered it?",
+      "hash": "01c45f42510109b3"
+    },
+    {
       "text": "Who ordered this test?",
       "hash": "a4c1ed6cae5bce07"
+    },
+    {
+      "text": "Who prescribed it?",
+      "hash": "6ba42cd287a3cf75"
     },
     {
       "text": "Who should be contacted in an emergency? Tell me their full name.",

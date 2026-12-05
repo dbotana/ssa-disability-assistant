@@ -1,0 +1,44 @@
+# The screen read-back style: the read-back is shown and announced but not
+# spoken, repeat speaks it, and a field that always confirms itself is still
+# spoken digit by digit.
+scenario: screen read-back
+steps:
+  - start:
+      mode: voice
+      readback: screen
+
+  # A free-text answer opens a read-back. It is on screen and in the live
+  # region, but the speaker stays quiet.
+  - say: starter kit
+  - expect:
+      readback: open
+      question: "I heard"
+      unspoken: "I heard"
+
+  # Repeat is the way to hear it.
+  - command: repeat
+  - expect:
+      spoken: "I heard adult disability starter kit"
+
+  - say: yes
+  - expect:
+      readback: closed
+      answers:
+        forms: ssa
+
+  # Jump to the Social Security number, which always speaks its read-back.
+  - command: correct
+  - say: social security number
+  - expect:
+      question: "Social Security number"
+
+  - say: 987-65-4321
+  - expect:
+      readback: open
+      spoken: "I heard 9 8 7, 6 5, 4 3 2 1"
+      question: "I heard 9 8 7, 6 5, 4 3 2 1"
+  - say: yes
+  - expect:
+      readback: closed
+      answers:
+        ssn: "987654321"

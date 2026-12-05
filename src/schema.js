@@ -16,6 +16,11 @@
 // Question shape:
 //   id          unique across the whole schema (loop fields: within their loop)
 //   prompt      the spoken question
+//   shortPrompt loop fields only: a shorter spoken form used from the second
+//               item of the loop on. The screen always shows `prompt`.
+//   reuse       loop yes/no fields only: { fields: [ids], match: id } asks a
+//               question that can copy answers from an earlier item. See
+//               engine.js reuseCandidate.
 //   type        text | date | monthyear | yesno | number | money | ssn | phone |
 //               routing | account | zip | email | choice | loop
 //   options     choice only: [{ value, label, letter?, aliases?, impliedBy? }]
@@ -533,11 +538,13 @@ export const SECTIONS = [
         repeatPrompt: 'Do you have another doctor, hospital, or clinic to add?',
         itemLabel: 'provider',
         fields: [
-          { id: 'name', prompt: 'What is the name of this provider or facility?', type: 'text', verbatim: 'name', required: true },
-          { id: 'address', prompt: 'What is the address for this provider or facility?', type: 'text', verbatim: 'place', hint: 'Street, city, and state is enough. You can say skip if you do not have it.' },
-          { id: 'phone', prompt: 'What is the phone number for this provider or facility?', type: 'phone' },
-          { id: 'first_seen', prompt: 'What date did you first see this provider? If this was a hospital stay, give me the admission date.', type: 'monthyear' },
-          { id: 'last_seen', prompt: 'What date did you last see this provider? If this was a hospital stay, give me the discharge date. You can say still seeing them.', type: 'monthyear' }
+          { id: 'name', prompt: 'What is the name of this provider or facility?', shortPrompt: 'Name of the provider or facility?', type: 'text', verbatim: 'name', required: true },
+          { id: 'same_place', prompt: 'Is this one at the same address and phone number?', type: 'yesno',
+            reuse: { fields: ['address', 'phone'], match: 'name' } },
+          { id: 'address', prompt: 'What is the address for this provider or facility?', shortPrompt: 'And the address?', type: 'text', verbatim: 'place', hint: 'Street, city, and state is enough. You can say skip if you do not have it.' },
+          { id: 'phone', prompt: 'What is the phone number for this provider or facility?', shortPrompt: 'And the phone number?', type: 'phone' },
+          { id: 'first_seen', prompt: 'What date did you first see this provider? If this was a hospital stay, give me the admission date.', shortPrompt: 'First visit, or admission date?', type: 'monthyear' },
+          { id: 'last_seen', prompt: 'What date did you last see this provider? If this was a hospital stay, give me the discharge date. You can say still seeing them.', shortPrompt: 'Last visit, or discharge date? You can say still seeing them.', type: 'monthyear' }
         ]
       }
     ]
@@ -555,9 +562,9 @@ export const SECTIONS = [
         repeatPrompt: 'Do you have another medical test to add?',
         itemLabel: 'test',
         fields: [
-          { id: 'name', prompt: 'What is the name of this test?', type: 'text', required: true },
-          { id: 'date', prompt: 'What date was, or will, this test be performed?', type: 'date', allowFuture: true },
-          { id: 'ordered_by', prompt: 'Who ordered this test?', type: 'text', verbatim: 'name' }
+          { id: 'name', prompt: 'What is the name of this test?', shortPrompt: 'Name of the test?', type: 'text', required: true },
+          { id: 'date', prompt: 'What date was, or will, this test be performed?', shortPrompt: 'And the date?', type: 'date', allowFuture: true },
+          { id: 'ordered_by', prompt: 'Who ordered this test?', shortPrompt: 'Who ordered it?', type: 'text', verbatim: 'name' }
         ]
       }
     ]
@@ -575,9 +582,9 @@ export const SECTIONS = [
         repeatPrompt: 'Do you have another medication to add?',
         itemLabel: 'medication',
         fields: [
-          { id: 'name', prompt: 'What is the name of this medication?', type: 'text', verbatim: 'name', medical: 'drug', required: true },
+          { id: 'name', prompt: 'What is the name of this medication?', shortPrompt: 'Name of the medication?', type: 'text', verbatim: 'name', medical: 'drug', required: true },
           { id: 'reason', prompt: 'Why do you take it?', type: 'text', hint: 'If you are not sure, you can say skip.' },
-          { id: 'prescribed_by', prompt: 'Which provider prescribed it?', type: 'text', verbatim: 'name' }
+          { id: 'prescribed_by', prompt: 'Which provider prescribed it?', shortPrompt: 'Who prescribed it?', type: 'text', verbatim: 'name' }
         ]
       }
     ]

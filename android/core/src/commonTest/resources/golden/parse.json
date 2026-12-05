@@ -5773,6 +5773,67 @@
       }
     },
     {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "yes",
+      "result": {
+        "value": true,
+        "confidence": 1
+      },
+      "normalized": {
+        "value": true,
+        "needsClarification": false,
+        "clarifyPrompt": null
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "no",
+      "result": {
+        "value": false,
+        "confidence": 1
+      },
+      "normalized": {
+        "value": false,
+        "needsClarification": false,
+        "clarifyPrompt": null
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "yes I do",
+      "result": {
+        "value": true,
+        "confidence": 1
+      },
+      "normalized": {
+        "value": true,
+        "needsClarification": false,
+        "clarifyPrompt": null
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "yes I do not",
+      "result": null,
+      "normalized": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "maybe",
+      "result": null,
+      "normalized": null
+    },
+    {
       "id": "address",
       "loopId": "providers",
       "type": "text",
@@ -26558,6 +26619,207 @@
         "value": "Twelve hundred",
         "confidence": 1
       }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "abc",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "zéro",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "no",
+      "result": {
+        "value": false,
+        "confidence": 1
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "yes",
+      "result": {
+        "value": true,
+        "confidence": 1
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "3.5",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "seventeen",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "(207) 555-0142",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "— em dash",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "é",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": " non-breaking",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "yes I do",
+      "result": {
+        "value": true,
+        "confidence": 1
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "no I don’t",
+      "result": {
+        "value": false,
+        "confidence": 1
+      }
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "it’s fine",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "“quoted”",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "Line\none",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "two\r\nlines",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "Zoë Élise",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "café",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "😀 smile",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "👍",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "Kelvin",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "١٢٣٤",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "１２３４５",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "१२३",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "March 14th 1979",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "04101 ",
+      "result": null
+    },
+    {
+      "id": "same_place",
+      "loopId": "providers",
+      "type": "yesno",
+      "input": "twelve hundred",
+      "result": null
     },
     {
       "id": "address",

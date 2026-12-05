@@ -156,7 +156,8 @@ export function createTurnController(ports) {
   let voiceDisabled = false;
   let lastInputWasText = false;
   let busy = false;
-  let confirmEachAnswer = true;
+  let readbackStyle = 'spoken';    // spoken | screen | off
+  let spellHintsSpoken = 0;        // the first two read-backs say "say spell it"
   let revealSensitive = false;
 
   // The one overlay a value read-back opens, awaiting yes or no.
@@ -262,10 +263,11 @@ export function createTurnController(ports) {
     idleTimer = timers.setTimeout(() => { lockSensitive().catch(() => {}); }, IDLE_LOCK_MS);
   }
 
+  const loopNode = loopId => SECTIONS.flatMap(s => s.questions).find(n => n.id === loopId) ?? null;
+
   const isFirstFieldOfItem = q => {
     if (!q?.loopId) return false;
-    const node = SECTIONS.flatMap(s => s.questions).find(n => n.id === q.loopId);
-    return node?.fields?.[0]?.id === q.id;
+    return loopNode(q.loopId)?.fields?.[0]?.id === q.id;
   };
 
   // -- the ask ------------------------------------------------------------------
@@ -281,8 +283,12 @@ export function createTurnController(ports) {
   /**
    * Put the current question on screen and return what asking it says, or
    * null when there is no question left. Nothing is spoken or emitted here.
+   *
+   * From the second item of a loop on, the short prompt is what is spoken; the
+   * screen always shows the full one. `full` makes a repeat, a correction, the
+   * skipped pass and a withheld re-ask speak the full prompt.
    */
-  function showCurrent({ announceSection = false, prefix = '' } = {}) {
+  function showCurrent({ announceSection = false, prefix = '', full = false } = {}) {
     pending = null;
     const q = engine.current();
 
@@ -320,10 +326,29 @@ export function createTurnController(ports) {
     if (!correcting && q.loopPhase === 'field' && q.itemNumber > 1 && isFirstFieldOfItem(q)) {
       segments.push(msg('item_number', { item: out(titleCase(q.itemLabel)), number: q.itemNumber }));
     }
+    // A reuse question says what it would copy, in the same voice and with the
+    // same values it would write.
+    let shownReuse = '';
+    if (q.reuseFrom?.label) {
+      const typeOf = id => loopNode(q.loopId)?.fields.find(f => f.id === id)?.type ?? 'text';
+      const details = format => Object.entries(q.reuseFrom.values ?? {})
+        .filter(([, v]) => v != null && v !== '')
+        .map(([id, v]) => format(v, typeOf(id)))
+        .join(', ');
+      segments.push(msg('reuse_from', {
+        name: out(q.reuseFrom.label), details: details(speakValue)
+      }));
+      shownReuse = msg('reuse_from', {
+        name: screen(q.reuseFrom.label), details: details(screenValue)
+      }, 'screen');
+    }
     if (prefix) segments.push(prefix);
-    segments.push(out(q.prompt));
 
-    questionTextContent = screen(q.prompt);
+    const useShort = !full && !correcting && !revisit
+      && q.loopPhase === 'field' && q.itemNumber > 1 && q.shortPrompt;
+    segments.push(out(useShort ? q.shortPrompt : q.prompt));
+
+    questionTextContent = shownReuse ? `${shownReuse} ${screen(q.prompt)}` : screen(q.prompt);
     hintTextContent = q.hint ? screen(q.hint) : '';
     reviewIntro = '';
     return segments;
@@ -427,11 +452,27 @@ export function createTurnController(ports) {
       spoken = msg(key, vars('speech', speakValue));
       questionTextContent = msg(key, vars('screen', screenValue), 'screen');
     }
-    const hint = canSpell(q) && (proposal || keptWord(value)) ? msg('spell_hint') : null;
-    hintTextContent = hint
+    const spellHint = canSpell(q) && (proposal || keptWord(value)) ? msg('spell_hint') : null;
+    hintTextContent = spellHint
       ? `${msg('accept_hint', {}, 'screen')} ${msg('spell_hint', {}, 'screen')}`
       : msg('accept_hint', {}, 'screen');
+    // The hint is spoken on the first two read-backs that carry it; after that
+    // it is shown only. The screen copy above never changes.
+    let hint = null;
+    if (spellHint && spellHintsSpoken < 2) {
+      hint = spellHint;
+      spellHintsSpoken += 1;
+    }
     announce(prefix ? `${prefix} ${spoken}` : spoken);
+    // The screen style shows and announces the read-back but does not speak
+    // it. `repeat` replays exactly what would have been said.
+    if (readbackStyle === 'screen' && !q.confirm) {
+      lastSegments = [prefix, spoken, hint].filter(Boolean);
+      lastSpoken = lastSegments.join(' ');
+      emit({});
+      resumeListening();
+      return;
+    }
     await speakSegments([prefix, spoken, hint]);
     emit({});
     resumeListening();
@@ -553,12 +594,17 @@ export function createTurnController(ports) {
     return starting;
   }
 
-  async function startNow({ mode: startMode = 'voice', confirm = true, reveal = false, saved = null, withheldFrom = null, languages: chosen = null } = {}) {
+  async function startNow({ mode: startMode = 'voice', confirm = true, readback = null, reveal = false, saved = null, withheldFrom = null, languages: chosen = null } = {}) {
     mode = startMode;
     typingHold = false;
     captureKind = null;
     languages = i18n.normalizeSettings(chosen ?? undefined);
-    confirmEachAnswer = confirm;
+    // Existing callers only pass `confirm`; a scenario or the Setup screen may
+    // name the style outright. Absent, the old yes/no means what it always did.
+    readbackStyle = ['spoken', 'screen', 'off'].includes(readback)
+      ? readback
+      : (confirm ? 'spoken' : 'off');
+    spellHintsSpoken = 0;
     revealSensitive = reveal;
     engine = createEngine(saved?.state ?? null, { now: () => clock() / 1000 });
     // The numbers a resumed session did not save. `withheldFrom` overrides the
@@ -830,7 +876,7 @@ export function createTurnController(ports) {
     // One confirmation, for everything the user spoke (or for the fields that
     // demand it). The read-back speaks the parsed value, digit by digit where
     // that is how a misheard digit is caught.
-    if (q.confirm || confirmEachAnswer) {
+    if (q.confirm || readbackStyle !== 'off') {
       pending = { question: q, value: result.value, typed: false };
       await speakReadBack();
       return;
@@ -845,7 +891,7 @@ export function createTurnController(ports) {
   function commit(value) {
     touchActivity();
     const asked = correcting?.question ?? engine.current();
-    statusText = !confirmEachAnswer && asked && value != null
+    statusText = readbackStyle === 'off' && asked && value != null
       ? msg('recorded', { value: screenValue(value, asked.type, asked.options) }, 'screen')
       : '';
     if (correcting) { finishCorrection(value); return; }
@@ -1043,11 +1089,27 @@ export function createTurnController(ports) {
     }
 
     switch (cmd) {
-      case 'repeat':
-        announce(lastSpoken);
-        await speakSegments(lastSegments.length ? lastSegments : [lastSpoken]);
+      case 'repeat': {
+        // A short prompt is a convenience for a question asked a moment ago;
+        // "repeat that" gets the full one. Only when that short prompt is what
+        // was said last: over "which answer?" or Review, the question under
+        // the cursor is not the one being asked, and repeat replays what was
+        // said instead, as it did before short prompts.
+        const q = engine.current();
+        const usedShort = q && !correcting && !revisit && !inCorrectionPrompt()
+          && q.loopPhase === 'field' && q.itemNumber > 1 && q.shortPrompt
+          && lastSpoken.endsWith(out(q.shortPrompt));
+        if (usedShort) {
+          const segments = showCurrent({ full: true });
+          announce(segments.join(' '));
+          await speakSegments(segments);
+        } else {
+          announce(lastSpoken);
+          await speakSegments(lastSegments.length ? lastSegments : [lastSpoken]);
+        }
         if (mode === 'handsfree') queueListen();
         return;
+      }
       case 'back':
         panel = 'interview';
         engine.back();
@@ -1837,7 +1899,8 @@ export function createTurnController(ports) {
     isRecording: () => audio.isRecording(),
     voiceDisabled: () => voiceDisabled,
     mode: () => mode,
-    setConfirmEachAnswer: v => { confirmEachAnswer = v; },
+    setReadbackStyle: s => { readbackStyle = s; },
+    setConfirmEachAnswer: v => { readbackStyle = v ? 'spoken' : 'off'; },
     setRevealSensitive: v => { revealSensitive = v; emit({}); }
   };
 }

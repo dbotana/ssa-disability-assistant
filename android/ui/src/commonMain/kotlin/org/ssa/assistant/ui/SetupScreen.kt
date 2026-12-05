@@ -1,11 +1,14 @@
 package org.ssa.assistant.ui
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.Button
 import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.RadioButton
 import androidx.compose.material.Switch
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -31,7 +34,8 @@ import org.ssa.assistant.core.app.AppController
 import org.ssa.assistant.core.turn.TurnController
 
 /**
- * Setup: the optional PIN, the two switches, and Start or Resume.
+ * Setup: the optional PIN, the read-back choice, the two switches, and Start
+ * or Resume.
  *
  * Without a PIN the session is kept under the phone's own key where the phone
  * has one, and the screen says so in the catalogue's words. Resume is offered
@@ -50,7 +54,8 @@ internal fun SetupScreen(
     scope: CoroutineScope,
 ) {
     var pin by remember { mutableStateOf("") }
-    var confirmEach by remember { mutableStateOf(true) }
+    // spoken | screen | off, the same three choices and order as the web.
+    var readback by remember { mutableStateOf("spoken") }
     var showNumbers by remember { mutableStateOf(false) }
     // The phones' one-switch stand-in for the web's three-way mode group: they
     // always show both the answer field and Talk, so "text" would change
@@ -111,10 +116,34 @@ internal fun SetupScreen(
         checked = handsFree,
         onCheckedChange = { handsFree = it },
     )
-    SwitchRow(
-        text = label(i18n, "Read each answer back before it is kept", lang),
-        checked = confirmEach,
-        onCheckedChange = { confirmEach = it },
+    Body(label(i18n, "Checking each answer", lang), lang)
+    RadioRow(
+        text = label(i18n, "Read each answer back and wait for me to confirm it", lang),
+        selected = readback == "spoken",
+        onSelect = { readback = "spoken" },
+    )
+    RadioRow(
+        text = label(
+            i18n,
+            "Show each answer on screen and wait for me to confirm it, without reading it aloud",
+            lang,
+        ),
+        selected = readback == "screen",
+        onSelect = { readback = "screen" },
+    )
+    RadioRow(
+        text = label(i18n, "Don't stop to check each answer", lang),
+        selected = readback == "off",
+        onSelect = { readback = "off" },
+    )
+    Body(
+        label(
+            i18n,
+            "Your Social Security number, bank numbers and dates are always read aloud and " +
+                "confirmed, whichever you choose, because a wrong digit there is costly.",
+            lang,
+        ),
+        lang,
     )
     SwitchRow(
         text = label(i18n, "Show Social Security and bank numbers as I type them", lang),
@@ -138,7 +167,7 @@ internal fun SetupScreen(
                 resume = false,
                 pin = pin,
                 onProgress = { status = it },
-                done = { saved, error -> onOpened(scope, controller, error, saved, confirmEach, showNumbers, handsFree) { status = it } },
+                done = { saved, error -> onOpened(scope, controller, error, saved, readback, showNumbers, handsFree) { status = it } },
             )
         },
         modifier = Modifier.fillMaxWidth().described(label(i18n, "Start", lang)),
@@ -154,7 +183,7 @@ internal fun SetupScreen(
                     resume = true,
                     pin = pin,
                     onProgress = { status = it },
-                    done = { saved, error -> onOpened(scope, controller, error, saved, confirmEach, showNumbers, handsFree) { status = it } },
+                    done = { saved, error -> onOpened(scope, controller, error, saved, readback, showNumbers, handsFree) { status = it } },
                 )
             },
             modifier = Modifier.fillMaxWidth().described(label(i18n, "Resume", lang)),
@@ -169,7 +198,7 @@ private fun onOpened(
     controller: AppController,
     error: String?,
     saved: TurnController.SavedSession?,
-    confirmEach: Boolean,
+    readback: String,
     showNumbers: Boolean,
     handsFree: Boolean,
     setStatus: (String) -> Unit,
@@ -182,7 +211,8 @@ private fun onOpened(
         controller.start(
             TurnController.StartOptions(
                 mode = if (handsFree) "handsfree" else "voice",
-                confirm = confirmEach,
+                confirm = readback != "off",
+                readback = readback,
                 reveal = showNumbers,
                 saved = saved,
             )
@@ -210,5 +240,26 @@ private fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean)
         Text(text, modifier = Modifier.weight(1f).padding(end = 12.dp).clearAndSetSemantics {})
         // The row handles the toggle; the switch only shows its state.
         Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * One control, not two: the whole row selects the radio, so a screen reader
+ * reads its text once with its selected state, and a double-tap anywhere on
+ * the row chooses it.
+ */
+@Composable
+private fun RadioRow(text: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .semantics { contentDescription = text },
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        // The row handles the choice; the radio only shows its state.
+        RadioButton(selected = selected, onClick = null)
+        Text(text, modifier = Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics {})
     }
 }

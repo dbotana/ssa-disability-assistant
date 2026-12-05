@@ -83,7 +83,7 @@ export function translationCorpus() {
       if (q.options) for (const o of q.options) add(o.label);
       if (q.type === 'loop') {
         for (const f of q.fields) {
-          add(f.prompt, f.hint, f.warn);
+          add(f.prompt, f.shortPrompt, f.hint, f.warn);
           if (f.options) for (const o of f.options) add(o.label);
         }
       }

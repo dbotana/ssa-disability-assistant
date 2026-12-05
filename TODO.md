@@ -2720,3 +2720,118 @@ adb shell pm clear org.ssa.assistant.app       # Success: the synthetic test ses
 So on the phone every one of the seven tests has passed: five in connected run 2, and a2 and
 `TalkHoldUiTest` through `am instrument`. The app is left installed with no data, and the
 phone keeps its own 30 s timeout with `stayon` off.
+
+## M2 feedback (a) and (c), 2026-12-05
+
+Run record: `agent-loop-runs/feature-M2-a-c.md`. JS first, then the goldens, then `:core`, then the
+phones' Setup control. Nothing is committed.
+
+**What was built.**
+
+- **Three read-back styles (a).** `spoken` (the old confirm on), `screen` (shown and announced to
+  the live region, not spoken; `repeat` speaks it), and `off` (the old confirm off). A question with
+  `confirm: true` still speaks its read-back in every style. The web Setup has a `Checking each
+  answer` fieldset with the three choices; the phones' Setup has the same three radio rows, the
+  same order, `spoken` by default. `StartOptions.readback` accepts the style; `confirm` remains the
+  fallback for existing callers. `setConfirmEachAnswer` is kept as a wrapper.
+- **Short prompts (a).** Loop fields may carry `shortPrompt`; from the second item on it is spoken
+  in place of the full prompt. The screen always shows the full prompt; `repeat`, a correction, the
+  skipped pass and a withheld re-ask speak the full one. Only `providers`, `tests` and
+  `medications` have short prompts in this run.
+- **Spell hint (a).** "To spell it yourself, say spell it." is spoken on the first two read-backs
+  that carry it in a session, then shown only.
+- **Provider reuse (c).** `providers.same_place` is a stored yes/no loop field after `name`,
+  asked from the second provider on when an earlier provider has an address or phone. It offers
+  the latest earlier provider whose folded name matches, else the latest with an address or phone.
+  Yes copies `address` and `phone` as values and skips both questions. They are not links: changing
+  provider 1 later leaves provider 2 alone. `same_place` is left out of the PDFs, the Review table
+  and "read my answers". `back` over a yes withdraws the copies; over a no it leaves what the user
+  typed. A resumed pre-reuse session is not sent back to the question.
+- **Parity.** The same changes in `android/core` (`Schema.kt`, `Question.kt`, `Engine.kt`,
+  `TurnController.kt`, `forms/Summary.kt`, `TtsHash.kt`), and the golden harnesses read the
+  `readback` start option. `tools/measure/` holds the before/after scripts and `README.md`.
+
+**Measurement as printed** (`node tools/spoken-words.mjs ...`; synthetic, scripted, fictional
+555-01xx numbers; `three-providers-before.yaml` runs only at `c0dacee7`):
+
+```
+three providers before reuse: pass · 50 utterances · 720 words · 3863 characters · 39 user turns
+three providers with reuse: pass · 48 utterances · 644 words · 3503 characters · 35 user turns
+three providers with reuse, screen read-back: pass · 31 utterances · 514 words · 2820 characters · 35 user turns
+three providers without reuse: pass · 56 utterances · 708 words · 3805 characters · 43 user turns
+```
+
+The three after runs end with the same answers block (plus `same_place`). These count speech and
+user turns, not real-user timing; the read-backs are scripted the same way in every run.
+
+**Commands and results** (each on its own, from the directory shown):
+
+```sh
+# repository root
+for f in tests/*.js; do node "$f"; done
+#   30 files: 29 pass; tests/audio-manifest.js fails only on the 12 clips listed below
+node tools/smoke.mjs                          # Smoke test passed.
+node tools/spoken-words.mjs tools/measure/three-providers-reuse.yaml \
+  tools/measure/three-providers-reuse-screen.yaml tools/measure/three-providers-no-reuse.yaml
+#   the three after lines above
+TZ=UTC node tools/golden/index.mjs            # twice; exit 1 only for the 12 missing clips;
+#                                              the two SHA-256 listings were identical
+node tools/export-schema.mjs                  # twice; tools/schema.json stable
+node tests/vendor-integrity.js                # vendor-integrity: all checks passed
+# android/
+TZ=UTC ./gradlew :core:jvmTest                # 162 tests, 0 failures
+TZ=UTC ./gradlew :core:compileCommonMainKotlinMetadata   # BUILD SUCCESSFUL
+SIMCTL_CHILD_GOLDEN_DIR=$PWD/core/build/ios-test-resources TZ=UTC ./gradlew :core:iosSimulatorArm64Test
+#                                              # 143 tests, 0 failures; BUILD SUCCESSFUL
+TZ=UTC ./gradlew :app:assembleDebug           # BUILD SUCCESSFUL
+./gradlew :ui:assembleSsaCoreDebugXCFramework # BUILD SUCCESSFUL
+TZ=UTC ./gradlew :app:compileStagingAndroidTestKotlin    # BUILD SUCCESSFUL
+#   (`:app:assembleDebugAndroidTest` does not exist in this AGP layout: "Cannot locate tasks that
+#   match ':app:assembleDebugAndroidTest' as task 'assembleDebugAndroidTest' not found")
+# repository root
+python3 ios/tools/gen-xcodeproj.py --check    # xcodeproj up to date
+# ios/App/
+xcodebuild test -project SsaAssistant.xcodeproj -scheme SsaAssistant -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build
+#   ** TEST SUCCEEDED **; 2 UI tests, 0 failures
+```
+
+The first `:core:jvmTest` run failed only `TtsGoldenTest.theKotlinCorpusIsExactlyWhatWasSynthesized`
+(the ten short prompts were "clipped, never spoken by Kotlin"); adding `shortPrompt` to
+`TtsHash.collect` made it pass. The first `xcodebuild` run failed in `InterviewUITests`: it still
+looked for the removed switch and tapped Start/Resume on stale frames after scrolling. The test now
+uses the three radio choices and re-queries the button after the Compose scroll settles; both UI
+tests then passed, including `performAccessibilityAudit`.
+
+The `same_place` question needs no UI change: it is an ordinary `yesno` question, so the phone's
+interview screen offers the same answer field and Talk it offers every other yes/no question. The
+Yes/No buttons appear only while a read-back is open.
+
+**Strings waiting for clips (D-4; `tools/build-audio.mjs` was not run).** The old
+"That was too long for me to catch. Please say it in shorter parts." plus the ten short prompts
+and the new reuse question:
+
+- `That was too long for me to catch. Please say it in shorter parts.`
+- `Name of the provider or facility?`
+- `Is this one at the same address and phone number?`
+- `And the address?`
+- `And the phone number?`
+- `First visit, or admission date?`
+- `Last visit, or discharge date? You can say still seeing them.`
+- `Name of the test?`
+- `And the date?`
+- `Who ordered it?`
+- `Name of the medication?`
+- `Who prescribed it?`
+
+**Machine-made French and Lingala (D-5).** 16 entries in each catalogue: the ten short prompts,
+the `same_place` prompt, `Earlier you gave {name}: {details}.`, `Checking each answer`,
+`Show each answer on screen and wait for me to confirm it, without reading it aloud`,
+`Don't stop to check each answer`, and the new `confirm.help` paragraph. Both catalogues still
+say `reviewedByNativeSpeaker: false`.
+
+**Not run.** The by-hand web checks in Step 5 (choosing the screen style, adding three providers,
+reading the downloaded SSA-64-110, recording the result) were not done; the scripted scenarios and
+the web suite cover the same behaviour, but a person has not looked at it. No phone or emulator
+instrumentation ran (`connectedDebugAndroidTest` and a real device are not required by the plan):
+the Android UI test source was compiled only. The Galaxy S22 was not used. `tools/build-audio.mjs`
+was not run, so the 12 strings above are read by the on-device voice.

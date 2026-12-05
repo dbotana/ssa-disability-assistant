@@ -188,6 +188,17 @@ function walk(forms) {
   check('a Starter Kit summary has no DS sections', !ids.some(id => dsOnly.includes(id)), ids.join(', '));
   const wc = report.find(s => s.id === 'workers_comp');
   eq('a declined branch leaves no blank rows', wc.blocks.map(b => b.id), ['wc_receives']);
+
+  // `same_place` is how the answer was given, not an answer to print.
+  const medical = buildReport({
+    forms: 'ssa',
+    providers: [{ name: 'City Clinic', same_place: true, address: '1 Main St', phone: '5550001111' }]
+  }).find(s => s.id === 'medical_providers');
+  const table = medical?.blocks.find(b => b.id === 'providers');
+  check('the reuse answer is not a summary column',
+    table && !table.columns.some(c => c.id === 'same_place'),
+    JSON.stringify(table?.columns.map(c => c.id)));
+  eq('the copied values still print', table?.rows[0], ['City Clinic', '1 Main St', '555-000-1111', '', '']);
 }
 
 // --- 8. A session saved before the form question resumes as a Starter Kit ---

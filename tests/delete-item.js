@@ -30,9 +30,10 @@ function engineAtLoop(loopId) {
 /** Record `n` providers named by `names`, leaving the cursor at the entry. */
 function withProviders(names) {
   const e = engineAtLoop('providers');
-  for (const name of names) {
+  for (const [i, name] of names.entries()) {
     e.submit(true);            // yes, add one
     e.submit(name);            // name
+    if (i > 0) e.submit(false); // not the same place as an earlier one
     e.submit(`${name} street`);// address
     e.submit('5550001111');    // phone
     e.submit('2020-01');       // first_seen

@@ -223,6 +223,25 @@ data class Node(
     val fields: List<Json.Obj>? get() = raw["fields"]?.asArray()?.items?.mapNotNull { it.asObject() }
 }
 
+/**
+ * A loop field's `reuse` descriptor (the providers loop's `same_place`): the
+ * fields it would copy when answered yes, and the field whose folded value
+ * picks the earlier item to copy from.
+ */
+data class Reuse(val fields: List<String>, val match: String?)
+
+/** A loop field's shorter spoken prompt, used from the second item on. */
+val Json.Obj.shortPrompt: String?
+    get() = this["shortPrompt"]?.asString()
+
+/** A loop field's `reuse` descriptor, or null. */
+val Json.Obj.reuse: Reuse?
+    get() {
+        val r = this["reuse"]?.asObject() ?: return null
+        val fields = r["fields"]?.asArray()?.items?.mapNotNull { it.asString() } ?: emptyList()
+        return Reuse(fields, r["match"]?.asString())
+    }
+
 fun flatten(sections: List<Json.Obj>): List<Node> {
     val nodes = mutableListOf<Node>()
     for (section in sections) {
@@ -291,6 +310,7 @@ fun findQuestion(id: String, sections: List<Json.Obj>): Json.Obj? {
 fun questionFromSchema(f: Json.Obj): Question = Question(
     id = f["id"]?.asString() ?: "",
     prompt = f["prompt"]?.asString() ?: "",
+    shortPrompt = f["shortPrompt"]?.asString(),
     type = f["type"]?.asString() ?: "text",
     required = jsTruthy(f["required"]),
     confirm = jsTruthy(f["confirm"]),

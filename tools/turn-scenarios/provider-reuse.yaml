@@ -1,0 +1,179 @@
+# Reusing a provider's address and phone.
+#
+# Provider 2 is somewhere new, so it is offered provider 1's details and says
+# no. Provider 3 has provider 1's name again, so the name match offers
+# provider 1's details, not provider 2's.
+scenario: provider reuse
+steps:
+  - start:
+      mode: voice
+      confirm: false
+
+  # Walk to the review screen and add providers from there.
+  - say: starter kit
+  - command: finish
+  - expect:
+      panel: review
+
+  - command: correct
+  - say: add another provider
+  - expect:
+      question: "name of this provider"
+
+  # Provider 1: there is nothing earlier to reuse, so no same-place question.
+  - say: Boston Children's Hospital
+  - expect:
+      question: "address for this provider"
+      unspoken: "same address and phone"
+  - say: 300 Longwood Avenue, Boston, Massachusetts
+  - expect:
+      question: "phone number for this provider"
+  - say: 617 555 0100
+  - expect:
+      question: "first see this provider"
+  - say: March 2021
+  - expect:
+      question: "last see this provider"
+  - say: still seeing them
+  - expect:
+      question: "another doctor, hospital, or clinic"
+
+  # Provider 2: Maine Medical Center, a different place.
+  - say: yes
+  - expect:
+      question: "name of this provider"
+  - say: Maine Medical Center
+  - expect:
+      spoken: "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue"
+      question: "Earlier you gave Boston Children's Hospital: 300 Longwood Avenue"
+  - say: no
+  - expect:
+      question: "address for this provider"
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Maine Medical Center
+            same_place: false
+  - say: 1 Maine Medical Center Drive, Portland, Maine
+  - say: 207 555 0102
+  - say: June 2022
+  - say: still seeing them
+  - expect:
+      question: "another doctor, hospital, or clinic"
+
+  # Provider 3: the same hospital again; the name picks provider 1, not the
+  # latest pooled item.
+  - say: yes
+  - expect:
+      question: "name of this provider"
+  - say: Boston Children's Hospital
+  - expect:
+      spoken: "Earlier you gave Boston Children's Hospital"
+      question: "Earlier you gave Boston Children's Hospital"
+      unspoken: "Maine Medical Center"
+  - say: yes
+  - expect:
+      question: "first see this provider"
+      unspoken: "address for this provider"
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Maine Medical Center
+            same_place: false
+            address: 1 Maine Medical Center Drive, Portland, Maine
+            phone: "2075550102"
+            first_seen: 2022-06
+            last_seen: present
+          -
+            name: Boston Children's Hospital
+            same_place: true
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+
+  # Back over the reuse answer drops the copies and asks it again.
+  - command: back
+  - expect:
+      question: "same address and phone"
+      spoken: "Earlier you gave Boston Children's Hospital"
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Maine Medical Center
+            same_place: false
+            address: 1 Maine Medical Center Drive, Portland, Maine
+            phone: "2075550102"
+            first_seen: 2022-06
+            last_seen: present
+          -
+            name: Boston Children's Hospital
+  - say: yes
+  - expect:
+      question: "first see this provider"
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Maine Medical Center
+            same_place: false
+            address: 1 Maine Medical Center Drive, Portland, Maine
+            phone: "2075550102"
+            first_seen: 2022-06
+            last_seen: present
+          -
+            name: Boston Children's Hospital
+            same_place: true
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+
+  - say: January 2024
+  - say: February 2024
+  - expect:
+      question: "another doctor, hospital, or clinic"
+  - say: no
+  - expect:
+      panel: review
+      answers:
+        providers:
+          -
+            name: Boston Children's Hospital
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2021-03
+            last_seen: present
+          -
+            name: Maine Medical Center
+            same_place: false
+            address: 1 Maine Medical Center Drive, Portland, Maine
+            phone: "2075550102"
+            first_seen: 2022-06
+            last_seen: present
+          -
+            name: Boston Children's Hospital
+            same_place: true
+            address: 300 Longwood Avenue, Boston, Massachusetts
+            phone: "6175550100"
+            first_seen: 2024-01
+            last_seen: 2024-02

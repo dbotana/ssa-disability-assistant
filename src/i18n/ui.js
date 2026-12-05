@@ -45,11 +45,13 @@ export const UI = {
     + 'available on every question, and you can move between them whenever you '
     + 'like.',
 
+  'readback.legend': 'Checking each answer',
   'confirm.label': 'Read each answer back and wait for me to confirm it',
-  'confirm.help': 'With this on I repeat what I heard after every answer, and you press the '
-    + 'space bar (or say yes) to keep it. Turn it off to move faster if you can '
-    + 'read the screen — your Social Security number, bank numbers and dates are '
-    + 'always read back either way, because a wrong digit there is costly.',
+  'readback.screen': 'Show each answer on screen and wait for me to confirm it, without reading it aloud',
+  'readback.off': 'Don\'t stop to check each answer',
+  'confirm.help': 'Your Social Security number, bank numbers and dates are always '
+    + 'read aloud and confirmed, whichever you choose, because a wrong digit '
+    + 'there is costly.',
 
   'pin.label': 'PIN to protect your saved answers',
   'pin.help': 'At least 4 characters; longer is safer. Your answers are saved on this '

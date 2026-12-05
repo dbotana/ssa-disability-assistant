@@ -43,6 +43,7 @@ export const MESSAGES = {
   readback_typed_spelled: 'I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.',
   accept_hint: 'Press the space bar to keep it, or N to answer again. '
     + 'You can also say yes or no.',
+  reuse_from: 'Earlier you gave {name}: {details}.',
 
   // -- spelling a medical answer by voice -------------------------------------
   spell_hint: 'To spell it yourself, say spell it.',

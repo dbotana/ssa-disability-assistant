@@ -931,13 +931,27 @@
             {
               "id": "name",
               "prompt": "What is the name of this provider or facility?",
+              "shortPrompt": "Name of the provider or facility?",
               "type": "text",
               "verbatim": "name",
               "required": true
             },
             {
+              "id": "same_place",
+              "prompt": "Is this one at the same address and phone number?",
+              "type": "yesno",
+              "reuse": {
+                "fields": [
+                  "address",
+                  "phone"
+                ],
+                "match": "name"
+              }
+            },
+            {
               "id": "address",
               "prompt": "What is the address for this provider or facility?",
+              "shortPrompt": "And the address?",
               "type": "text",
               "verbatim": "place",
               "hint": "Street, city, and state is enough. You can say skip if you do not have it."
@@ -945,18 +959,21 @@
             {
               "id": "phone",
               "prompt": "What is the phone number for this provider or facility?",
+              "shortPrompt": "And the phone number?",
               "type": "phone",
               "hint": "You can say the ten digits one at a time, and it is fine to pause between groups."
             },
             {
               "id": "first_seen",
               "prompt": "What date did you first see this provider? If this was a hospital stay, give me the admission date.",
+              "shortPrompt": "First visit, or admission date?",
               "type": "monthyear",
               "hint": "Say the month and then the year. For example, March, nineteen seventy nine."
             },
             {
               "id": "last_seen",
               "prompt": "What date did you last see this provider? If this was a hospital stay, give me the discharge date. You can say still seeing them.",
+              "shortPrompt": "Last visit, or discharge date? You can say still seeing them.",
               "type": "monthyear",
               "hint": "Say the month and then the year. For example, March, nineteen seventy nine."
             }
@@ -981,12 +998,14 @@
             {
               "id": "name",
               "prompt": "What is the name of this test?",
+              "shortPrompt": "Name of the test?",
               "type": "text",
               "required": true
             },
             {
               "id": "date",
               "prompt": "What date was, or will, this test be performed?",
+              "shortPrompt": "And the date?",
               "type": "date",
               "allowFuture": true,
               "hint": "Say the month, then the day, then the year. For example, March fourteenth, nineteen seventy nine."
@@ -994,6 +1013,7 @@
             {
               "id": "ordered_by",
               "prompt": "Who ordered this test?",
+              "shortPrompt": "Who ordered it?",
               "type": "text",
               "verbatim": "name"
             }
@@ -1019,6 +1039,7 @@
             {
               "id": "name",
               "prompt": "What is the name of this medication?",
+              "shortPrompt": "Name of the medication?",
               "type": "text",
               "verbatim": "name",
               "medical": "drug",
@@ -1033,6 +1054,7 @@
             {
               "id": "prescribed_by",
               "prompt": "Which provider prescribed it?",
+              "shortPrompt": "Who prescribed it?",
               "type": "text",
               "verbatim": "name"
             }
@@ -7242,6 +7264,7 @@
       "readback_heard_spelled": "I heard {value}. {word} is spelled {spelled}. Is that correct?",
       "readback_typed_spelled": "I have {value}. {word} is spelled {spelled}. Is that correct? Type yes or no.",
       "accept_hint": "Press the space bar to keep it, or N to answer again. You can also say yes or no.",
+      "reuse_from": "Earlier you gave {name}: {details}.",
       "spell_hint": "To spell it yourself, say spell it.",
       "spell_start": "Spell your answer one letter at a time. Say space between words. Say done when you finish, or cancel to stop.",
       "spell_confirm": "You spelled {spelled}. Is that correct?",
@@ -7382,8 +7405,11 @@
       "mode.handsfree": "Hands free — I start listening after each question",
       "mode.text": "Typing — start with the keyboard",
       "mode.help": "This only sets how the interview starts. Speaking and typing are both available on every question, and you can move between them whenever you like.",
+      "readback.legend": "Checking each answer",
       "confirm.label": "Read each answer back and wait for me to confirm it",
-      "confirm.help": "With this on I repeat what I heard after every answer, and you press the space bar (or say yes) to keep it. Turn it off to move faster if you can read the screen — your Social Security number, bank numbers and dates are always read back either way, because a wrong digit there is costly.",
+      "readback.screen": "Show each answer on screen and wait for me to confirm it, without reading it aloud",
+      "readback.off": "Don't stop to check each answer",
+      "confirm.help": "Your Social Security number, bank numbers and dates are always read aloud and confirmed, whichever you choose, because a wrong digit there is costly.",
       "pin.label": "PIN to protect your saved answers",
       "pin.help": "At least 4 characters; longer is safer. Your answers are saved on this computer, encrypted with this PIN, so you can finish later — you will need it to continue. Leave it blank to save nothing: your answers will be lost when you close this page. Saved answers are deleted after 7 days.",
       "sensitive.label": "Show my Social Security and bank numbers on screen",
@@ -7458,6 +7484,9 @@
       "Allergies, diet, and developmental diagnosis",
       "An approximate month and year is fine. This is the date your condition started making it hard to work, not the date you stopped working.",
       "And how many days a week?",
+      "And the address?",
+      "And the date?",
+      "And the phone number?",
       "Answer by voice. Get Social Security's Adult Disability Starter Kit, Maine's Developmental Services Intake Application, or both, filled in and ready to use.",
       "Anticipated graduation date",
       "Any environmental allergies, such as pollen, dust, or animals? Tell me what they are, or say none.",
@@ -7526,6 +7555,7 @@
       "Change an answer (C)",
       "Changing an answer",
       "Changing an answer — {section}",
+      "Checking each answer",
       "Choosing your form",
       "City of birth",
       "City of marriage",
@@ -7620,6 +7650,7 @@
       "Documentation available",
       "Documents to send with the application",
       "Does anyone live with you?",
+      "Don't stop to check each answer",
       "Download both forms (2 PDFs)",
       "Download the Adult Disability Starter Kit (PDF)",
       "Download the Developmental Services Intake Application (PDF)",
@@ -7629,6 +7660,7 @@
       "Dressing. Which fits best?",
       "E. Job history",
       "E. Job history, continued",
+      "Earlier you gave {name}: {details}.",
       "Earnings record reviewed",
       "Eating",
       "Eating — explanation",
@@ -7669,6 +7701,7 @@
       "Filling in the {form}…",
       "Filling out the application for yourself",
       "Finish early",
+      "First visit, or admission date?",
       "Food allergies",
       "For each of the next activities, tell me which fits best: A, independent. B, needs supervision. C, needs skills training. D, needs physical assistance. Or E, total care. If it is anything but independent, I will ask you to explain briefly.",
       "For example, cook.",
@@ -7783,6 +7816,7 @@
       "Is that right? Say yes to keep it, or no to answer again.",
       "Is there a settlement agreement?",
       "Is this marriage still active?",
+      "Is this one at the same address and phone number?",
       "Is your mailing address different from your street address?",
       "Job title",
       "Job, trade, or vocational training",
@@ -7796,6 +7830,7 @@
       "Landlord's phone number",
       "Language",
       "Last section. I need your bank routing and account numbers for direct deposit. They are saved only on this device, and they are never sent to Social Security. You can say skip to leave them blank, or type them instead of saying them.",
+      "Last visit, or discharge date? You can say still seeing them.",
       "Laundry",
       "Laundry — explanation",
       "Laundry. Which fits best?",
@@ -7830,6 +7865,9 @@
       "Name of medicine",
       "Name of school",
       "Name of test",
+      "Name of the medication?",
+      "Name of the provider or facility?",
+      "Name of the test?",
       "Needs physical assistance",
       "Needs skills training",
       "Needs supervision",
@@ -7936,6 +7974,7 @@
       "Shopping — explanation",
       "Shopping. Which fits best?",
       "Should your guardian also be listed as your emergency contact?",
+      "Show each answer on screen and wait for me to confirm it, without reading it aloud",
       "Show my Social Security and bank numbers on screen",
       "Sign language",
       "Sign language — explanation",
@@ -8141,12 +8180,13 @@
       "Which {item} should I remove? {options}",
       "Who is filling out this application",
       "Who is in the household",
+      "Who ordered it?",
       "Who ordered this test?",
+      "Who prescribed it?",
       "Who should be contacted in an emergency? Tell me their full name.",
       "Why do you take it?",
       "Why you take it",
       "Widowed",
-      "With this on I repeat what I heard after every answer, and you press the space bar (or say yes) to keep it. Turn it off to move faster if you can read the screen — your Social Security number, bank numbers and dates are always read back either way, because a wrong digit there is costly.",
       "Workers' compensation",
       "Year completed",
       "Yes",
@@ -8166,6 +8206,7 @@
       "You skipped one question. Here it is again.",
       "You skipped {count} questions. Here is the first.",
       "You spelled {spelled}. Is that correct?",
+      "Your Social Security number, bank numbers and dates are always read aloud and confirmed, whichever you choose, because a wrong digit there is costly.",
       "Your address and background",
       "Your answers are loaded from your file{when}.",
       "Your answers are ready. {count} required answer is still blank: {prompts} You can change an answer, or download your forms as they are.",
@@ -8948,7 +8989,6 @@
         "Why do you take it?": "Pourquoi le prenez-vous ?",
         "Why you take it": "Pourquoi vous le prenez",
         "Widowed": "Veuf",
-        "With this on I repeat what I heard after every answer, and you press the space bar (or say yes) to keep it. Turn it off to move faster if you can read the screen — your Social Security number, bank numbers and dates are always read back either way, because a wrong digit there is costly.": "Avec ceci activé, je répète ce que j'ai entendu après chaque réponse, et vous appuyez sur la barre d'espace (ou dites oui) pour conserver. Désactivez-le pour aller plus vite si vous pouvez lire l'écran — votre numéro de sécurité sociale, vos numéros bancaires et vos dates sont toujours relus dans tous les cas, car un chiffre erroné coûte cher.",
         "Workers' compensation": "Indemnisation des accidents du travail",
         "Year completed": "Année d'achèvement",
         "Yes": "Oui",
@@ -9032,7 +9072,23 @@
         "Spelling cancelled. Nothing was changed.": "Épellation annulée. Rien n'a été modifié.",
         "No letters yet. Say a letter, or say cancel.": "Pas encore de lettre. Dites une lettre, ou dites cancel.",
         "I did not catch a letter. Say the next letter, or say done.": "Je n'ai pas compris de lettre. Dites la lettre suivante, ou dites done.",
-        "You can spell a word only while I read back a medical answer, in English.": "Vous pouvez épeler un mot seulement pendant que je relis une réponse médicale, en anglais."
+        "You can spell a word only while I read back a medical answer, in English.": "Vous pouvez épeler un mot seulement pendant que je relis une réponse médicale, en anglais.",
+        "Is this one at the same address and phone number?": "Est-ce le même endroit, avec la même adresse et le même numéro de téléphone ?",
+        "Name of the provider or facility?": "Le nom du prestataire ou de l'établissement ?",
+        "And the address?": "Et l'adresse ?",
+        "And the phone number?": "Et le numéro de téléphone ?",
+        "First visit, or admission date?": "Première visite, ou date d'admission ?",
+        "Last visit, or discharge date? You can say still seeing them.": "Dernière visite, ou date de sortie ? Vous pouvez dire le vois toujours.",
+        "Name of the test?": "Le nom de l'examen ?",
+        "And the date?": "Et la date ?",
+        "Who ordered it?": "Qui l'a prescrit ?",
+        "Name of the medication?": "Le nom du médicament ?",
+        "Who prescribed it?": "Qui l'a prescrit ?",
+        "Earlier you gave {name}: {details}.": "Vous avez déjà donné {name} : {details}.",
+        "Checking each answer": "Vérification de chaque réponse",
+        "Show each answer on screen and wait for me to confirm it, without reading it aloud": "Afficher chaque réponse à l'écran et attendre ma confirmation, sans la lire à voix haute",
+        "Don't stop to check each answer": "Ne pas s'arrêter pour vérifier chaque réponse",
+        "Your Social Security number, bank numbers and dates are always read aloud and confirmed, whichever you choose, because a wrong digit there is costly.": "Votre numéro de sécurité sociale, vos numéros bancaires et vos dates sont toujours lus à voix haute et confirmés, quel que soit votre choix, car un chiffre erroné coûte cher."
       },
       "ln": {
         " An older version saved it without a PIN. Enter one above to protect it from now on.": " Versio ya kala ebombaki yango na kode PIN te. Kobakisa moko likolo mpo na kobatela yango banda lelo.",
@@ -9752,7 +9808,6 @@
         "Why do you take it?": "Mpo na nini ozali komela yango?",
         "Why you take it": "Mpo na nini ozali komela yango",
         "Widowed": "Mobali to mwasi akufaki",
-        "With this on I repeat what I heard after every answer, and you press the space bar (or say yes) to keep it. Turn it off to move faster if you can read the screen — your Social Security number, bank numbers and dates are always read back either way, because a wrong digit there is costly.": "Na oyo ezali, nazongelaka oyo nayokaki nsima ya eyano nyonso, mpe ofinaka barre d'espace (to olobaka ɛɛ) mpo na kobomba. Bimisa yango mpo na kokende noki soki okoki kotanga écran — nimero ya Social Security, ba nimero ya banque mpe ba date na yo ezongelamaka ntango nyonso, mpo chiffre moko mabe ezali coûteux.",
         "Workers' compensation": "Indemnisation ya accident ya mosala",
         "Year completed": "Mbula ya kosilisa",
         "Yes": "Ɛɛ",
@@ -9836,7 +9891,23 @@
         "Spelling cancelled. Nothing was changed.": "Kokoma lɛta etikami. Eloko moko ebongwani te.",
         "No letters yet. Say a letter, or say cancel.": "Lɛta moko te naino. Loba lɛta moko, to loba cancel.",
         "I did not catch a letter. Say the next letter, or say done.": "Nayokaki lɛta te. Loba lɛta oyo elandi, to loba done.",
-        "You can spell a word only while I read back a medical answer, in English.": "Okoki kokoma liloba lɛta na lɛta kaka ntango nazali kotanga eyano ya monganga, na lingɛlɛsi."
+        "You can spell a word only while I read back a medical answer, in English.": "Okoki kokoma liloba lɛta na lɛta kaka ntango nazali kotanga eyano ya monganga, na lingɛlɛsi.",
+        "Is this one at the same address and phone number?": "Ezali na adrese mpe nimero ya telefone moko?",
+        "Name of the provider or facility?": "Nkombo ya monganga to esika oyo?",
+        "And the address?": "Mpe adrese?",
+        "And the phone number?": "Mpe nimero ya telefone?",
+        "First visit, or admission date?": "Mokolo ya liboso, to mokolo bayambaki yo?",
+        "Last visit, or discharge date? You can say still seeing them.": "Mokolo ya suka, to mokolo ya kobimisa? Okoki koloba nazali kotala ye nanu.",
+        "Name of the test?": "Nkombo ya examen oyo?",
+        "And the date?": "Mpe mokolo?",
+        "Who ordered it?": "Nani asengaki yango?",
+        "Name of the medication?": "Nkombo ya nkisi oyo?",
+        "Who prescribed it?": "Nani akomelaki yo yango?",
+        "Earlier you gave {name}: {details}.": "Opésaki liboso {name} : {details}.",
+        "Checking each answer": "Kotala eyano moko na moko",
+        "Show each answer on screen and wait for me to confirm it, without reading it aloud": "Lakisa eyano moko na moko na écran mpe zela ete na ndimela yango, kasi tanga yango na mongongo te",
+        "Don't stop to check each answer": "Kosukisa te mpo na kotala eyano moko na moko",
+        "Your Social Security number, bank numbers and dates are always read aloud and confirmed, whichever you choose, because a wrong digit there is costly.": "Numero na yo ya Social Security, ba nimero ya banque mpe ba date ezali ntango nyonso kotangwa na mongongo mpe kondimelama, ata okopona nini, mpo libunga ya nimero moko ezali mingi."
       }
     },
     "lexicon": {

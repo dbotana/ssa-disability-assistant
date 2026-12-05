@@ -54,6 +54,7 @@ export function collectCorpus() {
 
       for (const f of q.fields ?? []) {
         add(f.prompt);
+        add(f.shortPrompt);
         add(f.warn);
         add(f.hint);
       }
